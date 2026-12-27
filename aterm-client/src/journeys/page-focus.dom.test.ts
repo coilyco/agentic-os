@@ -1,10 +1,10 @@
-// COI-3905: a seat brings one of its pages up. Beside the seat it docks atop the Views
+// a seat brings one of its pages up. Beside the seat it docks atop the Views
 // tab, under a pinned question. On a phone a question keeps the sheet down, so a row
 // above the card opens the page. The host's frames are scripted here. Where things sit
 // relative to each other is layout, which jsdom does not draw.
 import { readFileSync } from "node:fs";
 import { afterEach, expect, it } from "vitest";
-import { fireEvent, screen, SEATS, startBed, until, within, type Bed } from "./bed.ts";
+import { fireEvent, openCard, screen, SEATS, startBed, type Bed, until, within } from "./bed.ts";
 
 let bed: Bed;
 afterEach(() => bed.stop());
@@ -35,9 +35,10 @@ it("beside the seat the page docks at the top of Views, and opens full size", as
   bed.mock.addArtifact(imp, page);
   focus();
   bed.mock.push(ask);
+  await openCard();
   await until(() => document.querySelector("#side-panel")?.getAttribute("data-tab") === "views", "the Views tab");
   const dock = await until(docked, "the docked page");
-  expect(dock.querySelector("iframe")?.getAttribute("sandbox")).toBe("allow-scripts");
+  expect(dock.querySelector("iframe")?.getAttribute("sandbox")).toBe("allow-scripts allow-forms");
   await until(() => document.querySelector("aside.panel .question"), "the pinned question");
   fireEvent.click(within(dock).getByRole("button", { name: "Open Desk full size" }));
   const reader = await screen.findByRole("dialog");
@@ -67,9 +68,11 @@ it("on a phone with a question up, one row above the card opens the page", async
   bed.mock.addArtifact(imp, page);
   focus();
   bed.mock.push(ask);
+  await openCard();
   const row = await until(() => screen.queryByRole("button", { name: /asking about a page.*Desk/ }), "the row above the card");
   fireEvent.click(row);
-  const reader = await screen.findByRole("dialog");
+  // The question's sheet is a dialog too, and the page's reader opens over it.
+  const reader = await screen.findByRole("dialog", { name: page.title });
   expect(reader.textContent).toContain("Desk");
   fireEvent.click(within(reader).getByRole("button", { name: "Back" }));
   await until(heading, "Back to return to the question");

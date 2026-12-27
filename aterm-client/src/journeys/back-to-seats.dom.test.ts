@@ -1,7 +1,7 @@
-// COI-3904: Escape and Back take a seat to Seats. Escape never takes a key the seat
+// Escape and Back take a seat to Seats. Escape never takes a key the seat
 // needs, a draft is let go of first and kept, and what is open over the seat goes first.
 import { afterEach, expect, it } from "vitest";
-import { card, fireEvent, screen, SEATS, startBed, until, within, type Bed } from "./bed.ts";
+import { card, fireEvent, openCard, screen, SEATS, startBed, type Bed, until, within } from "./bed.ts";
 
 let bed: Bed;
 afterEach(() => bed.stop());
@@ -97,7 +97,7 @@ it("with focus in a card, Escape stays with the card and does not leave the seat
     type: "ask",
     ask: { id: "ask-esc", session: SEATS.imp.id, header: "Scope", question: "Pinned or behind a button?", options: [{ label: "Pinned" }, { label: "Behind a button" }], multi: false },
   });
-  const open_ = await until(card, "the card");
+  const open_ = await openCard();
   const option = within(open_).getByRole("button", { name: /Pinned/ });
   option.focus();
   escape(option);
@@ -116,9 +116,10 @@ it("on a desktop Cmd-[ goes to Seats and Cmd-] comes back", async () => {
 it("on a phone a raised sheet closes first, and the next Escape goes to Seats", async () => {
   await open("phone");
   await bed.sidebar();
-  await screen.findByRole("button", { name: "Close the side panel" });
+  const sheet = () => document.querySelector("aside.panel")?.getAttribute("data-open");
+  await until(() => sheet() === "true", "the sheet to rise");
   escape();
-  await until(() => !screen.queryByRole("button", { name: "Close the side panel" }), "the sheet to go down");
+  await until(() => sheet() === "false", "the sheet to go down");
   await onSeat();
   escape();
   await toSeats();

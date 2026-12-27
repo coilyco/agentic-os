@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { clearSends, describeImages, IMAGE_SENDS, jumpTo, KEEP_MS, MAX_CHARS, MAX_SEATS, newer, NOT_WALKING, older, onFirstLine, onLastLine, parseHistory, PER_SEAT, recentSends, recordSend, resetHistoryMemory, withSend, type Entry } from "./send-history";
+import { describeImages, IMAGE_SENDS, KEEP_MS, MAX_CHARS, MAX_SEATS, newer, NOT_WALKING, older, onFirstLine, onLastLine, parseHistory, PER_SEAT, recentSends, recordSend, resetHistoryMemory, withSend, type Entry } from "./send-history";
 
 const sends = (...texts: string[]): Entry[] => texts.map((text, at) => ({ text, at }));
 
@@ -34,13 +34,6 @@ describe("the walk", () => {
 
   it("has nothing to recall for a seat with no sends", () => {
     expect(older([], NOT_WALKING, "x")).toBeNull();
-  });
-
-  it("lets a tap jump to any send and still return to the draft", () => {
-    const hit = jumpTo(list, NOT_WALKING, "draft words", 2)!;
-    expect(hit.text).toBe("first");
-    expect(newer(list, jumpTo(list, hit.walk, "first", 0)!.walk)!.text).toBe("draft words");
-    expect(jumpTo(list, NOT_WALKING, "", 9)).toBeNull();
   });
 });
 
@@ -165,15 +158,6 @@ describe("on the device", () => {
     const again = recordSend("mac/imp", "", [file]);
     expect(again).toEqual({ id: first.id, fresh: false });
     expect(recordSend("mac/imp", "words only")).toEqual({ fresh: false });
-  });
-
-  it("clears one seat and leaves the others", () => {
-    recordSend("mac/imp", "one");
-    recordSend("mac/other", "keep");
-    clearSends("mac/imp");
-    resetHistoryMemory();
-    expect(recentSends("mac/imp")).toEqual([]);
-    expect(recentSends("mac/other")).toHaveLength(1);
   });
 
   it("keeps sends in memory when storage throws", () => {

@@ -121,6 +121,25 @@ describe("DaemonHost and the connection log", () => {
     });
   });
 
+  it("names its page on every dial, counting up, so the daemon can drop the dead one (COI-3994)", () => {
+    const host = new DaemonHost("ws://kai-server:7419");
+    const first = last();
+    first.welcome([]);
+    first.fire("close", { code: 1006, reason: "", wasClean: false });
+    vi.advanceTimersByTime(2_000);
+    const second = last();
+    second.welcome([]);
+    const hello = first.sent[0]!;
+    expect(hello.client).toMatch(/^[A-Za-z0-9_-]{8,64}$/);
+    expect(second.sent[0]).toMatchObject({ client: hello.client, seq: (hello.seq as number) + 1 });
+
+    const other = new DaemonHost("ws://kai-server:7419");
+    last().welcome([]);
+    expect(last().sent[0]!.client).not.toBe(hello.client);
+    other.close();
+    host.close();
+  });
+
   it("names itself the closer when its link watchdog gives up", () => {
     const host = new DaemonHost("ws://kai-server:7419");
     const first = last();

@@ -1,4 +1,4 @@
-// COI-3517: the coordinator seat's ping sounds and raises a notice, once per id.
+// the coordinator seat's ping sounds and raises a notice, once per id.
 import { afterEach, expect, it, vi } from "vitest";
 import { fireEvent, pause, SEATS, startBed, until, type Bed } from "./bed.ts";
 

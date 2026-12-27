@@ -7,7 +7,7 @@ import (
 )
 
 // titlePollEvery is how often a watched browser is asked for its page's title.
-// Chromium sends no targetInfoChanged for a title-only change (COI-2556).
+// Chromium sends no targetInfoChanged for a title-only change.
 const titlePollEvery = 500 * time.Millisecond
 
 // followTitle polls the followed page's target info while anyone watches, until

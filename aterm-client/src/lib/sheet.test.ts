@@ -8,7 +8,7 @@ describe("escapeHides", () => {
   });
 
   it("answers in the reading tabs", () => {
-    expect(escapeHides(true, true, "messages", false)).toBe(true);
+    expect(escapeHides(true, true, "files", false)).toBe(true);
     expect(escapeHides(true, true, "views", false)).toBe(true);
   });
 
@@ -18,7 +18,7 @@ describe("escapeHides", () => {
   });
 
   it("does nothing when there is no raised sheet", () => {
-    expect(escapeHides(true, false, "messages", true)).toBe(false);
-    expect(escapeHides(false, true, "messages", true)).toBe(false);
+    expect(escapeHides(true, false, "views", true)).toBe(false);
+    expect(escapeHides(false, true, "views", true)).toBe(false);
   });
 });

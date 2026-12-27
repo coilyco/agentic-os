@@ -379,7 +379,7 @@ export const BLIP = {
   ],
 };
 
-// AskUserQuestion with previews as 2.1.334 draws it (COI-4045). Narrow is authored.
+// AskUserQuestion with previews as 2.1.334 draws it. Narrow is authored.
 // Enter in a note answers "notes only" until the highlight moves, as the real one did.
 export class ClaudePreviewAsk implements Scene {
   phase: "asking" | "done" | "cancelled" = "asking";
@@ -506,7 +506,7 @@ export function sceneFor(name: string, _spec: SessionSpec): Scene {
     case "claude-idle":
       return claudeSession({ working: false });
     case "recorded": {
-      // A real harness's pty bytes, replayed as the seat's history (COI-3552).
+      // A real harness's pty bytes, replayed as the seat's history.
       const screen = claudeSession({ working: false });
       const file = process.env.RECORDED_FILE;
       return { render: screen.render, history: file ? () => readFileSync(file, "utf8") : undefined };

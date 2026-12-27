@@ -265,7 +265,7 @@ acompose() {
 }
 
 # treehouse completes slugs and seats from the live roster. zsh calls this after
-# compinit. A host not yet on treehouse falls back to aterm, its old name (COI-3950).
+# compinit. A host not yet on treehouse falls back to aterm, its old name.
 _siren_aterm_completion() {
   local shell_name="${1:-}"
   case "$shell_name" in

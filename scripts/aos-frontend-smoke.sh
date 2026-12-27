@@ -45,8 +45,7 @@ for coding_skill in "${skills_root}"/coding-*; do
             ;;
     esac
 done
-if [ "${frontend_count}" -ne 2 ] ||
-    [ -e "${skills_root}/tooling-eval-adversarial-verification" ]; then
+if [ "${frontend_count}" -ne 2 ]; then
     echo "design smoke: another role's composed skill leaked into the catalog" >&2
     exit 1
 fi

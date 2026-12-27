@@ -14,9 +14,12 @@ func seatLimitError(limit, live int) error {
 		limit, live))
 }
 
-// seatRoom refuses a seat start at or past the limit. Plain terminals never count, since
-// they live in d.terminals. A caller that starts the seat holds d.seatMu across both.
-func (d *daemon) seatRoom() error {
+// seatRoom refuses a role this host does not run, and a start at the limit. Terminals
+// never count, as they live in d.terminals. A caller that starts holds d.seatMu for both.
+func (d *daemon) seatRoom(role string) error {
+	if err := seatRoleError(role, d.seatRoles); err != nil {
+		return err
+	}
 	if d.seatLimit <= 0 {
 		return nil
 	}
@@ -31,14 +34,20 @@ func (d *daemon) seatRoom() error {
 
 // seatRoomOnDaemon is the launcher's check, so `treehouse <role>` exits non-zero before
 // a window opens. No daemon answering means no limit to hold. The daemon checks again.
-var seatRoomOnDaemon = func() error {
+var seatRoomOnDaemon = func(role string) error {
 	c, err := dialDaemon(false)
 	if err != nil {
 		return nil
 	}
 	defer c.Close()
 	reply, err := c.request(frame{Type: "list"})
-	if err != nil || reply.SeatLimit <= 0 || len(reply.Sessions) < reply.SeatLimit {
+	if err != nil {
+		return nil
+	}
+	if err := seatRoleError(role, reply.SeatRoles); err != nil {
+		return err
+	}
+	if reply.SeatLimit <= 0 || len(reply.Sessions) < reply.SeatLimit {
 		return nil
 	}
 	return seatLimitError(reply.SeatLimit, len(reply.Sessions))

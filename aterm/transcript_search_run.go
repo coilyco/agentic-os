@@ -164,6 +164,8 @@ func transcriptStamp(entry ledgerEntry, all []ledgerEntry) string {
 	case "opencode":
 		// A SQLite write may land in the write-ahead log and leave the database untouched.
 		path = opencodeDB(entry)
+	case "goose":
+		path = gooseDB(entry)
 	default:
 		return ""
 	}

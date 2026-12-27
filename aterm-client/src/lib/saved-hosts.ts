@@ -26,7 +26,7 @@ export function parseHostInput(input: string): SavedHost {
   const [name = "", port] = text.split(":");
   if (IPV4.test(name)) throw new Error("Use the tailnet name, not an IP address. The daemon only answers by name.");
   if (port !== undefined && !/^\d+$/.test(port)) throw new Error("The port after the colon should be a number.");
-  // A bare tailnet name is Tailscale Serve on 443 (COI-3437). Only loopback has 7419.
+  // A bare tailnet name is Tailscale Serve on 443. Only loopback has 7419.
   const authority = port ?? (LOOPBACK.test(name) ? String(LOOPBACK_PORT) : "");
   return { label: labelFor(name), address: `wss://${name}${authority ? `:${authority}` : ""}/` };
 }

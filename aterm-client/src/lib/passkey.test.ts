@@ -145,7 +145,7 @@ describe("running the ceremony in the browser", () => {
   });
 
   it("says the code is used up in the one sentence the enroll path appends", () => {
-    expect(CODE_SPENT).toMatch(/aterm passkey enroll/);
+    expect(CODE_SPENT).toMatch(/treehouse passkey enroll/);
   });
 });
 

@@ -132,7 +132,7 @@ func waitForEnrollment(before string, life time.Duration) bool {
 }
 
 // ssmFollowPrefix makes --passkeys-from name the parameter itself, for a follower with no
-// secret mount, such as a Mac following kai-server's pod. COI-3949
+// secret mount, such as a Mac following kai-server's pod.
 const ssmFollowPrefix = "ssm:"
 
 // ssmFollowInterval is also the revoke lag on such a follower.

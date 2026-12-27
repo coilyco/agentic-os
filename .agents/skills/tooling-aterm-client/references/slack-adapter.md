@@ -4,8 +4,8 @@ Design for `teable:coilyco/agentic-os#8700`, written 2026-10-02 against agentic-
 
 ## What the code does today
 
-* **`send` needs a seat** - `daemon.go:604` resolves a session token and refuses a caller whose token names no live seat. A Slack client has no token, so it cannot send. Nothing types a stamped message as Kai.
-* **A browser types unstamped** - `input` frames need an `attach` and reach `typeInput` (`daemon_session.go:449`), the one unstamped path. It carries raw bytes, so a Slack text line has no honest way in.
+* **`send` needs a seat** - `daemon.send` (`daemon.go:604` at `acc46357`) resolves a session token and refuses a caller whose token names no live seat. A Slack client has no token, so it cannot send. Nothing types a stamped message as Kai.
+* **A browser types unstamped** - `input` frames need an `attach` and reach `typeInput` (`daemon_session.go:449` at `acc46357`), the one unstamped path. It carries raw bytes, so a Slack text line has no honest way in.
 * **`status` reads the visible grid only** - `ptySession.status` returns `screen.text()`, the rows of `s.cells`, capped at 200. The 1 MB ring holds raw bytes and no scrollback is rebuilt, so a reply that scrolled off the screen is gone from this path.
 * **State pushes exist** - `subscribe` on channel `sessions` pushes the roster with `state` (`idle`, `busy`, `prompt`) on every change, and `ask` frames replay on subscribe. A Slack client can follow a turn without polling.
 * **`answer` already settles an ask** - the daemon-native `ask_choice` card takes `picks` or `text` from any client outside a seat (`daemon_ask.go`).

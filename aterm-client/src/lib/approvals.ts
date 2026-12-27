@@ -1,5 +1,5 @@
 // A guarded action a seat asked for, which only a signature from Kai's key settles
-// (COI-3960). The daemon half is COI-4014. See references/approvals.md.
+// . The daemon half is COI-4014. See references/approvals.md.
 
 export interface Approval {
   id: string;

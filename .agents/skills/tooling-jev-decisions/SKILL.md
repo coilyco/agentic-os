@@ -1,6 +1,6 @@
 ---
 name: tooling-jev-decisions
-description: Jev structured decisions - choice, score, yes/no. Triggers - classify, triage, decide, go/no-go, should I, recommend, rank, cap, threshold, how likely, chances, odds, forecast, AskUserQuestion.
+description: Jev structured decisions - choice, score, yes/no. Triggers - classify, triage, decide, go/no-go, should I, recommend, rank, cap, threshold, how likely, chances, odds, forecast, ask_choice, send_user_question.
 ---
 
 # Structured decisions
@@ -27,7 +27,7 @@ reads as factual. Any percent or odds you would otherwise state is a Score over
 probability bands, asked once per horizon in one request. Report the modal band,
 its probability, and the confidence, never a number of your own beside it.
 
-Before every AskUserQuestion, sort the questions. A question the evidence
+Before every question to the human, sort the questions. A question the evidence
 settles goes to Jev first: a size, cap, threshold, ranking, or which option
 fits. Only what Jev cannot hold goes to the human: a preference, an authority,
 a fact only they have, or a Jev answer below confidence. A question tool with a
@@ -70,9 +70,9 @@ extra round trip.
 
 ## The call contract
 
-1. Call Jev through Agent Proxy. A bulk pass calls the batch endpoint directly;
-   an interactive pass calls one tool per primitive. The harness overlay names
-   the call surface.
+1. Call Jev through LiteLLM's `/v1/systemone`. A bulk pass calls that endpoint
+   directly. An interactive pass calls one `jev` MCP tool per primitive, which
+   already does. The harness overlay names the call surface.
 2. Keep the questions and thresholds in one file per call site, so a reviewer
    reads the decision surface in one place.
 3. Branch on `confidence`, not the winner's probability. Below threshold, fall
@@ -89,12 +89,10 @@ extra round trip.
 ## Where Jev runs
 
 Jev is TypeSafe's hosted API (`api.typesafe.ai`), not a model the fleet
-serves, so it needs no GPU and no homelab host. Agent Proxy's `/v1/systemone`
-shim forwards to it with the one provider key, mounted as a file, and answers
-503 when the shim is disabled. Wherever Agent Proxy runs, Jev comes with it once
-that key is mounted and outbound HTTPS is open. Hosted chat routes are the
-separate dependency: they go through LiteLLM and fail closed in direct mode, so
-relocating the proxy for answers relocates LiteLLM too.
+serves, so it needs no GPU and no homelab host. LiteLLM's `/v1/systemone`
+pass-through forwards to it with the one provider key, and a caller holds only a
+LiteLLM key limited to that route. Agent Proxy served the same route until
+COI-4982 retired it.
 
 ## Worked patterns
 
@@ -113,8 +111,9 @@ fleet work:
 
 `scripts/feature-retirement.py ROOT OUT` asks, for every `docs/FEATURES.md`
 entry under `ROOT`, whether the feature is worth its upkeep: a noul on lost
-value and a retire, shrink, keep, or core score. Set `JEV_PROXY_URL` to the
-Agent Proxy base URL. The run resumes from `OUT/answers.jsonl` and writes
-`OUT/ranked.json`. FEATURES pages describe themselves favorably and carry no
-usage data, so re-ask a top candidate with the facts the page leaves out
-before acting, as a scheduled event or a live consumer.
+value and a retire, shrink, keep, or core score. Set `JEV_URL` to the
+LiteLLM base URL and `JEV_API_KEY` from SSM
+`/coilysiren/litellm/jev-client-keys/seat-scripts`. The run resumes from
+`OUT/answers.jsonl` and writes `OUT/ranked.json`. FEATURES pages describe
+themselves favorably and carry no usage data, so re-ask a top candidate with the
+facts the page leaves out before acting, as a scheduled event or a live consumer.

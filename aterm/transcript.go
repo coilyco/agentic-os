@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -90,26 +91,50 @@ type transcriptTool struct {
 	OutputBytes int             `json:"output_bytes,omitempty"`
 	Truncated   bool            `json:"truncated,omitempty"`
 	Diff        *transcriptDiff `json:"diff,omitempty"`
+	// Args are the few string inputs a counter needs, from a fixed list of names.
+	Args map[string]string `json:"args,omitempty"`
 
 	// verb and subject build an edit's summary once its diffstat is known.
 	verb, subject string
 }
 
+// transcriptArgKeys are the only tool inputs the frame carries. Edit bodies and prompts
+// stay out, and a shell command is already in Summary.
+var transcriptArgKeys = []string{"file_path", "notebook_path", "path", "skill"}
+
+const transcriptArgCap = 4 << 10
+
+func (t *transcriptTool) setArg(key, value string) {
+	if value == "" || !slices.Contains(transcriptArgKeys, key) {
+		return
+	}
+	if len(value) > transcriptArgCap {
+		value = strings.ToValidUTF8(value[:transcriptArgCap], "")
+	}
+	if t.Args == nil {
+		t.Args = map[string]string{}
+	}
+	t.Args[key] = value
+}
+
 // transcriptItem is one entry. For is the peer item this one answers, and Shared says
 // that peer landed inside a running turn, so the item may also continue the earlier one.
 type transcriptItem struct {
-	ID        string          `json:"id"`
-	Kind      string          `json:"kind"`
-	Text      string          `json:"text,omitempty"`
-	TextBytes int             `json:"text_bytes,omitempty"`
-	Truncated bool            `json:"truncated,omitempty"`
-	At        string          `json:"at,omitempty"`
-	Model     string          `json:"model,omitempty"`
-	Complete  *bool           `json:"complete,omitempty"`
-	From      *transcriptFrom `json:"from,omitempty"`
-	For       string          `json:"for,omitempty"`
-	Shared    bool            `json:"shared,omitempty"`
-	Tool      *transcriptTool `json:"tool,omitempty"`
+	ID        string `json:"id"`
+	Kind      string `json:"kind"`
+	Text      string `json:"text,omitempty"`
+	TextBytes int    `json:"text_bytes,omitempty"`
+	Truncated bool   `json:"truncated,omitempty"`
+	At        string `json:"at,omitempty"`
+	// SentAt and Late are a peer or composer item's, absent where no send time is known.
+	SentAt   string          `json:"sent_at,omitempty"`
+	Late     bool            `json:"late,omitempty"`
+	Model    string          `json:"model,omitempty"`
+	Complete *bool           `json:"complete,omitempty"`
+	From     *transcriptFrom `json:"from,omitempty"`
+	For      string          `json:"for,omitempty"`
+	Shared   bool            `json:"shared,omitempty"`
+	Tool     *transcriptTool `json:"tool,omitempty"`
 
 	// pos orders a file reader's items: the byte offset of the line that began the item.
 	pos int64
@@ -177,15 +202,19 @@ func (tool *transcriptTool) setOutput(output string) {
 }
 
 // peerStamp reads the line aterm stamps on every message from another seat.
-var peerStamp = regexp.MustCompile(`^\[from ([A-Za-z0-9._-]+) ([^\]\n]+)\] ?`)
+var peerStamp = regexp.MustCompile(`^\[from ([A-Za-z0-9._-]+) ([^\]\n]+?)(?:, sent (` + sentPattern + `), ` + agePattern + `(, late)?)?\] ?`)
 
-// peerOf says whether typed text carries the peer stamp, and who from and what body.
-func peerOf(text string) (transcriptFrom, string, bool) {
+// takeStamp makes item a peer item if text carries the peer stamp, and returns the
+// body without it. At must already be set, since it dates a stamp that names no day.
+func (item *transcriptItem) takeStamp(text string) (string, bool) {
 	match := peerStamp.FindStringSubmatch(text)
 	if match == nil {
-		return transcriptFrom{}, "", false
+		return text, false
 	}
-	return transcriptFrom{Role: match[1], Identity: strings.TrimSpace(match[2])}, text[len(match[0]):], true
+	item.Kind = transcriptKindPeer
+	item.From = &transcriptFrom{Role: match[1], Identity: strings.TrimSpace(match[2])}
+	item.SentAt, item.Late = stampedSent(match[3], item.At), match[4] != ""
+	return text[len(match[0]):], true
 }
 
 // seatNamed resolves a session name such as prod-director-griffin-goose to its role and

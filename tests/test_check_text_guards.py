@@ -175,7 +175,7 @@ def test_published_python_hook_entries_have_console_scripts() -> None:
     )
 
 
-# --- which files each guard scans, through the real pre-commit (COI-2460) ----
+# --- which files each guard scans, through the real pre-commit ----
 
 # hook id -> (entry module, a line it rejects, the rule id that rejects it)
 _GUARDS = {

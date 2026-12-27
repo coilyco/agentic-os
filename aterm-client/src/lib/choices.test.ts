@@ -26,7 +26,7 @@ const trust = [
   "",
 ];
 
-// Claude Code 2.1.327 at 100 columns, run with a made-up API key (COI-3680).
+// Claude Code 2.1.327 at 100 columns, run with a made-up API key.
 // No real sign-in was made. Blank rows were not kept.
 const securityNotes = [
   "       █████████                                        *",
@@ -395,7 +395,7 @@ describe("choiceKey", () => {
   });
 });
 
-// Real Claude Code 2.1.318 at 34 by 20 (COI-3259): the top of the dialog scrolls away.
+// Real Claude Code 2.1.318 at 34 by 20: the top of the dialog scrolls away.
 const capture = (name: string): string[] => readFileSync(new URL(`../testing/fixtures/captures/claude-2.1.318-34x20-${name}.txt`, import.meta.url), "utf8").replace(/\n+$/, "").split("\n");
 
 describe("a dialog taller than the screen", () => {
@@ -489,7 +489,7 @@ describe("a screen that waits on Enter alone (COI-3680)", () => {
   });
 });
 
-// The card shows a Type something row as Something else (COI-3689).
+// The card shows a Type something row as Something else.
 describe("a captured multi-select with its free-text row and footer", () => {
   const shot = (name: string): string[] => readFileSync(new URL(`../testing/fixtures/captures/claude-2.1.318-${name}.txt`, import.meta.url), "utf8").replace(/\n+$/, "").split("\n");
 
@@ -501,7 +501,7 @@ describe("a captured multi-select with its free-text row and footer", () => {
 });
 
 // Claude Code 2.1.332's AskUserQuestion with previews: a boxed preview of the highlighted
-// option shares the options' rows (COI-4044).
+// option shares the options' rows.
 describe("a question with previews", () => {
   const shot = (name: string): string[] => readFileSync(new URL(`../testing/fixtures/captures/claude-${name.startsWith("120-notes") ? "2.1.334" : "2.1.332"}-${name}.txt`, import.meta.url), "utf8").replace(/\n+$/, "").split("\n");
 
@@ -536,7 +536,7 @@ describe("a question with previews", () => {
     expect(keysFor(found, 0)).toEqual(["\x1b[A\x1b[A\x1b[A", "\r"]);
   });
 
-  // Authored after a 44 column capture, whose own rows came out shifted (COI-4046).
+  // Authored after a 44 column capture, whose own rows came out shifted.
   it("joins wrapped labels and reads the wrapped notes line at a narrow terminal", () => {
     const narrow = [
       " ☐ Send in blip", "", "How should Send behave?", "",
@@ -573,7 +573,7 @@ describe("a question with previews", () => {
     expect(found.notes).toBeUndefined();
   });
 
-  // Real 2.1.334 (COI-4045): the note rides with the highlighted row only
+  // Real 2.1.334: the note rides with the highlighted row only
   // once the highlight has moved, and answers "notes only" when it never did.
   it("types a note with the pick, nudging a pick already under the highlight so it counts", () => {
     const found = detectChoice(shot("120-preview-q"))!;
@@ -656,7 +656,7 @@ describe("sameCard, a dialog taller than the screen (COI-4190)", () => {
   });
 });
 
-// COI-4462: 2.1.341 renamed the typed row and redrew the title and long questions.
+// 2.1.341 renamed the typed row and redrew the title and long questions.
 describe("Claude Code 2.1.341 captures", () => {
   const read = (name: string) => detectChoice(readFileSync(new URL(`../testing/fixtures/captures/claude-2.1.341-${name}.txt`, import.meta.url), "utf8").split("\n"))!;
 

@@ -17,7 +17,7 @@ import (
 func newMCPCommand() *cli.Command {
 	return &cli.Command{
 		Name:  "mcp",
-		Usage: "serve list_agents, send_message, read_messages, session_status, clear_session, close_session, stage_command, ask_choice and send_user_question over MCP stdio",
+		Usage: "serve list_agents, send_message, read_messages, session_status, clear_session, close_session, stash_draft, stage_command, ask_choice, send_user_question and withdraw_question over MCP stdio",
 		Action: func(ctx context.Context, cmd *cli.Command) error {
 			return serveMCP(ctx, os.Stdin, cmd.Root().Writer)
 		},
@@ -33,8 +33,9 @@ type mcpBackend struct {
 	send         func(target, body string, opts sendOptions) (peerMessage, error)
 	status       func(target string, lines int) (sessionStatus, error)
 	clear        func(target string, force bool) (string, string, error)
-	close        func(target string, force bool) (string, int, error)
-	closeSelf    func(force bool) (string, error)
+	stashDraft   func(target string) (string, string, error)
+	close        func(target string, force bool) (string, int, string, error)
+	closeSelf    func(force bool) (string, string, error)
 	stage        func(command, note string) (stageResult, error)
 	// artifactAdd registers a page, and artifact changes or removes one by request.
 	artifactAdd func(address, title, source string, waiting, standing, focus bool) (frame, error)
@@ -42,14 +43,22 @@ type mcpBackend struct {
 	showMedia   func(path, title string, focus bool) (frame, error)
 	focusMedia  func(id string) (frame, error)
 	// publishPage and page reach the Treehouse pages host through the daemon.
-	publishPage func(title, path, page string) (frame, error)
+	publishPage func(title, path, html, page string) (frame, error)
 	page        func(frame) (frame, error)
 	// hostPage and pageStore reach a durable daemon's own pages and answer stores.
-	hostPage  func(title, source, page string, waiting, standing bool) (frame, error)
+	hostPage  func(title, source, html, page string, waiting, standing bool) (frame, error)
+	askPage   func(title string, body askPageBody, page string, standing bool) (frame, error)
+	typedPage func(title, kind string, spec typedSpec, page string, standing bool) (frame, error)
 	pageStore func(frame) (frame, error)
-	ask       func(choiceAsk) (choiceAnswer, error)
-	inbox     func(all bool) ([]inboxMessage, error)
-	notify    func(title, body string) (notifyResult, error)
+	// widget saves, fills, lists and removes this host's widgets as the seat.
+	widget func(frame) (frame, error)
+	ask    func(context.Context, []choiceAsk) (choiceAnswer, error)
+	// withdraw takes back the seat's waiting questions, the named one or all.
+	withdraw func(id string) (string, error)
+	inbox    func(all bool) ([]inboxMessage, error)
+	notify   func(title, body, page string) (notifyResult, error)
+	// note leaves Kai a sticky note, kept until a person dismisses it.
+	note func(text string) (noteResult, error)
 }
 
 var liveBackend = mcpBackend{
@@ -64,6 +73,7 @@ var liveBackend = mcpBackend{
 	send:        sendMessage,
 	status:      sessionStatusOf,
 	clear:       clearTarget,
+	stashDraft:  stashDraftTarget,
 	close:       closeSession,
 	closeSelf:   closeSelf,
 	stage:       stageCommand,
@@ -74,28 +84,19 @@ var liveBackend = mcpBackend{
 	publishPage: publishPage,
 	page:        pageCall,
 	hostPage:    hostPage,
+	askPage:     askPage,
+	typedPage:   typedPageCall,
 	pageStore:   pageStoreCall,
+	widget:      widgetRequest,
 	ask:         askChoice,
+	withdraw:    withdrawAsk,
 	inbox:       readInbox,
 	notify:      notifyKai,
+	note:        sendNote,
 }
 
-type askOptionInput struct {
-	Label       string `json:"label"`
-	Description string `json:"description,omitempty"`
-}
-
-type askQuestionInput struct {
-	Question   string           `json:"question,omitempty"`
-	Header     string           `json:"header,omitempty" jsonschema:"a short label above the question"`
-	AllowOther bool             `json:"allow_other,omitempty" jsonschema:"let Kai type an answer instead"`
-	Multi      bool             `json:"multi,omitempty" jsonschema:"allow more than one pick"`
-	Options    []askOptionInput `json:"options,omitempty"`
-}
-
-type askChoiceInput struct {
-	askQuestionInput
-	Questions []askQuestionInput `json:"questions,omitempty" jsonschema:"up to four questions, each shaped like the single-question fields here, instead of them"`
+type withdrawQuestionInput struct {
+	AskID string `json:"ask_id,omitempty" jsonschema:"the ask_id a waiting question returned, or omit it for every question of yours"`
 }
 
 type listAgentsInput struct{}
@@ -108,6 +109,9 @@ type sendMessageInput struct {
 	Idle    bool   `json:"notify_when_idle,omitempty" jsonschema:"type one line into your session when the recipient next goes idle after the message lands"`
 	New     bool   `json:"new,omitempty" jsonschema:"open a new instance of the role even when one is live, deliver into it, and return its session name. to must be a role slug"`
 	Seat    string `json:"seat,omitempty" jsonschema:"the harness launch or new opens, such as claude or goose, the role's own when absent"`
+	Urgent  bool   `json:"urgent,omitempty" jsonschema:"alert the operator if the recipient is waiting at a permission or question card, instead of only queueing"`
+	// A string, since a seat writes 16:31Z or 15m, not only a full time.
+	Deadline string `json:"deadline,omitempty" jsonschema:"when the message stops being useful: 15m, 16:31Z, or a full time. It alerts as urgent does"`
 }
 
 type readMessagesInput struct {
@@ -115,13 +119,17 @@ type readMessagesInput struct {
 }
 
 type sessionStatusInput struct {
-	To    string `json:"to" jsonschema:"session name from list_agents, or role, identity, or harness"`
+	To    string `json:"to" jsonschema:"session name from list_agents, or role, identity, or harness, with @host for another host"`
 	Lines int    `json:"lines,omitempty" jsonschema:"screen rows to return, default 30, at most 200"`
 }
 
 type clearSessionInput struct {
 	To    string `json:"to" jsonschema:"session name from list_agents, or role, identity, or harness"`
 	Force bool   `json:"force,omitempty" jsonschema:"clear even a busy session, or one holding undelivered messages. The operator's draft and their typing still hold it"`
+}
+
+type stashDraftInput struct {
+	To string `json:"to" jsonschema:"session name from list_agents, or role, identity, or harness. name@host for the director"`
 }
 
 type closeSessionInput struct {
@@ -139,9 +147,14 @@ type addArtifactInput struct {
 	Focus    bool   `json:"focus,omitempty" jsonschema:"bring it forward in the client, as when you are asking about it"`
 }
 
+type sendNoteInput struct {
+	Text string `json:"text" jsonschema:"what Kai needs to read, at most 1024 characters, plain text with line breaks"`
+}
+
 type notifyKaiInput struct {
 	Title string `json:"title" jsonschema:"what happened, one line, at most 60 characters"`
 	Body  string `json:"body" jsonschema:"what Kai needs to decide or know, at most 140 characters"`
+	Page  string `json:"page,omitempty" jsonschema:"a published page id, when the tap should open that page instead of your seat"`
 }
 
 type showMediaInput struct {
@@ -156,16 +169,37 @@ type focusMediaInput struct {
 
 type publishPageInput struct {
 	Title string `json:"title" jsonschema:"the name shown in the page list, one line"`
-	Path  string `json:"path" jsonschema:"an .html file, or a directory holding index.html and its assets, under your working directory or scratchpad, at most 8 MiB and 64 files"`
+	HTML  string `json:"html,omitempty" jsonschema:"the whole page as one self-contained HTML document, at most 2 MiB, needing no file. Give html or path, not both"`
+	Path  string `json:"path,omitempty" jsonschema:"instead of html: an .html file, or a directory holding index.html and its assets, under your working directory or scratchpad, at most 8 MiB and 64 files"`
 	Page  string `json:"page,omitempty" jsonschema:"the id of a page you published before, to replace it and keep its id"`
 }
 
 type hostPageInput struct {
 	Title    string `json:"title" jsonschema:"the name shown above the page, one line"`
-	Source   string `json:"source" jsonschema:"absolute path to one .html file under your working directory or scratchpad, at most 2 MiB"`
+	Source   string `json:"source,omitempty" jsonschema:"absolute path to one .html file under your working directory or scratchpad, at most 2 MiB. Give source or html, not both"`
+	HTML     string `json:"html,omitempty" jsonschema:"instead of source: the whole page as one self-contained HTML document, at most 2 MiB, needing no file"`
 	Page     string `json:"page,omitempty" jsonschema:"the id of a page you hosted before, to replace it and keep its id and its store"`
 	Waiting  bool   `json:"waiting,omitempty" jsonschema:"mark it as waiting on the owner, which also pings them"`
 	Standing bool   `json:"standing,omitempty" jsonschema:"keep it and its store after this seat ends, and across a daemon restart"`
+}
+
+type askPageInput struct {
+	Title string `json:"title" jsonschema:"the name shown above the page, one line"`
+	askPageBody
+	Page     string `json:"page,omitempty" jsonschema:"the id of a question page you asked before, to replace it. Its answers are cleared"`
+	Standing bool   `json:"standing,omitempty" jsonschema:"keep it and its answers after this seat ends, and across a daemon restart"`
+}
+
+type typedPageInput struct {
+	Title    string    `json:"title" jsonschema:"the name shown above the page, one line"`
+	Kind     string    `json:"kind" jsonschema:"checklist, decisions or form"`
+	Spec     typedSpec `json:"spec"`
+	Page     string    `json:"page,omitempty" jsonschema:"the id of a typed page you published before, to replace it. Its answers are cleared"`
+	Standing bool      `json:"standing,omitempty" jsonschema:"keep it and its answers after this seat ends, and across a daemon restart"`
+}
+
+type readTypedPageInput struct {
+	Page string `json:"page" jsonschema:"the typed page id, pg_ and 20 characters, or page@host"`
 }
 
 type readPageStoreInput struct {
@@ -214,13 +248,15 @@ func jsonResult(value any) (*mcp.CallToolResult, any, error) {
 
 // askHandler runs ask_choice and send_user_question, which differ only in who they ask.
 // askFromArguments owns the one-or-many rules and takes the raw arguments as JSON.
-func askHandler(ask func(choiceAsk) (choiceAnswer, error)) func(context.Context, *mcp.CallToolRequest, askChoiceInput) (*mcp.CallToolResult, any, error) {
-	return func(_ context.Context, _ *mcp.CallToolRequest, input askChoiceInput) (*mcp.CallToolResult, any, error) {
+func askHandler(ask func(context.Context, []choiceAsk) (choiceAnswer, error)) func(context.Context, *mcp.CallToolRequest, askChoiceInput) (*mcp.CallToolResult, any, error) {
+	return func(ctx context.Context, _ *mcp.CallToolRequest, input askChoiceInput) (*mcp.CallToolResult, any, error) {
 		arguments, err := json.Marshal(input)
 		if err != nil {
 			return nil, nil, err
 		}
-		return textResult(askFromArguments(arguments, ask))
+		return textResult(askFromArguments(arguments, func(asks []choiceAsk) (choiceAnswer, error) {
+			return ask(ctx, asks)
+		}))
 	}
 }
 
@@ -234,9 +270,13 @@ func newMCPServer(backend mcpBackend) *mcp.Server {
 		Description: "Ask the operator a multiple-choice question on their Treehouse client and wait for the pick. " +
 			"The card shows on your own seat, which is where they answer it. Prefer it to your harness's own " +
 			"question dialog. A worker seat that wants the director's card to point them to it uses " +
-			"send_user_question instead. The daemon stamps your seat on it. Returns the picked labels and any " +
-			"free text. A cancelled or timed-out ask returns an error saying which. Give one question, or " +
-			"`questions` for up to four, which they answer one card at a time and which return an answer each.",
+			"send_user_question instead. The daemon stamps your seat on it. Give one question, or `questions` " +
+			"for up to four, shown one card at a time. Each takes 2 to 4 options with a description each. Set " +
+			"recommended on the option you would pick: it is shown first. They can type their own answer " +
+			"unless allow_other is false. Returns the picked labels and any typed text. A question never " +
+			"expires: after 15 minutes the call returns state waiting with an ask_id, the card stays up, and " +
+			"the answer is typed into your session later as `[from treehouse answer-<ask_id>]`, so do not ask " +
+			"again, including when the call is cut off. A dismissed ask returns an error.",
 	}, askHandler(backend.ask))
 
 	mcp.AddTool(server, &mcp.Tool{
@@ -245,22 +285,53 @@ func newMCPServer(backend mcpBackend) *mcp.Server {
 			"The card shows on your own seat, which is where they answer it, and the director seat's card " +
 			"gets a button that takes them there. Use it instead of messaging the director, who does not " +
 			"ask your question again. The daemon stamps your seat on it, and the director gets a line with " +
-			"the answer. With no director up it is an ask_choice. Shaped like ask_choice, plus `shown_on`, " +
-			"the director seat that showed the button, absent when none did.",
-	}, askHandler(func(ask choiceAsk) (choiceAnswer, error) {
-		ask.Relay = true
-		return backend.ask(ask)
+			"the answer. With no director up it is an ask_choice. Shaped like ask_choice and waits like it, " +
+			"plus `shown_on`, the director seat that showed the button, absent when none did.",
+	}, askHandler(func(ctx context.Context, asks []choiceAsk) (choiceAnswer, error) {
+		for index := range asks {
+			asks[index].Relay = true
+		}
+		return backend.ask(ctx, asks)
 	}))
+
+	mcp.AddTool(server, &mcp.Tool{
+		Name: "withdraw_question",
+		Description: "Take back a question of yours that is still waiting, once you no longer need the answer. " +
+			"Without ask_id, every one of your pending questions. Its card closes.",
+	}, func(_ context.Context, _ *mcp.CallToolRequest, input withdrawQuestionInput) (*mcp.CallToolResult, any, error) {
+		done, err := backend.withdraw(input.AskID)
+		if err != nil {
+			return textResult(err.Error(), true)
+		}
+		return textResult(done, false)
+	})
 
 	mcp.AddTool(server, &mcp.Tool{
 		Name: "notify_kai",
 		Description: "Ping Kai on her Treehouse client: a chime and a desktop notification, and a push on her phone " +
 			"when the app is closed. Only a coordinator seat may call it, and any other is refused. Use it " +
 			"for a real decision or a result that needs her, never for routine status, progress, or a step " +
-			"that finished. One per ten seconds per seat. Tapping it opens your seat. Give a `title` of at " +
+			"that finished. One per ten seconds per seat. Tapping it opens your seat, or the page `page` names, " +
+			"which is how another seat's page reaches the owner. Your own new page pings by itself. Give a `title` of at " +
 			"most 60 characters and a `body` of at most 140. Returns the notify id and how many clients were offered it.",
 	}, func(_ context.Context, _ *mcp.CallToolRequest, input notifyKaiInput) (*mcp.CallToolResult, any, error) {
-		result, err := backend.notify(input.Title, input.Body)
+		result, err := backend.notify(input.Title, input.Body, input.Page)
+		if err != nil {
+			return textResult(err.Error(), true)
+		}
+		return jsonResult(result)
+	})
+
+	mcp.AddTool(server, &mcp.Tool{
+		Name: "send_note",
+		Description: "Leave Kai a short plain-text note. It stays on the bottom of her Treehouse client, under the " +
+			"text entry, on every client she attaches, until she dismisses it, and it is also sent as a phone push. " +
+			"Use it when something dangerous is happening or for a short ask, and a page for anything longer. " +
+			"At most 1024 characters, which is the most Android shows of a push, and a longer text is refused with " +
+			"that cap. One per ten seconds per seat. Any seat may send one. Returns the note id and how many clients " +
+			"show it now, and the note is kept when that is 0.",
+	}, func(_ context.Context, _ *mcp.CallToolRequest, input sendNoteInput) (*mcp.CallToolResult, any, error) {
+		result, err := backend.note(input.Text)
 		if err != nil {
 			return textResult(err.Error(), true)
 		}
@@ -271,7 +342,7 @@ func newMCPServer(backend mcpBackend) *mcp.Server {
 		Name: "list_agents",
 		Description: "List the live agent sessions that send_message can reach. " +
 			"Each carries its session name, role, identity, and harness. `self` is the caller. `sessions` " +
-			"are on this host, and `remote` are on linked hosts, each with the `to` that send_message takes.",
+			"are on this host, and `remote` are on linked hosts, each with the `to` that send_message takes. `same_node` marks a linked host that runs on this same machine.",
 	}, func(context.Context, *mcp.CallToolRequest, listAgentsInput) (*mcp.CallToolResult, any, error) {
 		views, err := backend.listAgents()
 		if err != nil {
@@ -296,9 +367,15 @@ func newMCPServer(backend mcpBackend) *mcp.Server {
 			"this returns earns a receipt in your inbox when it lands or fails, which read_messages " +
 			"returns. It is never typed into your session. `notify_when_idle` adds one `[from aterm daemon]` " +
 			"line typed into your session when the recipient next goes idle, is held at a permission " +
-			"or question card, or ends.",
+			"or question card, or ends. A recipient at a card takes no input, so set `urgent` or `deadline` on " +
+			"a message a gate or another seat waits on: the daemon then alerts the operator, and repeats while it waits.",
 	}, func(_ context.Context, _ *mcp.CallToolRequest, input sendMessageInput) (*mcp.CallToolResult, any, error) {
-		state, err := backend.send(input.To, input.Message, sendOptions{Launch: input.Launch, Fresh: input.New,
+		deadline, err := parseDeadline(input.Deadline)
+		if err != nil {
+			return nil, nil, err
+		}
+		state, err := backend.send(input.To, input.Message, sendOptions{Urgent: input.Urgent, Deadline: deadline,
+			Launch: input.Launch, Fresh: input.New,
 			NotifyIdle: input.Idle, Wait: time.Duration(input.Wait) * time.Second, Seat: input.Seat})
 		if err != nil {
 			return nil, nil, err
@@ -327,7 +404,8 @@ func newMCPServer(backend mcpBackend) *mcp.Server {
 		Description: "Read another live agent session without typing into it: its state (starting, prompt, " +
 			"busy, idle), whether it sits on a permission or choice prompt and the prompt text, seconds since " +
 			"it last wrote and since anyone typed, whether the operator has a draft, and the last rows of its screen. " +
-			"`to` resolves as in send_message. Use it to tell a seat waiting on Kai from one still working.",
+			"`to` resolves as in send_message on this host, and `name@host` reads a seat on a linked host, with " +
+			"token-shaped values redacted by that host. Use it to tell a seat waiting on Kai from one still working.",
 	}, func(_ context.Context, _ *mcp.CallToolRequest, input sessionStatusInput) (*mcp.CallToolResult, any, error) {
 		status, err := backend.status(input.To, input.Lines)
 		if err != nil {
@@ -352,32 +430,49 @@ func newMCPServer(backend mcpBackend) *mcp.Server {
 	})
 
 	mcp.AddTool(server, &mcp.Tool{
+		Name: "stash_draft",
+		Description: "Move the operator's unsent draft out of a seat's input box into that host's stash, so the seat's " +
+			"queued messages deliver. Nothing is deleted: the operator restores or discards it in the treehouse client, " +
+			"and you are told its size and age, never its words. Any seat may stash a draft untouched for the daemon's " +
+			"threshold (24h unless set); a coordinator or director seat may at any age. `to` resolves as in " +
+			"send_message, list_agents first. It refuses a seat on a prompt or typed in during the last 30s. A box that " +
+			"only looked drafted is redrawn and released. The director may stash `name@host`.",
+	}, func(_ context.Context, _ *mcp.CallToolRequest, input stashDraftInput) (*mcp.CallToolResult, any, error) {
+		name, text, err := backend.stashDraft(input.To)
+		if err != nil {
+			return nil, nil, err
+		}
+		return textResult(name+": "+text, false)
+	})
+
+	mcp.AddTool(server, &mcp.Tool{
 		Name: "close_session",
 		Description: "End a live agent session and drop it from the daemon, which closing its window does not. " +
 			"`to` resolves as in send_message, and a target matching several sessions refuses. Set self, with no " +
 			"`to`, to end your own session: the reply comes first and the session ends half a second later. A " +
 			"named `to` never reaches your own session. The operator's unsent draft, their typing and undelivered messages " +
 			"hold any session open, and force overrides only unpushed work. Names are reused, so list_agents first: " +
-			"a name you did not list, or one reassigned since, is refused. `name@ref` with the ref from list_agents is exact.",
+			"a name you did not list, or one reassigned since, is refused. `name@ref` with the ref from list_agents is exact. " +
+			"The director role may also close `name@host`, a seat on a linked host, after listing it.",
 	}, func(_ context.Context, _ *mcp.CallToolRequest, input closeSessionInput) (*mcp.CallToolResult, any, error) {
 		if input.Self {
 			if input.To != "" {
 				return nil, nil, errors.New("give either self or to, not both")
 			}
-			name, err := backend.closeSelf(input.Force)
+			name, left, err := backend.closeSelf(input.Force)
 			if err != nil {
 				return nil, nil, err
 			}
-			return textResult(fmt.Sprintf("closing %s", name), false)
+			return textResult(fmt.Sprintf("closing %s%s", name, left), false)
 		}
 		if input.To == "" {
 			return nil, nil, errors.New("close_session needs to, or self to end your own session")
 		}
-		name, code, err := backend.close(input.To, input.Force)
+		name, code, left, err := backend.close(input.To, input.Force)
 		if err != nil {
 			return nil, nil, err
 		}
-		return textResult(fmt.Sprintf("closed %s (exit %d)", name, code), false)
+		return textResult(fmt.Sprintf("closed %s (exit %d)%s", name, code, left), false)
 	})
 
 	mcp.AddTool(server, &mcp.Tool{
@@ -478,22 +573,23 @@ func newMCPServer(backend mcpBackend) *mcp.Server {
 	mcp.AddTool(server, &mcp.Tool{
 		Name: "publish_page",
 		Description: "Publish a page to the Treehouse pages host, where only the account that owns this host can open it, " +
-			"from any of its clients, while this machine is asleep too. `path` is one .html file or a directory holding " +
-			"index.html and its assets (html, css, js, json, svg, png, jpg, webp, gif, woff2, txt), under your working " +
-			"directory or scratchpad, at most 8 MiB and 64 files. The page runs sandboxed with no network: it may load " +
+			"from any of its clients, while this machine is asleep too. Pass the page as `html`, which needs no file, " +
+			"or as `path`: one .html file or a directory holding index.html and its assets (html, css, js, json, svg, " +
+			"png, jpg, webp, gif, woff2, txt), under your working directory or scratchpad, at most 8 MiB and 64 files. The page runs sandboxed with no network: it may load " +
 			"its own files and common CDN hosts, and cannot call any API. Pass `page` to replace a page you published " +
-			"and keep its id. A file holding a session token is refused. Returns the page id.",
+			"and keep its id. A file holding a session token is refused. Returns the page id, and the URL that opens " +
+			"it when this host names a client. Cite the page by that full URL, never a bare pg_ id. A coordinator seat's new page pings the owner by itself.",
 	}, func(_ context.Context, _ *mcp.CallToolRequest, input publishPageInput) (*mcp.CallToolResult, any, error) {
-		reply, err := backend.publishPage(input.Title, input.Path, input.Page)
+		reply, err := backend.publishPage(input.Title, input.Path, input.HTML, input.Page)
 		if err != nil {
 			return nil, nil, err
 		}
-		return textResult(fmt.Sprintf("published %s, %d files, %d bytes", reply.Page.Page, reply.Page.Files, reply.Page.Bytes), false)
+		return textResult(publishedLine(*reply.Page), false)
 	})
 
 	mcp.AddTool(server, &mcp.Tool{
 		Name:        "list_pages",
-		Description: "List the pages on the Treehouse pages host that belong to this host's account: id, last update and title.",
+		Description: "List the pages on the Treehouse pages host that belong to this host's account, and the pages this host hosts: id, last update and title. A page this host counts also shows views and last_viewed, counted when the owner opens it in the owner's client, with repeat opens inside a minute counted once.",
 	}, func(_ context.Context, _ *mcp.CallToolRequest, _ struct{}) (*mcp.CallToolResult, any, error) {
 		reply, err := backend.page(frame{Type: "page_list"})
 		if err != nil {
@@ -504,14 +600,17 @@ func newMCPServer(backend mcpBackend) *mcp.Server {
 		}
 		var b strings.Builder
 		for _, p := range reply.Pages {
-			fmt.Fprintf(&b, "%s  %s  %s\n", p.Page, p.Updated, p.Title)
+			fmt.Fprintln(&b, pageListLine(p))
 		}
 		return textResult(strings.TrimRight(b.String(), "\n"), false)
 	})
 
 	mcp.AddTool(server, &mcp.Tool{
-		Name:        "remove_page",
-		Description: "Remove a page from the Treehouse pages host. Any seat of this host's account may remove any of its pages.",
+		Name: "remove_page",
+		Description: "Remove a page. A published one leaves the pages host, and any seat of this host's account may " +
+			"remove it. One made with host_page or ask_page on this host goes with its answer store, and while " +
+			"its hosting seat is live only that seat may remove it. One a linked host hosts is removed there, by " +
+			"id or `page@host`, once its hosting seat has ended.",
 	}, func(_ context.Context, _ *mcp.CallToolRequest, input pageRefInput) (*mcp.CallToolResult, any, error) {
 		if _, err := backend.page(frame{Type: "page_remove", PageID: input.Page}); err != nil {
 			return nil, nil, err
@@ -523,26 +622,91 @@ func newMCPServer(backend mcpBackend) *mcp.Server {
 		Name: "host_page",
 		Description: "Host a page on this durable host with an answer store, so the owner opens it in their client and " +
 			"answers in place. A host that is not durable refuses with not_durable, and publish_page is the path there. " +
-			"`source` is one .html file under your working directory or scratchpad, at most 2 MiB. The page runs " +
+			"Send `source`, one .html file under your working directory or scratchpad, or `html`, the page itself " +
+			"for a seat that cannot write a file. Not both, and at most 2 MiB. The page runs " +
 			"sandboxed with no network beyond common CDN hosts, and reaches its store only through the API the client " +
 			"injects: `await treehouse.store.get(key)`, `await treehouse.store.set(key, value)` (null deletes), " +
 			"`await treehouse.store.list()` for `{key: value}`, `treehouse.store.onChange(cb)` for changes from another " +
 			"device or from you, and `treehouse.page` for `{id, title}`. A refused write rejects with its reason. When the " +
 			"owner answers, you get one read_messages line per page naming the changed keys, then call read_page_store. " +
-			"Pass `page` to replace a page in place and keep its store. A file holding a session token is refused.",
+			"The client puts a free-text reply box under every hosted page, so add none of your own. What the owner " +
+			"sends there is typed to you as `[from the owner, on page \"title\"] text` and kept in the store under " +
+			"`treehouse.reply.` keys. " +
+			"Pass `page` to replace a page in place and keep its store. The page and its store stay after you exit, " +
+			"so hand its URL to whoever reads the answers. Returns the page id, and the URL that opens it when this host " +
+			"names a client and has a Treehouse identity. Cite the page by that full URL, never a bare pg_ id. " +
+			"A file holding a session token is refused.",
 	}, func(_ context.Context, _ *mcp.CallToolRequest, input hostPageInput) (*mcp.CallToolResult, any, error) {
-		reply, err := backend.hostPage(input.Title, input.Source, input.Page, input.Waiting, input.Standing)
+		reply, err := backend.hostPage(input.Title, input.Source, input.HTML, input.Page, input.Waiting, input.Standing)
 		if err != nil {
 			return nil, nil, err
 		}
-		return textResult(fmt.Sprintf("hosted %s, shown to %d clients", reply.PageID, reply.Delivered), false)
+		return textResult(hostedLine(reply), false)
+	})
+
+	mcp.AddTool(server, &mcp.Tool{
+		Name: "ask_page",
+		Description: "Ask the operator a set of questions on one branded page, where ask_choice puts one card up. It takes ask_choice's " +
+			"question schema (question, header, options with label and description, recommended, multiSelect, allow_other), " +
+			"up to 32 questions instead of four, and optional markdown context `sections`. A question with no options and " +
+			"allow_other is free text. The daemon renders the page, so you write no HTML or CSS, and it looks the same every time. " +
+			"It needs a durable host, as host_page does. It does not wait: it returns the page id and its URL, and marks the " +
+			"page waiting. The answers land in the page store, one key a question, q1 to qN, each " +
+			"{question, picks (your option order, from 0), labels, text}, then `submitted`. When they submit you get one " +
+			"read_messages line naming those keys, and read_page_store returns them. Resubmitting overwrites. `page` replaces a " +
+			"question page and clears its answers. Cite the page by its full URL.",
+	}, func(_ context.Context, _ *mcp.CallToolRequest, input askPageInput) (*mcp.CallToolResult, any, error) {
+		reply, err := backend.askPage(input.Title, input.askPageBody, input.Page, input.Standing)
+		if err != nil {
+			return nil, nil, err
+		}
+		return textResult(askedLine(reply, len(input.Questions)), false)
+	})
+
+	mcp.AddTool(server, &mcp.Tool{
+		Name: "typed_page",
+		Description: "Publish a page as data: a checklist the owner ticks through, a decision list, or a form they fill in. The daemon renders it, " +
+			"so you write no HTML or CSS. `kind` checklist takes spec.groups of {heading?, items: [{id, text, inferred?}]}, 120 items " +
+			"in all, each with a note field. `kind` form takes spec.fields of {id, label, type, hint?, required?, options?}, up to 60, " +
+			"type being text, longtext, number, date, bool or choice. `kind` decisions takes spec.items of {id, title, detail?, options?: " +
+			"[{id, label, description?}], recommended?, default?, allow_custom?}, up to 100, options omitted meaning approve, reject, " +
+			"defer. Each 5 seconds of decisions is typed to you as one line, and at spec.deadline (RFC3339) each undecided item takes " +
+			"its default. spec.sections is optional markdown context. It needs a durable host. It does not wait: it returns the page id and URL, and marks " +
+			"the page waiting. Every answer is saved as it is given, and on Submit you are typed one `[from the owner, on page ...]` " +
+			"line with `id: value` lines, then read_typed_page returns the answers. `page` replaces a typed page and clears its answers. " +
+			"Cite the page by its full URL.",
+	}, func(_ context.Context, _ *mcp.CallToolRequest, input typedPageInput) (*mcp.CallToolResult, any, error) {
+		reply, err := backend.typedPage(input.Title, input.Kind, input.Spec, input.Page, input.Standing)
+		if err != nil {
+			return nil, nil, err
+		}
+		return textResult(hostedLine(reply), false)
+	})
+
+	mcp.AddTool(server, &mcp.Tool{
+		Name: "read_typed_page",
+		Description: "Read a typed page: {kind, state, answers, rev, receipt}. state is open or submitted, and answers are there " +
+			"before a submit too. answers is keyed by item or field id, a checklist item as {checked, note}. " +
+			"receipt is {at, delivered, to} for the last submit. Who may read it is as for read_page_store.",
+	}, func(_ context.Context, _ *mcp.CallToolRequest, input readTypedPageInput) (*mcp.CallToolResult, any, error) {
+		reply, err := backend.pageStore(frame{Type: "page_store_read", PageID: input.Page})
+		if err != nil {
+			return nil, nil, err
+		}
+		read, err := typedReadFrom(input.Page, reply)
+		if err != nil {
+			return nil, nil, err
+		}
+		return jsonResult(read)
 	})
 
 	mcp.AddTool(server, &mcp.Tool{
 		Name: "read_page_store",
 		Description: "Read a hosted page's answer store: its rev, and entries of {key, value, rev, updated_at, by}, where " +
 			"by is person or seat. With since_rev, only entries changed after it, deletions as a null value. `full` is " +
-			"true when the entries are the whole store. Only the seat that hosted the page reads it.",
+			"true when the entries are the whole store. Keys under `treehouse.reply.` are what the owner typed in the " +
+			"reply box. Seats of the role that first hosted the page read it, and prod-director seats, so it stays " +
+			"readable after the hosting seat ends. A page on a linked host is found by its id, or name it `page@host`.",
 	}, func(_ context.Context, _ *mcp.CallToolRequest, input readPageStoreInput) (*mcp.CallToolResult, any, error) {
 		reply, err := backend.pageStore(frame{Type: "page_store_read", PageID: input.Page, SinceRev: input.SinceRev})
 		if err != nil {
@@ -572,6 +736,7 @@ func newMCPServer(backend mcpBackend) *mcp.Server {
 		return textResult(fmt.Sprintf("stored, rev %d", reply.Rev), false)
 	})
 
+	addWidgetTools(server, backend)
 	return server
 }
 

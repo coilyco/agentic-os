@@ -47,8 +47,8 @@ that could not run says so, in one line. Stopping was the wrong half of this gat
 deleting it outright would trade a wedge for a plan that silently goes stale. It takes `HOME` from the plan it read, since a shadow
 composing into its own `HOME` leaves the canonical plan stale. The fetch is best-effort, so a host off the network still launches.
 
-`repository-plan.json` seals nothing to verify: it warns until 2026-10-01 and then goes. An unverified plan is never authoritative,
-so cleanup stays off for it as for an absent plan.
+`repository-plan.json` seals nothing to verify and only warns. It, and a `v2` plan with a field this `aos` does not know (COI-48),
+is never authoritative, so cleanup stays off.
 
 ## Branch reaping
 
@@ -108,9 +108,9 @@ level. The fleet pass, reclaim, and worktree creation run repositories on at mos
 ## Waiting on the startup lock
 
 Startup cleanup is serialized by a lock directory under the native state root, recording the PID and process-start identity of its
-holder, so a launch interrupted mid-cleanup is reclaimed at once rather than blocking the next one, printing `wait  reclaiming
-startup lock abandoned by pid N`. A live holder is never stolen from: the waiting launch reports its PID every five seconds and
-gives up after two minutes naming that PID and the lock path. The update check takes its own `update-gate.lock`, so launches ask once.
+holder, so an interrupted launch is reclaimed at once, printing `wait  reclaiming startup lock abandoned by pid N`. A live
+holder is never stolen from: the waiting launch reports its PID every five seconds and gives up after two minutes naming that
+PID and the lock path. The update check's own `update-gate.lock` means launches ask once, never a headless seat, and stays free while asking.
 
 ## Terminal titles
 

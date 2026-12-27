@@ -15,7 +15,9 @@ import (
 func remoteRig(t *testing.T, seats ...string) (*brokeredRig, *websocket.Conn) {
 	t.Helper()
 	r := prepareBrokeredRig(t, time.Hour)
-	r.d.startTreehouse(r.ctx, treehouseOptions{Broker: r.b.address(), Accounts: r.a.server.URL, Dir: r.dir, ConfigDir: r.configDir, RemoteSeats: seats})
+	o := r.options()
+	o.RemoteSeats = seats
+	r.d.startTreehouse(r.ctx, o)
 	var ws *websocket.Conn
 	select {
 	case ws = <-r.b.up:
@@ -70,7 +72,7 @@ func (r *brokeredRig) call(t *testing.T, ws *websocket.Conn, id, token, tool, to
 func TestARemoteMCPCallDrivesAnOpenedSeat(t *testing.T) {
 	r, ws := remoteRig(t, "scientist-evie", "scratch-seat")
 	scratch := scratchSeat(t, r.d)
-	hello := <-r.b.hellos
+	hello := receive(t, r.b.hellos, "broker hello")
 	if !slices.Contains(hello.Features, remoteMCPFeature) {
 		t.Fatalf("the hello should offer %s: %v", remoteMCPFeature, hello.Features)
 	}
@@ -157,9 +159,13 @@ func scratchSeat(t *testing.T, d *daemon) *ptySession {
 	d.mu.Lock()
 	d.sessions[s.name] = s
 	d.mu.Unlock()
-	t.Cleanup(s.end)
+	s.watch()
+	endOnCleanup(t, s)
 	for deadline := time.Now().Add(5 * time.Second); time.Now().Before(deadline); time.Sleep(50 * time.Millisecond) {
-		if s.ready(time.Now()) {
+		s.mu.Lock()
+		ready := s.ready(time.Now())
+		s.mu.Unlock()
+		if ready {
 			return s
 		}
 	}
@@ -169,7 +175,7 @@ func scratchSeat(t *testing.T, d *daemon) *ptySession {
 
 func holds(s *ptySession, want string) bool {
 	for deadline := time.Now().Add(5 * time.Second); time.Now().Before(deadline); time.Sleep(50 * time.Millisecond) {
-		if strings.Contains(strings.Join(s.status(24).Screen, "\n"), want) {
+		if strings.Contains(undated(strings.Join(s.status(24).Screen, "\n")), want) {
 			return true
 		}
 	}

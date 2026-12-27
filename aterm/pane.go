@@ -131,7 +131,7 @@ func resolvePaneRemote(deps commandDeps, terminalBin string) (paneRemote, error)
 				"kitty.conf needs `allow_remote_control socket-only` and `listen_on unix:/tmp/kitty`, "+
 				"and the window has to be reopened after that", listenEnv))
 	}
-	kitty, err := requireBinary(deps.lookPath, terminalBin)
+	kitty, err := requireTerminal(deps.lookPath, terminalBin)
 	if err != nil {
 		return paneRemote{}, fmt.Errorf("terminal binary: %w", err)
 	}

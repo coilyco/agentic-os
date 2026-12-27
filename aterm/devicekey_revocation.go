@@ -30,7 +30,7 @@ type revocationEntry struct {
 }
 
 // revocationSource answers the list at enrollment. A failure is the source's
-// to report, and the caller applies the fail-closed policy (COI-2626).
+// to report, and the caller applies the fail-closed policy.
 type revocationSource interface {
 	list(ctx context.Context, now time.Time) (map[string]revocationEntry, error)
 }

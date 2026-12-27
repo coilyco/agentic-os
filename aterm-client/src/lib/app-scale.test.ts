@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-// COI-3363: a row's work must not grow with the roster. The sidebar asks about every
+// a row's work must not grow with the roster. The sidebar asks about every
 // row each frame, so one slow answer is N of them. The limits have 100 times of room.
 class NoSocket {
   addEventListener(): void {}

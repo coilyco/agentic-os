@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"slices"
@@ -30,11 +31,11 @@ func newPageCommand() *cli.Command {
 					&cli.StringFlag{Name: "page", Usage: "the id of a page to replace, kept across republishes"},
 				},
 				Action: func(_ context.Context, cmd *cli.Command) error {
-					reply, err := publishPage(cmd.String("title"), cmd.String("path"), cmd.String("page"))
+					reply, err := publishPage(cmd.String("title"), cmd.String("path"), "", cmd.String("page"))
 					if err != nil {
 						return err
 					}
-					_, err = fmt.Fprintf(cmd.Root().Writer, "published %s, %d files, %d bytes\n", reply.Page.Page, reply.Page.Files, reply.Page.Bytes)
+					_, err = fmt.Fprintln(cmd.Root().Writer, publishedLine(*reply.Page))
 					return err
 				},
 			},
@@ -47,7 +48,7 @@ func newPageCommand() *cli.Command {
 						return err
 					}
 					for _, p := range reply.Pages {
-						if _, err := fmt.Fprintf(cmd.Root().Writer, "%s  %s  %s\n", p.Page, p.Updated, p.Title); err != nil {
+						if _, err := fmt.Fprintln(cmd.Root().Writer, pageListLine(p)); err != nil {
 							return err
 						}
 					}
@@ -62,21 +63,93 @@ func newPageCommand() *cli.Command {
 					&cli.StringFlag{Name: "source", Required: true, Usage: "one .html file, at most 2 MiB"},
 					&cli.StringFlag{Name: "page", Usage: "the id of a hosted page to replace, keeping its store"},
 					&cli.BoolFlag{Name: "waiting", Usage: "mark it as waiting on the owner"},
-					&cli.BoolFlag{Name: "standing", Usage: "keep it and its store after this seat ends"},
+					&cli.BoolFlag{Name: "standing", Usage: "never close it to make room once this seat has ended"},
 				},
 				Action: func(_ context.Context, cmd *cli.Command) error {
-					reply, err := hostPage(cmd.String("title"), cmd.String("source"), cmd.String("page"), cmd.Bool("waiting"), cmd.Bool("standing"))
+					reply, err := hostPage(cmd.String("title"), cmd.String("source"), "", cmd.String("page"), cmd.Bool("waiting"), cmd.Bool("standing"))
 					if err != nil {
 						return err
 					}
-					_, err = fmt.Fprintf(cmd.Root().Writer, "hosted %s, shown to %d clients\n", reply.PageID, reply.Delivered)
+					_, err = fmt.Fprintln(cmd.Root().Writer, hostedLine(reply))
 					return err
 				},
 			},
 			{
+				Name:  "ask",
+				Usage: "host a question page the daemon renders from ask_choice's schema, or replace one with --page",
+				Description: "The file is JSON, or - for stdin: {\"questions\": [ask_choice questions], \"sections\": [{\"heading\", \"markdown\", \"before\"}]}.\n" +
+					"Answers land in the page store as q1 to qN, then submitted.",
+				Flags: []cli.Flag{
+					&cli.StringFlag{Name: "title", Required: true, Usage: "name shown above the page"},
+					&cli.StringFlag{Name: "form", Required: true, Usage: "the questions as a JSON file, or - for stdin"},
+					&cli.StringFlag{Name: "page", Usage: "the id of a question page to replace, which clears its answers"},
+					&cli.BoolFlag{Name: "standing", Usage: "never close it to make room once this seat has ended"},
+				},
+				Action: func(_ context.Context, cmd *cli.Command) error {
+					var body askPageBody
+					if err := readPageJSON(cmd, cmd.String("form"), &body); err != nil {
+						return err
+					}
+					reply, err := askPage(cmd.String("title"), body, cmd.String("page"), cmd.Bool("standing"))
+					if err != nil {
+						return err
+					}
+					_, err = fmt.Fprintln(cmd.Root().Writer, askedLine(reply, len(body.Questions)))
+					return err
+				},
+			},
+			{
+				Name:  "typed",
+				Usage: "publish a checklist, decision list or form the daemon renders from data, or replace one with --page",
+				Description: "The file is the spec as JSON, or - for stdin: {\"sections\", \"groups\"} for a checklist, {\"sections\", \"items\", \"deadline\"} for decisions,\n" +
+					"{\"sections\", \"fields\"} for a form.\n" +
+					"`treehouse page answers` reads what the owner gave.",
+				Flags: []cli.Flag{
+					&cli.StringFlag{Name: "title", Required: true, Usage: "name shown above the page"},
+					&cli.StringFlag{Name: "kind", Required: true, Usage: "checklist, decisions or form"},
+					&cli.StringFlag{Name: "file", Required: true, Usage: "the spec as a JSON file, or - for stdin"},
+					&cli.StringFlag{Name: "page", Usage: "the id of a typed page to replace, which clears its answers"},
+					&cli.BoolFlag{Name: "standing", Usage: "never close it to make room once this seat has ended"},
+				},
+				Action: func(_ context.Context, cmd *cli.Command) error {
+					var spec typedSpec
+					if err := readPageJSON(cmd, cmd.String("file"), &spec); err != nil {
+						return err
+					}
+					reply, err := typedPageCall(cmd.String("title"), cmd.String("kind"), spec, cmd.String("page"), cmd.Bool("standing"))
+					if err != nil {
+						return err
+					}
+					_, err = fmt.Fprintln(cmd.Root().Writer, hostedLine(reply))
+					return err
+				},
+			},
+			{
+				Name:      "answers",
+				Usage:     "print a typed page's state, answers and receipt as JSON",
+				ArgsUsage: "<page id>[@host]",
+				Action: func(_ context.Context, cmd *cli.Command) error {
+					if cmd.Args().Len() != 1 {
+						return withExit(exitUsage, errors.New("treehouse page answers needs one page id"))
+					}
+					page := cmd.Args().First()
+					reply, err := pageStoreCall(frame{Type: "page_store_read", PageID: page})
+					if err != nil {
+						return err
+					}
+					read, err := typedReadFrom(page, reply)
+					if err != nil {
+						return err
+					}
+					encoder := json.NewEncoder(cmd.Root().Writer)
+					encoder.SetIndent("", "  ")
+					return encoder.Encode(read)
+				},
+			},
+			{
 				Name:      "store",
-				Usage:     "print a hosted page's answer store as JSON",
-				ArgsUsage: "<page id>",
+				Usage:     "print a hosted page's answer store as JSON, for its role and prod-director",
+				ArgsUsage: "<page id>[@host]",
 				Flags:     []cli.Flag{&cli.Int64Flag{Name: "since", Usage: "only entries changed after this rev"}},
 				Action: func(_ context.Context, cmd *cli.Command) error {
 					if cmd.Args().Len() != 1 {
@@ -128,8 +201,8 @@ func newPageCommand() *cli.Command {
 			},
 			{
 				Name:      "remove",
-				Usage:     "remove a page",
-				ArgsUsage: "<page id>",
+				Usage:     "remove a published page, or one this host or a linked one hosts",
+				ArgsUsage: "<page id>[@host]",
 				Action: func(_ context.Context, cmd *cli.Command) error {
 					if cmd.Args().Len() != 1 {
 						return withExit(exitUsage, fmt.Errorf("treehouse page remove needs one page id"))
@@ -145,39 +218,123 @@ func newPageCommand() *cli.Command {
 	}
 }
 
-// publishPage is the one path the CLI and the MCP tool share. The daemon reads the files,
-// so the request carries an absolute path and never the content.
-func publishPage(title, path, page string) (frame, error) {
-	abs, err := filepath.Abs(path)
-	if err != nil {
-		return frame{}, withExit(exitUsage, err)
+// readPageJSON reads what a page verb takes from a file, or stdin for -.
+func readPageJSON(cmd *cli.Command, path string, into any) error {
+	var raw []byte
+	var err error
+	if path == "-" {
+		raw, err = io.ReadAll(cmd.Root().Reader)
+	} else {
+		raw, err = os.ReadFile(path)
 	}
-	return pageCall(frame{Type: "page_publish", Title: title, Path: abs, PageID: page})
+	if err != nil {
+		return withExit(exitUsage, err)
+	}
+	if err := json.Unmarshal(raw, into); err != nil {
+		return withExit(exitUsage, fmt.Errorf("%s does not parse: %w", path, err))
+	}
+	return nil
 }
 
-// hostPage is the path the CLI and host_page share. The daemon reads the file.
-func hostPage(title, source, page string, waiting, standing bool) (frame, error) {
-	abs, err := filepath.Abs(source)
+// publishPage is the one path the CLI and the MCP tool share. A page on disk travels as
+// an absolute path the daemon reads. Only the MCP tool sends html inline.
+func publishPage(title, path, html, page string) (frame, error) {
+	if path != "" {
+		abs, err := filepath.Abs(path)
+		if err != nil {
+			return frame{}, withExit(exitUsage, err)
+		}
+		path = abs
+	}
+	return pageCall(frame{Type: "page_publish", Title: title, Path: path, HTML: html, PageID: page})
+}
+
+// hostPage is the path the CLI and host_page share. The daemon reads a named file.
+// Only the MCP tool sends html inline.
+func hostPage(title, source, html, page string, waiting, standing bool) (frame, error) {
+	if source != "" {
+		abs, err := filepath.Abs(source)
+		if err != nil {
+			return frame{}, withExit(exitUsage, err)
+		}
+		source = abs
+	}
+	return pageStoreCall(frame{Type: "page_host", Title: title, Path: source, HTML: html, PageID: page, Waiting: &waiting, Standing: standing})
+}
+
+// askPage is the path the CLI and ask_page share. The daemon validates and renders the
+// form, and the page is marked waiting so the owner is pinged.
+func askPage(title string, body askPageBody, page string, standing bool) (frame, error) {
+	form := body.form()
+	if err := form.validate(); err != nil {
+		return frame{}, withExit(exitUsage, err)
+	}
+	raw, err := json.Marshal(form)
 	if err != nil {
 		return frame{}, withExit(exitUsage, err)
 	}
-	return pageStoreCall(frame{Type: "page_host", Title: title, Path: abs, PageID: page, Waiting: &waiting, Standing: standing})
+	waiting := true
+	return pageStoreCall(frame{Type: "page_ask", Title: title, Form: raw, PageID: page, Waiting: &waiting, Standing: standing})
+}
+
+// typedPageCall is typed_page's path. The spec is checked here first, so a bad one is
+// refused from the seat's own call.
+func typedPageCall(title, kind string, spec typedSpec, page string, standing bool) (frame, error) {
+	if err := (typedPage{Kind: kind, Spec: spec}).validate(); err != nil {
+		return frame{}, withExit(exitUsage, err)
+	}
+	raw, err := json.Marshal(spec)
+	if err != nil {
+		return frame{}, withExit(exitUsage, err)
+	}
+	waiting := true
+	return pageStoreCall(frame{Type: "page_typed", Title: title, PageKind: kind, Form: raw, PageID: page, Waiting: &waiting, Standing: standing})
 }
 
 // pageStoreCall sends one hosted-page request, to a daemon that advertises page-store.
 func pageStoreCall(request frame) (frame, error) {
-	return seatCall(request, pageStoreFeature, withReason(reasonNotDurable, errors.New("the running treehouse daemon hosts no pages: "+
-		"only a durable host does (treehouse host kind durable), and publish_page sends a page to the shared pages host instead")))
+	features := []string{pageStoreFeature}
+	if request.Type == "page_typed" {
+		features = []string{typedPageFeature}
+	}
+	// A read may belong to a linked host, so a daemon that keeps no page takes it too.
+	if request.Type == "page_store_read" {
+		features = append(features, pageReadFeature)
+	}
+	return seatCall(request, withReason(reasonNotDurable, errors.New("the running treehouse daemon hosts no pages: "+
+		"only a durable host does (treehouse host kind durable), and publish_page sends a page to the shared pages host instead")), features...)
 }
 
 // pageCall sends one page request as the seat the token names.
-func pageCall(request frame) (frame, error) {
-	return seatCall(request, pagesFeature, withReason(reasonNoPages, fmt.Errorf("the running treehouse daemon publishes no pages. "+
-		"It needs --treehouse-pages, and a daemon older than pages restarts on the upgraded binary after five idle minutes")))
+func publishedLine(page pageItem) string {
+	line := fmt.Sprintf("published %s, %d files, %d bytes", page.Page, page.Files, page.Bytes)
+	if page.URL != "" {
+		line += "\n" + page.URL
+	}
+	return line
 }
 
-// seatCall sends one request as the seat the token names, to a daemon with feature.
-func seatCall(request frame, feature string, missing error) (frame, error) {
+// hostedLine is what host reports on the CLI and MCP: the id, then its address.
+func hostedLine(reply frame) string {
+	line := fmt.Sprintf("hosted %s, shown to %d clients", reply.PageID, reply.Delivered)
+	if reply.URL != "" {
+		line += "\n" + reply.URL
+	}
+	return line
+}
+
+func pageCall(request frame) (frame, error) {
+	features := []string{pagesFeature}
+	// A hosted page, here or on a linked host, is removed with no pages host.
+	if request.Type == "page_remove" {
+		features = append(features, pageStoreFeature, pageReadFeature)
+	}
+	return seatCall(request, withReason(reasonNoPages, fmt.Errorf("the running treehouse daemon publishes no pages. "+
+		"It needs --treehouse-pages, and a daemon older than pages restarts on the upgraded binary after five idle minutes")), features...)
+}
+
+// seatCall sends one request as the token's seat, to a daemon with one of features.
+func seatCall(request frame, missing error, features ...string) (frame, error) {
 	token := strings.TrimSpace(os.Getenv(sessionTokenEnv))
 	if token == "" {
 		return frame{}, withExit(exitUsage, fmt.Errorf("treehouse page speaks for a session treehouse launched, "+
@@ -188,7 +345,7 @@ func seatCall(request frame, feature string, missing error) (frame, error) {
 		return frame{}, withExit(exitMissing, err)
 	}
 	defer c.Close()
-	if !slices.Contains(c.features, feature) {
+	if !slices.ContainsFunc(features, func(f string) bool { return slices.Contains(c.features, f) }) {
 		return frame{}, missing
 	}
 	request.Token = token

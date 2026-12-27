@@ -53,6 +53,9 @@
       "subagentStatusLine": {
         "type": "command",
         "command": "acompose statusline --subagent --color"
+      },
+      "env": {
+        "KUBECONFIG": "/dev/null"
       }
     }
   },
@@ -167,6 +170,9 @@
       "subagentStatusLine": {
         "type": "command",
         "command": "acompose statusline --subagent --color"
+      },
+      "env": {
+        "KUBECONFIG": "/dev/null"
       }
     }
   },
@@ -224,6 +230,9 @@
       "subagentStatusLine": {
         "type": "command",
         "command": "acompose statusline --subagent --color"
+      },
+      "env": {
+        "KUBECONFIG": "/dev/null"
       }
     }
   },
@@ -281,6 +290,9 @@
       "subagentStatusLine": {
         "type": "command",
         "command": "acompose statusline --subagent --color"
+      },
+      "env": {
+        "KUBECONFIG": "/dev/null"
       }
     }
   },
@@ -338,6 +350,9 @@
       "subagentStatusLine": {
         "type": "command",
         "command": "acompose statusline --subagent --color"
+      },
+      "env": {
+        "KUBECONFIG": "/dev/null"
       }
     }
   },
@@ -395,6 +410,9 @@
       "subagentStatusLine": {
         "type": "command",
         "command": "acompose statusline --subagent --color"
+      },
+      "env": {
+        "KUBECONFIG": "/dev/null"
       }
     }
   },
@@ -452,6 +470,9 @@
       "subagentStatusLine": {
         "type": "command",
         "command": "acompose statusline --subagent --color"
+      },
+      "env": {
+        "KUBECONFIG": "/dev/null"
       }
     }
   },
@@ -509,6 +530,9 @@
       "subagentStatusLine": {
         "type": "command",
         "command": "acompose statusline --subagent --color"
+      },
+      "env": {
+        "KUBECONFIG": "/dev/null"
       }
     }
   },
@@ -566,6 +590,9 @@
       "subagentStatusLine": {
         "type": "command",
         "command": "acompose statusline --subagent --color"
+      },
+      "env": {
+        "KUBECONFIG": "/dev/null"
       }
     }
   },
@@ -623,6 +650,9 @@
       "subagentStatusLine": {
         "type": "command",
         "command": "acompose statusline --subagent --color"
+      },
+      "env": {
+        "KUBECONFIG": "/dev/null"
       }
     }
   },
@@ -680,6 +710,9 @@
       "subagentStatusLine": {
         "type": "command",
         "command": "acompose statusline --subagent --color"
+      },
+      "env": {
+        "KUBECONFIG": "/dev/null"
       }
     }
   },

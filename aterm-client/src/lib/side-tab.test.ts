@@ -13,37 +13,38 @@ describe("defaultSideTab", () => {
     expect(defaultSideTab("sysadmin-junior")).toBe("terminal");
   });
 
-  it("opens the frontend on the browser and the director on messages", () => {
+  it("opens the frontend on the browser", () => {
     expect(defaultSideTab("frontend-eng")).toBe("browser");
-    expect(defaultSideTab("prod-director")).toBe("messages");
   });
 
-  it("opens the frontend on messages while there is no browser page to show", () => {
-    expect(defaultSideTab("frontend-eng", { browser: false })).toBe("messages");
-    expect(defaultSideTab("frontend-eng", { browser: true })).toBe("browser");
-    expect(defaultSideTab("sysadmin-senior", { browser: false })).toBe("terminal");
+  it("opens the frontend on the terminal while there is no browser page to show", () => {
+    expect(defaultSideTab("frontend-eng", { browser: false, views: false })).toBe("terminal");
+    expect(defaultSideTab("frontend-eng", { browser: true, views: false })).toBe("browser");
+    expect(defaultSideTab("sysadmin-senior", { browser: false, views: false })).toBe("terminal");
   });
 
   it("keeps a pick of Kai's even when its tab is empty", () => {
-    expect(sideTabFor("frontend-eng", { "frontend-eng": "browser" }, { browser: false })).toBe("browser");
-    expect(sideTabFor("frontend-eng", {}, { browser: false })).toBe("messages");
+    expect(sideTabFor("frontend-eng", { "frontend-eng": "browser" }, { browser: false, views: false })).toBe("browser");
+    expect(sideTabFor("frontend-eng", {}, { browser: false, views: true })).toBe("views");
   });
 
-  it("opens every other role on messages", () => {
-    for (const role of ["eng-platform", "scientist", "game-dev", "", "brand-new-role"]) expect(defaultSideTab(role)).toBe("messages");
+  it("opens every other role on the views it has, else the terminal", () => {
+    for (const role of ["eng-platform", "scientist", "prod-director", "", "brand-new-role"]) {
+      expect(defaultSideTab(role)).toBe("terminal");
+      expect(defaultSideTab(role, { browser: false, views: true })).toBe("views");
+    }
   });
 
   it("matches a family by its dash, so a role that merely starts with the word is not in it", () => {
-    expect(defaultSideTab("sysadmin")).toBe("messages");
-    expect(defaultSideTab("frontendish")).toBe("messages");
-    expect(defaultSideTab("prod-director-2")).toBe("messages");
+    expect(defaultSideTab("sysadmin", { browser: true, views: true })).toBe("views");
+    expect(defaultSideTab("frontendish", { browser: true, views: true })).toBe("views");
   });
 });
 
 describe("side tab override", () => {
   it("wins over the role default, and only for the role it was set on", () => {
-    expect(sideTabFor("sysadmin-senior", { "sysadmin-senior": "messages" })).toBe("messages");
-    expect(sideTabFor("sysadmin-access", { "sysadmin-senior": "messages" })).toBe("terminal");
+    expect(sideTabFor("sysadmin-senior", { "sysadmin-senior": "views" })).toBe("views");
+    expect(sideTabFor("sysadmin-access", { "sysadmin-senior": "views" })).toBe("terminal");
   });
 
   it("is remembered across a reload, one role at a time", () => {
@@ -56,8 +57,8 @@ describe("side tab override", () => {
   it("replaces an earlier pick for the same role", () => {
     const storage = memory();
     storeOverride("frontend-eng", "terminal", storage);
-    storeOverride("frontend-eng", "messages", storage);
-    expect(loadOverrides(storage)).toEqual({ "frontend-eng": "messages" });
+    storeOverride("frontend-eng", "views", storage);
+    expect(loadOverrides(storage)).toEqual({ "frontend-eng": "views" });
   });
 
   it("falls back to the defaults when storage is empty, missing, or throws", () => {
@@ -69,7 +70,7 @@ describe("side tab override", () => {
 
 describe("parseOverrides", () => {
   it("drops tabs this client does not know, such as one a later build wrote", () => {
-    expect(parseOverrides(JSON.stringify({ a: "terminal", b: "sidebar", c: 3, d: null }))).toEqual({ a: "terminal" });
+    expect(parseOverrides(JSON.stringify({ a: "terminal", b: "sidebar", c: 3, d: null, e: "messages" }))).toEqual({ a: "terminal" });
   });
 
   it("returns nothing for text that is not an object", () => {

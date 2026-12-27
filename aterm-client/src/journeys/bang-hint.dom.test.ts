@@ -1,4 +1,4 @@
-// COI-3802: a line starting with "!" says where it runs, in the seat composer and in the
+// a line starting with "!" says where it runs, in the seat composer and in the
 // shell beside the seat, and goes as soon as the line stops starting with "!".
 // Where the hint floats, and that the PTY keeps its size, is layout and not checked.
 import { afterEach, expect, it } from "vitest";

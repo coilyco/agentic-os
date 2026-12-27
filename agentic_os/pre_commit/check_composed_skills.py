@@ -26,8 +26,8 @@ ROLE_OPEN_RE = re.compile(r'^role\s+"?([\w-]+)"?\s*\{')
 SELECTOR_RE = re.compile(r'^composed-skill\s+"?([^"\s]+)"?\s*$')
 
 
-def role_selectors(repo_root: Path) -> dict[str, list[str]] | None:
-    """Each role's composed-skill selectors, or None when there is no graph.
+def role_selector_lines(text: str) -> dict[str, list[tuple[str, int]]]:
+    """Each role's composed-skill selectors with their 1-based line numbers.
 
     Depth-counted rather than closed on the first `}`. A role that opens a
     nested `use-repository x { ... }` block closes that block before its
@@ -38,13 +38,10 @@ def role_selectors(repo_root: Path) -> dict[str, list[str]] | None:
     trailing `//` note on a selector silently dropped it. No KDL value in a
     role graph carries a literal `//`, which is what makes the cut safe.
     """
-    path = repo_root / ROLE_GRAPH
-    if not path.is_file():
-        return None
-    roles: dict[str, list[str]] = {}
+    roles: dict[str, list[tuple[str, int]]] = {}
     current: str | None = None
     depth = 0
-    for line in path.read_text(encoding="utf-8").splitlines():
+    for number, line in enumerate(text.splitlines(), 1):
         stripped = line.split("//", 1)[0].strip()
         if not stripped:
             continue
@@ -55,11 +52,20 @@ def role_selectors(repo_root: Path) -> dict[str, list[str]] | None:
                 depth = 1
             continue
         if selector := SELECTOR_RE.match(stripped):
-            roles[current].append(selector.group(1))
+            roles[current].append((selector.group(1), number))
         depth += stripped.count("{") - stripped.count("}")
         if depth <= 0:
             current = None
     return roles
+
+
+def role_selectors(repo_root: Path) -> dict[str, list[str]] | None:
+    """Each role's composed-skill selectors, or None when there is no graph."""
+    path = repo_root / ROLE_GRAPH
+    if not path.is_file():
+        return None
+    parsed = role_selector_lines(path.read_text(encoding="utf-8"))
+    return {role: [name for name, _ in found] for role, found in parsed.items()}
 
 
 def catalogue_problems(repo_root: Path, composed: Path) -> list[str]:

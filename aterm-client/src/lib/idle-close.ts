@@ -1,4 +1,4 @@
-// When a seat is idle enough to offer Close (COI-3488). One mistaken tap ends a seat, so
+// When a seat is idle enough to offer Close. One mistaken tap ends a seat, so
 // every signal must say idle, and a signal the daemon does not send reads as not idle.
 import type { Session } from "./protocol";
 

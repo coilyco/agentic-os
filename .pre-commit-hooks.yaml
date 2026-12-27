@@ -34,21 +34,21 @@
 # Intentionally NOT hooks. See docs/release.md for the
 # authoring-vs-rollout split behind these CLI-only validators.
 # Three authored validators are CLI/on-demand tools, not commit-path hooks, and
-# ship as ward verbs instead (umbra/ward fenced). Wiring them here would
+# ship as `just` verbs instead. Wiring them here would
 # need new file-discovery logic the issue forbids, and would falsely flag every
 # consumer as missing until a fleet rollout caught up:
-#   - check_ssm_path     -> ward ssm-path     (validates paths passed as args,
+#   - check_ssm_path     -> just ssm-path     (validates paths passed as args,
 #                           no repo-file trigger; no-arg invocation is an error)
-#   - check_aws_config   -> ward aws-config   (lints the ~/.aws/config machine
+#   - check_aws_config   -> just aws-config   (lints the ~/.aws/config machine
 #                           file, not repo content)
-#   - check_context_budget -> ward context-budget (on-demand by design; see
+#   - check_context_budget -> just context-budget (on-demand by design; see
 #                           docs/context-budget.md)
 #   - link_liveness      -> check-link-liveness (fetches every outbound URL,
 #                           so it needs the network a commit hook must not)
 
 - id: pr-guard
   name: pre-push PR guard
-  description: "Refuse pushes whose destination is the remote default branch, and refuse to update an already-published branch that has no open PR, naming the merged PR when one exists so a stranded push is told to branch again rather than to open another PR on a dead branch. No lane exempts a repo from the first half: merge-remote-main was the one that did and it is retired, so every repo including an undeclared one stays guarded. The PR half needs an authenticated gh and degrades to a notice without it. Client-side only; git push --no-verify bypasses it."
+  description: "Refuse pushes whose destination is the remote default branch, and refuse to update an already-published branch that has no open PR (unless it has no commits beyond the default branch, which no PR can cover), naming the merged PR when one exists so a stranded push is told to branch again rather than to open another PR on a dead branch. No lane exempts a repo from the first half: merge-remote-main was the one that did and it is retired, so every repo including an undeclared one stays guarded. The PR half needs an authenticated gh and degrades to a notice without it. Client-side only; git push --no-verify bypasses it."
   entry: scripts/pr-guard-pre-push.sh
   language: script
   always_run: true
@@ -118,6 +118,15 @@
   pass_filenames: false
   stages: [pre-commit, pre-push]
 
+- id: kit-tokens
+  name: vendored design-kit tokens match the manifest
+  description: "Compare the literal custom properties on :root in vendored CSS or HTML against a published token manifest, and the consumer's pinned hash against the manifest's. Opt in with manifest, pin and files under [tool.agentic-os.kit-tokens]. Unconfigured repos pass without any network call, and an unreachable manifest fails as UNVERIFIED rather than reading as in sync."
+  entry: check-kit-tokens
+  language: python
+  always_run: true
+  pass_filenames: false
+  stages: [pre-commit, pre-push]
+
 - id: brand-case
   name: brand name is lowercase
   description: "The brand name is set lowercase in prose, sentence-initial included, the way adidas and ebay are, or all caps where it stands alone as a title or account name. Title case and every other casing fail. Code spans, fenced blocks, URLs and link targets are exempt because a slug or hostname is not prose. A literal external identifier that genuinely carries a capital takes an entry under [tool.agentic-os.brand-case] allow."
@@ -151,7 +160,7 @@
 
 - id: source-doc-refs
   name: source doc references
-  description: Validate path-like documentation references in source comments so doc burndowns cannot leave stale pointers behind.
+  description: Validate documentation paths in source comments, and require a commit beside a line citation of a file in the same repo.
   entry: check-source-doc-refs
   language: python
   always_run: true

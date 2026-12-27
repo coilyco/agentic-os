@@ -284,7 +284,7 @@ func TestAnSSMFollowerWarnsOnceWhenItsReadsStayFailing(t *testing.T) {
 }
 
 // The phone keys its device key by this domain, so a follower must name its primary's
-// and a second primary must not (COI-4006).
+// and a second primary must not.
 func TestTheDeviceKeyDomainIsThePrimarysOnEveryFollowerAndNoOtherPrimarys(t *testing.T) {
 	dir := t.TempDir()
 	primaryPath, followed := filepath.Join(dir, "passkeys.json"), filepath.Join(dir, "followed.json")

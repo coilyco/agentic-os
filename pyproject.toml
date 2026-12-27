@@ -44,11 +44,13 @@ check-composed-skills = "agentic_os.pre_commit.check_composed_skills:main"
 check-dead-links = "agentic_os.pre_commit.check_dead_links:main"
 check-outbound-links = "agentic_os.pre_commit.check_outbound_links:main"
 check-link-liveness = "agentic_os.link_liveness:main"
+check-composed-consumers = "agentic_os.composed_consumers:main"
 check-catalog-doc-size = "agentic_os.pre_commit.check_catalog_doc_size:main"
 check-catalog-trifecta = "agentic_os.pre_commit.check_catalog_trifecta:main"
 check-code-review-contract = "agentic_os.pre_commit.check_code_review_contract:main"
 check-code-comments = "agentic_os.pre_commit.check_code_comments:main"
 check-brand-case = "agentic_os.pre_commit.check_brand_case:main"
+check-kit-tokens = "agentic_os.pre_commit.check_kit_tokens:main"
 check-actions-run-one-line = "agentic_os.pre_commit.check_actions_run_one_line:main"
 check-github-workflow-contract = "agentic_os.pre_commit.check_github_workflow_contract:main"
 check-source-doc-refs = "agentic_os.pre_commit.check_source_doc_refs:main"
@@ -109,8 +111,6 @@ excludes = [
 [tool.agentic-os.code-comments]
 excludes = [
     ".agents/skills/categories.yaml",
-    ".agents/composed/tooling-issue-triage/references/p0-content-rules.yaml",
-    ".pre-commit-config.yaml",
     ".pre-commit-hooks.yaml",
     "docs/skill-discipline-example-categories.yaml",
     "docs/skill-discipline-example-pre-commit-config.yaml",
@@ -121,20 +121,21 @@ excludes = [
 # instead of weakening the gate. See agentic-os#1073.
 [tool.agentic-os.check-composed-skills]
 unselected = [
-    # No sales role exists in the roster. The methods are kept as reference
-    # material for one that may, and composing them into a role that does not
-    # sell would be worse than leaving them unselected.
-    "tooling-sales-*",
     # Instance-scoped rather than role-scoped: both say "the deployed role is
     # engineer and the instance is sirens-dowel", so a deployment overlay
     # promotes them. A base-role selector would give them to every engineer.
     "tooling-sirens-dowel-*",
     # Published for a consumer catalogue to select rather than for a base role
-    # here. Its selection order names concrete servers, playwright_local and
-    # playwright_k3s, so a base-role selector would hand every engineer in the
-    # fleet doctrine about surfaces their deployment may not have. See
-    # coilyco/sirens-echo#964.
+    # here. Its selection order names concrete servers, playwright_<role>, so a
+    # base-role selector would hand every engineer in the fleet doctrine about
+    # surfaces their deployment may not have. See coilyco/sirens-echo#964.
     "tooling-browser-routing",
+    # Selected by coilyco-gaming/sirens-echo agent/compose/roles.kdl, which the
+    # catalogue checks here cannot see. Pruning one fails its compose. COI-5238.
+    "tooling-code-review",
+    "tooling-devrel-*",
+    "tooling-sysadmin-*",
+    "writing-system-improvement-vocab",
 ]
 
 [tool.agentic-os.repo-pointer-skills]

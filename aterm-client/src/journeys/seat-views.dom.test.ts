@@ -1,9 +1,9 @@
-// COI-3532: Focus, Default and Verbose views of a seat, read from its transcript.
+// Focus, Default and Verbose views of a seat, read from its transcript.
 // Peer messages never show in them. Two of the five choices show the raw screen.
 // Where the menu hangs, 44px targets and scroll position are layout, so not here.
 import { existsSync, readFileSync } from "node:fs";
 import { afterEach, expect, it } from "vitest";
-import { fireEvent, openSideTab, pause, screen, SEATS, startBed, until, within, type Bed, type Device } from "./bed.ts";
+import { fireEvent, pause, screen, SEATS, startBed, until, within, type Bed, type Device } from "./bed.ts";
 
 let bed: Bed;
 afterEach(() => bed.stop());
@@ -38,7 +38,7 @@ async function viewIs(name: string | RegExp): Promise<void> {
   const want = typeof name === "string" ? new RegExp(`^${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`) : name;
   let label = "";
   for (let tries = 0; tries < 12; tries++) {
-    const panel = await bed.sidebar();
+    const panel = await bed.seatMenu();
     const button = await until(() => within(panel).queryByRole("button", { name: /^View: / }), "the View button");
     label = button.getAttribute("aria-label") ?? "";
     await bed.closeSidebar();
@@ -51,7 +51,7 @@ async function viewIs(name: string | RegExp): Promise<void> {
 it("shows all five views in one dropdown, says why the levels are off with no transcript, and Escape goes back", async () => {
   bed = await startBed({ device: "phone", feedback: true, version: "aos-v0.578.0" });
   await bed.openSeat(SEATS.imp);
-  const panel = await bed.sidebar();
+  const panel = await bed.seatMenu();
   expect(within(panel).getByRole("button", { name: "Send feedback" }), "Send feedback beside it").toBeTruthy();
   const button = await until(() => within(panel).queryByRole("button", { name: /^View: / }), "the View button");
   expect(button.textContent?.replace(/\s+/g, " ").trim(), "names the section and the view").toBe("View Raw unwrapped");
@@ -60,7 +60,7 @@ it("shows all five views in one dropdown, says why the levels are off with no tr
   const radios = within(picker).getAllByRole("menuitemradio");
   expect(radios).toHaveLength(5);
   for (const [i, name] of ["Focus", "Default", "Verbose", "Raw wrapped", "Raw unwrapped"].entries()) expect(radios[i]!.textContent).toContain(name);
-  // No transcript here: one line says why, and the raw views remain (COI-4039).
+  // No transcript here: one line says why, and the raw views remain.
   expect(within(picker).getAllByText("This host sends no transcript, so only its screen shows.")).toHaveLength(1);
   for (const i of [0, 1, 2]) expect((radios[i] as HTMLButtonElement).disabled).toBe(true);
   expect(document.activeElement, "the view on screen has the focus").toBe(radios[4]);
@@ -90,10 +90,10 @@ it("opens on Focus with each turn's last reply, a line per tool, and another sea
   for (const words of ["Why does the wrapped row hide the stripe?", "Ran just aterm-client-gate"]) expect(view()!.textContent).toContain(words);
   absent("I will read the component first.");
   absent("gate line 1");
-  // COI-4091: another seat's message is part of the view, named, without its stamp.
+  // another seat's message is part of the view, named, without its stamp.
   const peer = view()!.querySelector<HTMLElement>(".from-seat")!;
   expect(peer.textContent).toContain("Is the frame fixed?");
-  // COI-4168: the header reads sender to this seat, a creature at each end.
+  // the header reads sender to this seat, a creature at each end.
   expect(peer.querySelector(".by")!.textContent!.replace(/\s+/g, " ")).toContain("Beetle-Ox to Imp-Dragonfly");
   expect(peer.querySelectorAll("img.creature")).toHaveLength(2);
   expect(view()!.querySelector(".turn:not(.from-seat):not(.me) img.creature"), "a reply's creature").toBeTruthy();
@@ -132,7 +132,7 @@ it("keeps the stop as the seat's own, on the device", async () => {
   await until(() => screen.queryByRole("heading", { name: SEATS.imp.name, level: 1 }), "the seat");
   await viewIs("View: Default. Change the view");
   await bed.switchSeat(SEATS.beetle);
-  // That seat has nothing for Focus, so on Auto it opens on its screen (COI-4091).
+  // That seat has nothing for Focus, so on Auto it opens on its screen.
   await viewIs(/^View: Raw/);
 });
 
@@ -181,7 +181,7 @@ it("reads an item the host calls shared as an ordinary reply under the message",
   absent("May answer");
 });
 
-// COI-4142: the top reads the page before itself. Show earlier stays for a keyboard.
+// the top reads the page before itself. Show earlier stays for a keyboard.
 it("reads the page before the first one when the top is reached", async () => {
   bed = await startBed({ device: "phone", transcript: true });
   const long = Array.from({ length: 120 }, (_, index) => ({ id: `n${index}`, kind: index % 2 === 0 ? "prompt" : "reply", text: `message ${index}` }));
@@ -194,13 +194,11 @@ it("reads the page before the first one when the top is reached", async () => {
   expect(bed.mock.transcriptCalls.some((call) => call.before !== undefined), "it asked for the page before").toBe(true);
 });
 
-it("shows a peer message in the Messages panel and in the view", async () => {
+it("shows a peer message in the view", async () => {
   await open();
   await says("The stripe");
   bed.mock.push({ type: "message", message: { id: "m1", from: "eng-platform Beetle-Ox", target: "frontend-eng", session: imp, state: "delivered", text: "Is the frame fixed?" } });
-  await openSideTab(bed, "Messages");
-  await until(() => screen.queryAllByText("Is the frame fixed?").length > 0, "the message in the panel");
-  expect(view()!.textContent).toContain("Is the frame fixed");
+  await until(() => view()!.textContent!.includes("Is the frame fixed"), "the message in the view");
 });
 
 it("keeps a desktop's screen named Raw unwrapped, with Focus one pick away", async () => {

@@ -168,6 +168,12 @@ def parse_frontmatter(text: str) -> dict:
     return data
 
 
+def pointer_target(text: str) -> tuple[str, str] | None:
+    """The `(org, name)` a pointer body names, or None when it has no pointer."""
+    pointer = _POINTER_RE.search(text)
+    return (pointer.group("org"), pointer.group("name")) if pointer else None
+
+
 def check_drift(skill_dir_name: str, text: str, org: str = DEFAULT_ORG) -> list[str]:
     """Return human-readable defects for a committed repo-pointer SKILL.md.
 

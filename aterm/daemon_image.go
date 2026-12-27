@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strconv"
+	"strings"
 	"syscall"
 )
 
@@ -112,17 +113,11 @@ func (s *ptySession) saveImage(root string, budget int64, data []byte, extension
 	if s.imagesClosed {
 		return "", 0, withReason(reasonSessionUnknown, errors.New(s.name+" has ended"))
 	}
-	if err := ensureSocketDir(root); err != nil {
+	dir, err := s.uploadDir(root)
+	if err != nil {
 		return "", 0, fmt.Errorf("prepare the image directory: %w", err)
 	}
-	dir := filepath.Join(root, imageDirName(s))
-	if err := os.MkdirAll(dir, imageDirPerm); err != nil {
-		return "", 0, fmt.Errorf("prepare the image directory: %w", err)
-	}
-	if err := ensureSocketDir(dir); err != nil {
-		return "", 0, err
-	}
-	evicted, err := evictOldestImages(dir, budget-int64(len(data)))
+	evicted, _, err := s.makeRoomLocked(dir, budget, int64(len(data)))
 	if err != nil {
 		return "", evicted, fmt.Errorf("make room for the image: %w", err)
 	}
@@ -143,41 +138,39 @@ func (s *ptySession) saveImage(root string, budget int64, data []byte, extension
 	return path, evicted, nil
 }
 
-// evictOldestImages removes dir's oldest files, by modification time, until what
-// is left takes at most room bytes.
-func evictOldestImages(dir string, room int64) (int, error) {
+// uploadDir makes the session's private directory under the image root.
+func (s *ptySession) uploadDir(root string) (string, error) {
+	if err := ensureSocketDir(root); err != nil {
+		return "", err
+	}
+	dir := filepath.Join(root, imageDirName(s))
+	if err := os.MkdirAll(dir, imageDirPerm); err != nil {
+		return "", err
+	}
+	return dir, ensureSocketDir(dir)
+}
+
+// finishedFiles is dir's uploaded files, oldest first by modification time.
+func finishedFiles(dir string) ([]fs.FileInfo, error) {
 	entries, err := os.ReadDir(dir)
 	if err != nil {
-		return 0, err
+		return nil, err
 	}
 	var held []fs.FileInfo
-	var total int64
 	for _, entry := range entries {
 		info, err := entry.Info()
 		if errors.Is(err, fs.ErrNotExist) {
 			continue
 		}
 		if err != nil {
-			return 0, err
+			return nil, err
 		}
-		if info.Mode().IsRegular() {
+		if info.Mode().IsRegular() && !strings.HasPrefix(info.Name(), uploadPartPrefix) {
 			held = append(held, info)
-			total += info.Size()
 		}
 	}
 	slices.SortFunc(held, func(a, b fs.FileInfo) int { return a.ModTime().Compare(b.ModTime()) })
-	evicted := 0
-	for _, info := range held {
-		if total <= room {
-			break
-		}
-		if err := os.Remove(filepath.Join(dir, info.Name())); err != nil && !errors.Is(err, fs.ErrNotExist) {
-			return evicted, err
-		}
-		total -= info.Size()
-		evicted++
-	}
-	return evicted, nil
+	return held, nil
 }
 
 // dropImages removes the session's directory and refuses later uploads to it.
@@ -185,6 +178,7 @@ func (s *ptySession) dropImages(root string) {
 	s.imageMu.Lock()
 	defer s.imageMu.Unlock()
 	s.imagesClosed = true
+	s.uploads = nil
 	if root != "" {
 		_ = os.RemoveAll(filepath.Join(root, imageDirName(s)))
 	}
@@ -209,6 +203,8 @@ func (d *daemon) sweepImages() {
 	for _, entry := range entries {
 		if !keep[entry.Name()] {
 			_ = os.RemoveAll(filepath.Join(d.imageRoot, entry.Name()))
+			continue
 		}
+		dropPartials(filepath.Join(d.imageRoot, entry.Name()))
 	}
 }

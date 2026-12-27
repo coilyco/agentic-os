@@ -29,7 +29,7 @@ FAT = {0xCAFEBABE: 20, 0xCAFEBABF: 32}  # magic, then bytes per arch entry
 MAX_FAT_ARCHS = 16
 HEADER_BYTES = 1024
 # Carbon predates Apple silicon. Tauri's bundler writes the key by default, and whether
-# macOS counts it as an Intel component is unproven, so the build drops it (COI-3703).
+# macOS counts it as an Intel component is unproven, so the build drops it.
 FORBIDDEN_PLIST_KEYS = ("LSRequiresCarbon",)
 
 

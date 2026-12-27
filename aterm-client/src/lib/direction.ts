@@ -1,8 +1,8 @@
-// Who a transcript message is addressed to (COI-4168). Each header draws
+// Who a transcript message is addressed to. Each header draws
 // `sender -> recipient`, and this module decides the two ends.
 
-/** One end of a header: the viewer, or a seat. An unlisted seat keeps its name. */
-export type Party = { kind: "human" } | { kind: "seat"; role: string; name: string; known: boolean };
+/** One end of a header: you, a seat, or the daemon. An unlisted seat keeps its name. */
+export type Party = { kind: "human" } | { kind: "seat"; role: string; name: string; known: boolean } | { kind: "treehouse" };
 
 export const HUMAN: Party = { kind: "human" };
 
@@ -11,6 +11,7 @@ export interface Listed {
   id: string;
   role: string;
   identity: string;
+  given?: string;
 }
 
 /** The part of a tool step that says where a send went. */
@@ -48,11 +49,12 @@ export function isSend(step: { name: string; class: string; summary: string; ful
 
 /** A seat named by session, identity, or role, the ways `send` takes a target. */
 export function resolveSeat(target: string, listed: readonly Listed[]): Party {
-  const found = listed.find((one) => one.id === target) ?? listed.find((one) => one.identity === target);
+  const found = listed.find((one) => one.id === target) ?? listed.find((one) => one.identity === target) ?? listed.find((one) => one.given === target);
   const byRole = found ? undefined : listed.filter((one) => one.role === target);
   const one = found ?? (byRole?.length === 1 ? byRole[0] : undefined);
   return one ? { kind: "seat", role: one.role, name: one.identity, known: true } : { kind: "seat", role: "", name: target, known: false };
 }
 
-/** The seat a header names from the role and identity the daemon stamped. */
-export const seatParty = (from: { role: string; identity: string }): Party => ({ kind: "seat", role: from.role, name: from.identity, known: true });
+/** The sender the daemon stamped. Its own lines read `aterm daemon` (COI-4505). */
+export const seatParty = (from: { role: string; identity: string }): Party =>
+  from.role === "aterm" && from.identity === "daemon" ? { kind: "treehouse" } : { kind: "seat", role: from.role, name: from.identity, known: true };

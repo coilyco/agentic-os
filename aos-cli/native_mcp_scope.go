@@ -14,11 +14,11 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/coilyco/agentic-os/aos/mcpscope"
 	"github.com/goccy/go-yaml"
 )
 
-// Per-role MCP narrowing for a spec-mode launch, moved from agent-compose
-// mcpscope. docs/native-harness-config.md
+// Per-role MCP narrowing for a spec-mode launch. docs/native-harness-config.md
 
 type mcpScopeServer struct {
 	Command string            `json:"command"`
@@ -29,7 +29,8 @@ type mcpScopeServer struct {
 	BaseURL string            `json:"baseUrl"`
 	Headers map[string]string `json:"headers"`
 	AOS     struct {
-		Roles []string `json:"roles"`
+		SeatProfile string   `json:"seat_profile"`
+		Harnesses   []string `json:"harnesses"`
 	} `json:"x-aos"`
 }
 
@@ -37,7 +38,6 @@ type mcpScopeSelection struct {
 	Role     string
 	Selected []string
 	Omitted  []string
-	Scoped   int
 	servers  map[string]mcpScopeServer
 	// lookup resolves the ${VAR} sources of a header, os.LookupEnv unless a test sets it.
 	lookup environmentLookup
@@ -95,8 +95,8 @@ func (selection mcpScopeSelection) headerOmissions() []string {
 
 var errNoMCPInventory = errors.New("no MCP inventory")
 
-// loadMCPScopeInventory refuses a tag that names no roster role, so a renamed
-// role cannot silently lose its servers. Retired aliases are not resolved here.
+// loadMCPScopeInventory refuses a seat_profile that names no roster role, so a
+// renamed role cannot silently lose its browser. Retired aliases are not resolved here.
 func loadMCPScopeInventory(path string, roles []string) (map[string]mcpScopeServer, error) {
 	raw, err := os.ReadFile(path)
 	if errors.Is(err, os.ErrNotExist) {
@@ -116,42 +116,35 @@ func loadMCPScopeInventory(path string, roles []string) (map[string]mcpScopeServ
 		known[role] = true
 	}
 	for _, name := range mcpScopeNames(top.Servers) {
-		for _, tag := range top.Servers[name].AOS.Roles {
-			if !known[tag] {
-				return nil, fmt.Errorf("MCP server %q is tagged for role %q, which is not a roster role", name, tag)
-			}
+		if err := validateMCPHarnesses(name, top.Servers[name].AOS.Harnesses); err != nil {
+			return nil, err
+		}
+		if profile := top.Servers[name].AOS.SeatProfile; profile != "" && !known[profile] {
+			return nil, fmt.Errorf("MCP server %q is the browser profile of %q, which is not a roster role", name, profile)
 		}
 	}
 	return top.Servers, nil
 }
 
-// selectMCPScope keeps every untagged server and every server tagged for role.
-func selectMCPScope(servers map[string]mcpScopeServer, role string) mcpScopeSelection {
+// selectMCPScope keeps every server but another role's browser profile, less any
+// server limited away from harness.
+func selectMCPScope(servers map[string]mcpScopeServer, role, harness string) mcpScopeSelection {
 	selection := mcpScopeSelection{Role: role, servers: map[string]mcpScopeServer{}}
 	for _, name := range mcpScopeNames(servers) {
 		server := servers[name]
-		tagged := false
-		for _, tag := range server.AOS.Roles {
-			tagged = tagged || tag == role
-		}
-		switch {
-		case len(server.AOS.Roles) == 0:
-			selection.Selected = append(selection.Selected, name)
-			selection.servers[name] = server
-		case tagged:
-			selection.Selected = append(selection.Selected, name)
-			selection.servers[name] = server
-			selection.Scoped++
-		default:
+		if !mcpOfferedTo(server.AOS.Harnesses, harness) || !mcpscope.ForSeatProfile(server.AOS.SeatProfile, role) {
 			selection.Omitted = append(selection.Omitted, name)
+			continue
 		}
+		selection.Selected = append(selection.Selected, name)
+		selection.servers[name] = server
 	}
 	return selection
 }
 
 func (selection mcpScopeSelection) summary() string {
-	return fmt.Sprintf("aos: MCP for %s: %d servers (%d role-scoped), %d omitted",
-		selection.Role, len(selection.Selected), selection.Scoped, len(selection.Omitted))
+	return fmt.Sprintf("aos: MCP for %s: %d servers, %d omitted",
+		selection.Role, len(selection.Selected), len(selection.Omitted))
 }
 
 // codexOverrides disables each omitted server for one launch, since the Codex
@@ -311,7 +304,7 @@ func nativeSpecMCPScope(ctx context.Context, spec nativeLaunchSpec, role, invent
 	if err != nil {
 		return mcpScopeLaunch{}, err
 	}
-	selection := selectMCPScope(servers, role)
+	selection := selectMCPScope(servers, role, spec.Harness)
 	fmt.Fprintln(os.Stderr, selection.summary())
 	for _, line := range selection.headerOmissions() {
 		fmt.Fprintln(os.Stderr, line)

@@ -25,7 +25,7 @@ categories:
     enforce_status: false
 
   # House taste promoted from agentic-os-kai. Org-owned, so it lives in the
-  # public catalogue. See docs/role-composed-skills.md.
+  # public catalogue.
   - id: personal-preferences
     kind: exact
     exact: personal-preferences

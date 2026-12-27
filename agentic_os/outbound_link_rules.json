@@ -1,5 +1,5 @@
 {
-  "note": "Data table for the outbound-link-hygiene hook. A rename edits this file, never the validator. Neutral JSON so any language reads the same committed table; see agentic_os/pre_commit/check_outbound_links.py and docs/pre-commit-hygiene.md.",
+  "note": "Data table for the outbound-link-hygiene hook. A rename edits this file, never the validator. The hook rollout also writes only into checkouts whose origin owner is in estate_orgs. Neutral JSON so any language reads the same committed table; see agentic_os/pre_commit/check_outbound_links.py and docs/pre-commit-hygiene.md.",
   "estate_orgs": [
     "coilysiren",
     "coilyco",

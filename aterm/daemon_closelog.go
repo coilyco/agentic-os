@@ -127,6 +127,14 @@ func (p peerStanding) deviceName() string {
 	return "local"
 }
 
+// attachLogged says what each attach replayed, zero bytes included, so a pane a
+// client found empty can be placed before or after the daemon (COI-2763).
+func (d *daemon) attachLogged(cl *client, s *ptySession, replay bool, from int64) {
+	sent, failed := s.attach(cl.c, replay, from)
+	d.logf("attach: session=%s device=%s replay=%t from=%d bytes=%d failed=%t",
+		s.name, cl.deviceName(), replay, from, sent, failed)
+}
+
 // connLogFrame writes what a client saw to the daemon log, one line per entry.
 func (d *daemon) connLogFrame(cl *client, message frame) error {
 	if !cl.web {
@@ -179,11 +187,13 @@ func (e connLogEntry) line() string {
 }
 
 // clip keeps a client's string to one short field.
-func clip(s string) string {
-	if len(s) <= connLogField {
+func clip(s string) string { return clipTo(s, connLogField) }
+
+func clipTo(s string, limit int) string {
+	if len(s) <= limit {
 		return s
 	}
-	cut := connLogField
+	cut := limit
 	for cut > 0 && !utf8.RuneStart(s[cut]) {
 		cut--
 	}

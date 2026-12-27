@@ -2,7 +2,7 @@
   import { MediaQuery } from "svelte/reactivity";
   import Vine from "./Vine.svelte";
 
-  // A phone's structural hairline, drawn as the vine (COI-4130). Wider screens keep the line,
+  // A phone's structural hairline, drawn as the vine. Wider screens keep the line,
   // and get no element at all. The parent keeps its border for spacing, which goes clear.
   let {
     seed,

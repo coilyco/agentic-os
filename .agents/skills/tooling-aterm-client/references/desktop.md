@@ -4,7 +4,7 @@ A windowed Tauri 2 app around the same client bundle the [Android app](android.m
 
 **The identity is productName `Treehouse` and bundle id `dev.coilyco.treehouse.desktop`.** The signed CLI wrapper `Treehouse.app` that ships inside the aos formula already holds `dev.coilyco.treehouse`, and macOS privacy grants attach to that id (COI-50), so the windowed app must not take it. `tauri.conf.json` keeps `dev.coilyco.treehouse` for Android, where it is the permanent application id. `tauri.macos.conf.json` is merged over it on macOS only and sets the Mac name and id. The wrapper is untouched. The two bundles share a file name and sit in different folders, the wrapper in the Cellar and the app in `~/Applications`.
 
-**Tauri's `"targets": "all"` does build a macOS target.** `just treehouse-mac-build` produced a 6 MiB arm64 `Treehouse.app` with only the Command Line Tools, no Xcode. There is no macOS CI path, so a Mac build is the proof (COI-3247 allows no macOS runner).
+**Tauri's `"targets": "all"` does build a macOS target.** `just treehouse-mac-build` produced a 6 MiB arm64 `Treehouse.app` with only the Command Line Tools, no Xcode. There is no macOS CI path, since the workflow contract admits no macOS runner label, so a Mac build is the proof.
 
 ## What it does at launch
 
@@ -17,6 +17,13 @@ A windowed Tauri 2 app around the same client bundle the [Android app](android.m
 * **There is no open-this-role setting.** The overview replaced it, since no launch opens a seat (COI-3518).
 
 The loopback daemon accepts the webview's `tauri://localhost` origin, since its origin check reads the host and not the scheme. **A tailnet or Serve-fronted daemon accepts it by exact match**, because that check demands https for every other origin, and a pod behind Serve refused it until COI-3645. **A second target is a saved host**, typed in the host panel and kept on the device, so a cloud target needs no rebuild (COI-3469). Discovery, the broker and a `wss` host work as in any app build.
+
+## Reload
+
+On the Mac, View > Reload (Cmd+R) fires a cancelable `treehouse:reload` window event
+(COI-4800). A client that answers it re-reads the open page view, or itself when none is
+open. A window whose client never loaded is reloaded by the shell. On Windows, Ctrl+R is
+WebView2's own. No Windows menu binds it, which would take it from shell history search.
 
 ## Commands
 
@@ -33,6 +40,7 @@ The loopback daemon accepts the webview's `tauri://localhost` origin, since its 
 * `just treehouse-mac-refresh` builds and stages when the source moved, and needs `TREEHOUSE_REPO`.
 * `just treehouse-mac-install` copies it to `~/Applications/Treehouse.app`. The role calls it.
 * `just treehouse-mac-stage` copies the build to `~/.local/state/treehouse-mac/staged/`. `just treehouse-mac-update` swaps it in under the rule above, prints `update: current`, `update: installed <version>` or `update: waiting, <why>`, and exits 75 while it waits. The role calls both.
+* `just treehouse-mac-enclave-sign-in on|off|status` sets [the sign-in switch](kept-session.md#the-mac-switch-coi-5009), off by default.
 * `just treehouse-mac-login on` adds Treehouse, then removes Portfolio Director, and takes Treehouse off again if the removal fails, so there is one. `off` reverses both. `status` lists them. The role calls it.
 
 ## Not yet

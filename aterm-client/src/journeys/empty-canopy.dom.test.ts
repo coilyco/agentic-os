@@ -1,4 +1,4 @@
-// COI-4139: both empty screens carry one hidden canopy, and the words stay a status.
+// both empty screens carry one hidden canopy, and the words stay a status.
 // Where it sits and how faint it is are the engine's, so not here.
 import { afterEach, expect, it, vi } from "vitest";
 import { fireEvent, screen, SEATS, startBed, until, within, type Bed } from "./bed.ts";
@@ -38,4 +38,14 @@ it("shows the same canopy in a transcript with nothing in it", async () => {
   expect(read).toMatchObject({ alt: "", hidden: "true" });
   expect(read.said).toBe("Quiet up here. No messages yet. View, in the seat's sidebar, shows its own screen as Raw.");
   expect(within(transcript).queryByText(/Climbing up/), "not still reading").toBeNull();
+});
+
+it("keeps a faint canopy behind a seat overview that has seats, hidden from a screen reader (COI-5263)", async () => {
+  bed = await startBed();
+  await bed.load();
+  fireEvent.click(await bed.host());
+  const overview = await screen.findByRole("region", { name: "Seats" });
+  const back = await until(() => overview.querySelector<HTMLElement>(".backdrop"), "the canopy behind the page");
+  expect(back.getAttribute("aria-hidden")).toBe("true");
+  expect(back.querySelector("img")!.getAttribute("alt")).toBe("");
 });

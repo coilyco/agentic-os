@@ -13,7 +13,9 @@ object PushNotifier {
     private const val ALERT = "treehouse-push-alert"
     private const val QUIET = "treehouse-push-quiet"
     private const val KEYS = "treehouse-push-keys"
+    private const val NOTES = "treehouse-push-notes"
     // One notification per tag, so a second push for a seat replaces the first.
+    // A note's tag carries its own id, so two notes never replace each other.
     private const val ID = 1
     private const val EXTRA = "dev.coilyco.treehouse.push."
     const val OPEN = EXTRA + "OPEN"
@@ -21,6 +23,7 @@ object PushNotifier {
     const val KIND = EXTRA + "kind"
     const val DAEMON_ID = EXTRA + "daemon_id"
     const val SESSION = EXTRA + "session"
+    const val PAGE = EXTRA + "page"
     const val TAG = EXTRA + "tag"
     /** Approve or deny, from an approval's buttons (COI-3960). The app signs it. */
     const val CHOICE = EXTRA + "choice"
@@ -59,11 +62,11 @@ object PushNotifier {
         }
     }
 
-    // Keys ride a channel of their own, so muting seats never mutes them.
-    private fun channel(message: PushMessage) = when {
-        message.alarm -> KEYS
-        message.quiet -> QUIET
-        else -> ALERT
+    private fun channel(message: PushMessage) = when (message.lane) {
+        PushMessage.Lane.KEYS -> KEYS
+        PushMessage.Lane.QUIET -> QUIET
+        PushMessage.Lane.NOTES -> NOTES
+        PushMessage.Lane.ALERT -> ALERT
     }
 
     private fun channels(context: Context) {
@@ -76,6 +79,9 @@ object PushNotifier {
         )
         system.createNotificationChannel(
             NotificationChannel(KEYS, "Keys and approvals", NotificationManager.IMPORTANCE_HIGH),
+        )
+        system.createNotificationChannel(
+            NotificationChannel(NOTES, "Notes", NotificationManager.IMPORTANCE_HIGH),
         )
     }
 
@@ -94,6 +100,7 @@ object PushNotifier {
         launch.putExtra(KIND, message.kind)
         launch.putExtra(DAEMON_ID, message.daemonId)
         launch.putExtra(SESSION, message.session)
+        launch.putExtra(PAGE, message.page)
         launch.putExtra(TAG, message.tag)
         if (choice != null) launch.putExtra(CHOICE, choice)
         return PendingIntent.getActivity(

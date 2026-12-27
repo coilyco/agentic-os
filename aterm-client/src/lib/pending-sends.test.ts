@@ -1,10 +1,19 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cancelPending, markDropped, markLost, noteReceipt, notePending, retrySend, pendingFor, putBack, readPast, sameWords, settlePending, shownText, SKEW_MS, takeBack, UNSENT_AFTER_MS, waitingSince } from "./pending-sends.svelte";
+import { cancelPending, landedFor, markDropped, markLost, noteReceipt, notePending, retrySend, reuseSendId, pendingFor, putBack, readPast, sameWords, settlePending, shownText, SKEW_MS, takeBack, UNSENT_AFTER_MS, waitingSince } from "./pending-sends.svelte";
 import { decodeItem, type TranscriptItem, unwrapPasted } from "./transcript";
 
 const prompt = (id: string, text: string, at?: number): TranscriptItem => ({ id, kind: "prompt", text, ...(at === undefined ? {} : { at }) });
 
 describe("pending sends", () => {
+  it("says when a send that waited landed, and nothing for one taken at once", () => {
+    const sentAt = Date.now() - 4 * 60_000;
+    notePending("late", "the about page", sentAt);
+    notePending("late", "and the photo");
+    settlePending("late", [prompt("p1", "the about page", sentAt + 3 * 60_000), prompt("p2", "and the photo")], true);
+    expect(landedFor("late", "p1")).toEqual({ at: sentAt + 3 * 60_000, waited: 3 * 60_000 });
+    expect(landedFor("late", "p2")).toBeUndefined();
+  });
+
   beforeEach(() => vi.useFakeTimers());
   afterEach(() => vi.useRealTimers());
 
@@ -32,7 +41,6 @@ describe("pending sends", () => {
     expect(pendingFor("c")).toHaveLength(0);
   });
 
-  // COI-3987
   it("marks sends at a dropped link at once, keeps them through the timeout, and settles a late arrival", () => {
     const earlier = Date.now() - 5 * 60_000;
     notePending("drop", "before the drop", earlier);
@@ -52,6 +60,27 @@ describe("pending sends", () => {
     expect(pendingFor("back")).toHaveLength(0);
     expect(takeBack("back")).toBe("say it again");
     expect(takeBack("back")).toBeUndefined();
+  });
+
+  it("hands a put-back compose send's id to an unchanged resend, once (COI-4880)", () => {
+    const id = notePending("reuse", "say it again", Date.now(), 0, [], "s-lost-id-0001");
+    markLost("reuse", "s-lost-id-0001");
+    putBack(id);
+    expect(reuseSendId("reuse", "say it again  ", [])).toBe("s-lost-id-0001");
+    expect(reuseSendId("reuse", "say it again", [])).toBeUndefined();
+  });
+
+  it("gives edited words, a file, another seat, or a host-failed send a new id (COI-4880)", () => {
+    const edited = notePending("edit", "say it again", Date.now(), 0, [], "s-lost-id-0002");
+    markLost("edit", "s-lost-id-0002");
+    putBack(edited);
+    expect(reuseSendId("edit", "say it differently", [])).toBeUndefined();
+    expect(reuseSendId("edit", "say it again", ["/up/a.png"])).toBeUndefined();
+    expect(reuseSendId("elsewhere", "say it again", [])).toBeUndefined();
+    const failed = notePending("failed", "not typed", Date.now(), 0, [], "s-fail-id-0003");
+    noteReceipt("failed", "s-fail-id-0003", { state: "failed" });
+    putBack(failed);
+    expect(reuseSendId("failed", "not typed", [])).toBeUndefined();
   });
 
   it("lets one prompt resolve one send, so two sends of the same words stay two", () => {
@@ -102,7 +131,7 @@ describe("pending sends", () => {
     expect(pendingFor("i")).toHaveLength(0);
   });
 
-  // COI-3964: the shape a real claude transcript holds for a picture sent with no words.
+  // the shape a real claude transcript holds for a picture sent with no words.
   it("settles a send of only a picture on claude's marker and attached path", () => {
     const path = "/tmp/aterm-1/images/seat-1/cc8ace906ec2d558c4068e1b.png";
     notePending("claude-only", "", Date.now(), 1, [path]);
@@ -119,7 +148,7 @@ describe("pending sends", () => {
     expect(settlePending("claude-bent", [prompt("p2", `[Image #2][Attached image: ${path}] what is this`)], true)).toBe(1);
   });
 
-  // COI-4149: Claude Code records a "!" line as its command inside shell-mode tags.
+  // Claude Code records a "!" line as its command inside shell-mode tags.
   it("settles a ! line on the command claude records inside its shell-mode tags", () => {
     notePending("bang", "! gcloud projects list", Date.now());
     expect(settlePending("bang", [prompt("p0", "gcloud projects list")], true)).toBe(0);
@@ -158,7 +187,7 @@ describe("pending sends", () => {
   });
 });
 
-// COI-3909: Claude Code keeps a multi-line send between pasted_content tags. This is the
+// Claude Code keeps a multi-line send between pasted_content tags. This is the
 // shape a real claude transcript holds, as the daemon trims it onto the wire.
 describe("a multi-line send the harness took as a paste", () => {
   beforeEach(() => vi.useFakeTimers());

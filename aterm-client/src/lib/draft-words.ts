@@ -1,4 +1,4 @@
-// A second copy of a draft's words in IndexedDB (COI-3619). The WebView commits local
+// A second copy of a draft's words in IndexedDB. The WebView commits local
 // storage on a delay, so a force-stop soon after typing can lose words draft-store.ts
 // already wrote. IndexedDB commits within milliseconds. Load takes the newer copy.
 import { KEEP_MS, MAX_CHARS, MAX_DRAFTS } from "./draft-store";

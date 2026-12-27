@@ -59,13 +59,33 @@ def start(args: argparse.Namespace) -> int:
     # A trigger file makes the seat run its own opener, which carries its token.
     trigger = f"{args.log}.open"
     watcher = f'while sleep 1; do [ -f "{trigger}" ] && {{ "$BROWSER" "$(cat "{trigger}")"; rm -f "{trigger}"; }}; done'
-    script = f'({watcher}) & while IFS= read -r line; do printf "%s\\n" "$line" >> "{args.log}"; done'
-    # `aterm open` finds a daemon on its own socket only through this variable (COI-3559).
+    keep = f'printf %s "$ATERM_SESSION_TOKEN" > "{args.log}.token"'
+    script = f'{keep}; ({watcher}) & while IFS= read -r line; do printf "%s\\n" "$line" >> "{args.log}"; done'
+    # `aterm open` finds a daemon on its own socket only through this variable.
     env = [f"ATERM_DAEMON_SOCKET={args.socket}"]
     reply = send({"type": "spawn", "session": args.seat, "role": ROLE, "argv": ["/bin/sh", "-c", script], "env": env, "rows": 24, "cols": 80})
     if reply.get("type") != "spawned":
         raise SystemExit(f"spawn refused: {reply}")
     print(f"seat {reply.get('session')} running as pid {reply.get('pid')}")
+    return 0
+
+
+def widget(args: argparse.Namespace) -> int:
+    """Save a push widget as the stub seat, or set the data of the one already saved."""
+    send, _ = talk(args.socket)
+    token = Path(f"{args.log}.token").read_text()
+    kept = Path(f"{args.log}.widget")
+    if not kept.exists():
+        blocks = [{"type": "stat", "label": "Open", "value": "{count}"}, {"type": "progress", "label": "Reviewed", "value": "{done}", "of": "{count}"}]
+        definition = {"format": "treehouse.widget.v1", "title": "CI pull requests", "source": {"kind": "push"}, "blocks": blocks}
+        saved = send({"type": "widget_save", "token": token, "definition": definition})
+        if saved.get("type") != "widget_saved":
+            raise SystemExit(f"widget save refused: {saved}")
+        kept.write_text(saved["widget_id"])
+    reply = send({"type": "widget_data", "token": token, "widget_id": kept.read_text(), "widget_data": {"count": int(args.count), "done": 2}})
+    if reply.get("type") != "widget_data_set":
+        raise SystemExit(f"widget data refused: {reply}")
+    print(f"widget {kept.read_text()} has count {args.count}")
     return 0
 
 
@@ -121,6 +141,28 @@ def reply_seat(args: argparse.Namespace) -> int:
     return 0
 
 
+def menu_seat(args: argparse.Namespace) -> int:
+    """Spawn a claude seat that draws the captured menu in args.text and keeps every byte typed at it."""
+    home = Path(args.socket).parent
+    screen = home / "lane-menu.screen"
+    rows = Path(args.text).read_text().rstrip("\n").split("\n")
+    screen.write_text("\x1b[2J\x1b[H" + "\r\n".join(rows))
+    log = Path(args.log).resolve()
+    log.write_bytes(b"")
+    # Raw mode keeps a key with no Enter after it. A new size draws the menu again.
+    script = (
+        f'stty raw -echo; cat "{screen}"; '
+        f'(last=$(stty size </dev/tty); while sleep 1; do now=$(stty size </dev/tty); '
+        f'[ "$now" = "$last" ] || {{ last=$now; cat "{screen}"; }}; done) & exec cat >> "{log}"'
+    )
+    send, _ = talk(args.socket)
+    reply = send({"type": "spawn", "session": args.seat, "role": "fixture", "identity": "Menu", "seat": "claude", "argv": ["/bin/sh", "-c", script], "cwd": "/", "rows": 24, "cols": 80})
+    if reply.get("type") != "spawned":
+        raise SystemExit(f"spawn refused: {reply}")
+    print(f"menu seat {reply.get('session')} running as pid {reply.get('pid')}")
+    return 0
+
+
 def features(args: argparse.Namespace) -> int:
     """Print the features this daemon's welcome lists, one JSON array, as a client would see them."""
     _, welcome = talk(args.socket)
@@ -158,7 +200,7 @@ def expect_image(args: argparse.Namespace) -> int:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="verb", required=True)
-    verbs = (("start", start, ["log"]), ("reply", reply_seat, ["text"]), ("upload", upload, ["png"]), ("expect-image", expect_image, ["png", "log"]))
+    verbs = (("start", start, ["log"]), ("reply", reply_seat, ["text"]), ("upload", upload, ["png"]), ("expect-image", expect_image, ["png", "log"]), ("menu", menu_seat, ["text", "log"]), ("widget", widget, ["log", "count"]))
     for name, fn, extra in verbs:
         verb = sub.add_parser(name)
         verb.add_argument("socket")

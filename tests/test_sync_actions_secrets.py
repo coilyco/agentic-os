@@ -36,13 +36,6 @@ def test_mapping_keys_are_owner_qualified() -> None:
         assert sep and owner and repo and "/" not in repo, key
 
 
-def test_housecast_publishes_with_a_pypi_token() -> None:
-    """housecast publishes with an API token read from SSM."""
-    mod = _load_script()
-    housecast = mod.MAPPING[mod.slug("housecast")]
-    assert housecast["PYPI_TOKEN"] == "/coilysiren/pypi/token"
-
-
 @pytest.mark.parametrize(
     "name",
     [

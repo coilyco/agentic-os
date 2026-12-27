@@ -54,6 +54,7 @@ class PushPlugin(private val activity: Activity) : Plugin(activity) {
             put("daemon_id", intent.getStringExtra(PushNotifier.DAEMON_ID).orEmpty())
             put("session", intent.getStringExtra(PushNotifier.SESSION) ?: JSONObject.NULL)
             put("tag", intent.getStringExtra(PushNotifier.TAG).orEmpty())
+            put("page", intent.getStringExtra(PushNotifier.PAGE) ?: JSONObject.NULL)
             put("choice", intent.getStringExtra(PushNotifier.CHOICE) ?: JSONObject.NULL)
         }
         // A button press does not auto-cancel as a body tap does, so cancel it here.

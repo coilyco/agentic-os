@@ -1,0 +1,100 @@
+{
+  "name": "focus cold start: a seat in Focus opens in Focus after the app is killed (COI-3646)",
+  "start": "seat",
+  "reply": "Run this from the repo root:\n\nThen push.",
+  "steps": [
+    {
+      "op": "eval",
+      "js": "(()=>{const h=document.querySelector('[aria-label*=\"Seats, starting a seat\"]');if(h&&!h.getAttribute('aria-label').startsWith('Reply.'))h.click();return h?h.getAttribute('aria-label'):'none'})()",
+      "save": "header"
+    },
+    {
+      "op": "sleep",
+      "seconds": 1
+    },
+    {
+      "op": "eval",
+      "js": "(()=>{const h=document.querySelector('[aria-label*=\"Seats, starting a seat\"]');if(h&&h.getAttribute('aria-label').startsWith('Reply.'))return 'open';const t=[...document.querySelectorAll('[role=tab]')].find(e=>e.textContent.includes('Reply'));if(t)t.click();return t?'tapped':'no tab'})()",
+      "save": "switch"
+    },
+    {
+      "op": "wait",
+      "pattern": "Then push",
+      "timeout": 30
+    },
+    {
+      "op": "keyboard",
+      "action": "close"
+    },
+    {
+      "op": "assert",
+      "js": "!!document.querySelector('.transcript') && !document.querySelector('.rawscreen:not([inert])') && !document.body.innerText.includes('Showing the screen') && document.body.innerText.includes('Then push')",
+      "message": "the phone's default view is Focus"
+    },
+    {
+      "op": "shot",
+      "name": "default-focus"
+    },
+    {
+      "op": "eval",
+      "js": "(()=>{localStorage.setItem('aterm.seat-view-default.v1','focus');return localStorage.getItem('aterm.seat-view-default.v1')})()",
+      "save": "stored"
+    },
+    {
+      "op": "sleep",
+      "seconds": 3
+    },
+    {
+      "op": "repeat",
+      "times": 5,
+      "save": "cold",
+      "steps": [
+        {
+          "op": "kill-app"
+        },
+        {
+          "op": "sleep",
+          "seconds": 2
+        },
+        {
+          "op": "reopen"
+        },
+        {
+          "op": "eval",
+          "js": "(()=>{const h=document.querySelector('[aria-label*=\"Seats, starting a seat\"]');if(h&&!h.getAttribute('aria-label').startsWith('Reply.'))h.click();return h?h.getAttribute('aria-label'):'none'})()",
+          "save": "header"
+        },
+        {
+          "op": "sleep",
+          "seconds": 1
+        },
+        {
+          "op": "eval",
+          "js": "(()=>{const h=document.querySelector('[aria-label*=\"Seats, starting a seat\"]');if(h&&h.getAttribute('aria-label').startsWith('Reply.'))return 'open';const t=[...document.querySelectorAll('[role=tab]')].find(e=>e.textContent.includes('Reply'));if(t)t.click();return t?'tapped':'no tab'})()",
+          "save": "switch"
+        },
+        {
+          "op": "retry",
+          "times": 20,
+          "every": 1,
+          "steps": [
+            {
+              "op": "assert",
+              "js": "!!document.querySelector('.transcript') && !document.querySelector('.rawscreen:not([inert])') && !document.body.innerText.includes('Showing the screen') && document.body.innerText.includes('Then push')",
+              "message": "a cold start shows Focus, with no switching"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "op": "shot",
+      "name": "cold-start-focus"
+    },
+    {
+      "op": "assert",
+      "js": "'$cold' === '5/5 passed'",
+      "message": "every cold start opened in Focus: $cold"
+    }
+  ]
+}

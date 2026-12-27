@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Apply public-safe base preference keys into ~/.claude/settings.json.
+"""Apply public-safe base keys into ~/.claude/settings.json, and goose's hook plugin.
 
 The fleet-wide keys every host gets whether or not the private overlay is
 present. Auto-memory is off because point-in-time memory drifts, and Claude in
 Chrome is denied because browser computer-use should be a session opt-in.
 Additive and key-scoped: it sets only the keys it owns and preserves the rest
-verbatim, so the harness, ward and the bridge merge can share the file.
+verbatim, so the harness and the bridge merge can share the file.
 """
 from __future__ import annotations
 
@@ -13,10 +13,16 @@ import argparse
 import json
 import os
 import re
+import shlex
 import shutil
 import subprocess
+import sys
 import tempfile
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from fleet_policy import FLEET_POLICY  # noqa: E402
+from seat_browser_lockout import GOOSE_PLUGIN  # noqa: E402
 
 HOME = Path.home()
 SETTINGS_PATH = HOME / ".claude" / "settings.json"
@@ -24,25 +30,17 @@ SETTINGS_PATH = HOME / ".claude" / "settings.json"
 # Public-safe keys applied on every host. Private/personal keys stay in the
 # bridge overlay's own merge, never here.
 
-# effortLevel is deliberately absent: operator-local preference, not a fleet
-# guardrail. Reasoning in docs/native-claude-credentials.md.
-BASE_SETTINGS: dict = {
-    "autoMemoryEnabled": False,
-    # The env var CLAUDE_CODE_NO_FLICKER outranks this key, so a host whose
-    # terminal cannot take the alternate screen opts out in ~/.shellrc.local.
-    "tui": "fullscreen",
-}
-BASE_DENIED_MCP_SERVERS = [{"serverName": "claude-in-chrome"}]
+BASE_SETTINGS: dict = FLEET_POLICY["claude"]["settings"]
+BASE_DENIED_MCP_SERVERS = FLEET_POLICY["claude"]["denied_mcp_servers"]
+BASE_DISABLED_PLUGINS = FLEET_POLICY["claude"]["disabled_plugins"]
 
 # Fleet-wide permission denies. See docs/native-claude-credentials.md.
-BASE_DENIED_PERMISSIONS = [
-    "Edit(**/.claude/projects/**/memory/**)",
-]
+BASE_DENIED_PERMISSIONS = FLEET_POLICY["claude"]["denied_permissions"]
 
 # The one exception to append-only: dropping a rule from the list above leaves
 # it on every converged host. See docs/native-claude-credentials.md.
 RETIRED_DENIED_PERMISSIONS = [
-    # Live-infrastructure CLIs, retired 2026-09-14. Reasoning in the doc page.
+    # Live-infrastructure CLIs. Reasoning in the doc page.
     "Bash(gcloud *)",
     "Bash(kubectl *)",
     "Bash(helm *)",
@@ -52,8 +50,8 @@ RETIRED_DENIED_PERMISSIONS = [
     "Bash(mongo *)",
     # Edit(path) rules cover every file-editing tool. Write(path) matches nothing.
     "Write(**/.claude/projects/**/memory/**)",
-    # The GitHub pull-request guard moved to umbra: the guarded binary refuses
-    # and states why, so the harness needs no opinion about `gh`.
+    # The guarded binary refuses and states why, so the harness needs no
+    # opinion about `gh`.
     "Bash(gh pr create:*)",
     "Bash(gh pr merge:*)",
     "Bash(gh pr edit:*)",
@@ -62,6 +60,12 @@ RETIRED_DENIED_PERMISSIONS = [
     "Bash(gh pr ready:*)",
     "Bash(gh pr review:*)",
     "Bash(gh pr comment:*)",
+    # Left by an old lockdown on hosts that never converged. They stop a seat
+    # opening its own pull request, and ssh deny beats the ssh allows below.
+    "Bash(gh:*)",
+    "Bash(ssh:*)",
+    # The credential holds non-sysadmin roles to reads now.
+    "Bash(kubectl:*)",
 ]
 
 # Prefix matches, so these bind only when the host is the first argument.
@@ -114,34 +118,114 @@ BASE_AUTO_MODE_ALLOW: list[str] = [
 ]
 
 
-# Seat login guard (COI-3682), found from this file as install-session-name.py's
+# Seat login guard, found from this file as install-session-name.py's
 # scripts are. tooling-aosguard references/login-guard.md
 LOGIN_GUARD_SCRIPT = Path(__file__).resolve().parent / "seat_login_guard.py"
-LOGIN_GUARD_MARKER = "seat_login_guard.py"
+# Seat secret guard. tooling-aosguard references/secret-guard.md
+SECRET_GUARD_SCRIPT = Path(__file__).resolve().parent / "seat_secret_guard.py"
+# Browser lockout counter. tooling-aterm-client references/browser-lockouts.md
+BROWSER_LOCKOUT_SCRIPT = Path(__file__).resolve().parent / "seat_browser_lockout.py"
+# Rule-claim Stop guard. tooling-aosguard references/rule-claim-guard.md
+RULE_CLAIM_GUARD_SCRIPT = Path(__file__).resolve().parent / "seat_rule_claim_guard.py"
 
 
-def merge_login_guard_hook(settings: dict) -> bool:
-    """Register the login guard once, repointing a copy wired from another path."""
-    command = str(LOGIN_GUARD_SCRIPT)
+def merge_guard_hook(settings: dict, event: str, script: Path, matcher: str | None = "Bash") -> bool:
+    """Register a guard once under an event, repointing a copy wired from another path.
+
+    A matcherless event such as Stop takes `matcher=None`, which leaves the key out."""
+    command = str(script)
     hooks = settings.get("hooks")
     if not isinstance(hooks, dict):
         hooks = {}
-    groups = hooks.get("PreToolUse")
+    groups = hooks.get(event)
     if not isinstance(groups, list):
         groups = []
     for group in groups:
         for hook in group.get("hooks", []) if isinstance(group, dict) else []:
             existing = hook.get("command", "") if isinstance(hook, dict) else ""
-            if LOGIN_GUARD_MARKER not in existing:
+            if script.name not in existing:
                 continue
             if existing == command:
                 return False
             hook["command"] = command
-            settings["hooks"] = {**hooks, "PreToolUse": groups}
+            settings["hooks"] = {**hooks, event: groups}
             return True
-    groups.append({"matcher": "Bash", "hooks": [{"type": "command", "command": command}]})
-    settings["hooks"] = {**hooks, "PreToolUse": groups}
+    entry = {"hooks": [{"type": "command", "command": command}]}
+    groups.append({"matcher": matcher, **entry} if matcher else entry)
+    settings["hooks"] = {**hooks, event: groups}
     return True
+
+
+def merge_login_guard_hook(settings: dict) -> bool:
+    return merge_guard_hook(settings, "PreToolUse", LOGIN_GUARD_SCRIPT)
+
+
+def merge_secret_guard_hooks(settings: dict) -> list[str]:
+    """Both events of the secret guard. Returns the keys changed."""
+    events = ("PreToolUse", "PostToolUse")
+    return [f"hooks.{event}" for event in events if merge_guard_hook(settings, event, SECRET_GUARD_SCRIPT)]
+
+
+# What the secret guard cannot redact goes through this shell. The launcher
+# sits beside the settings, so a moved checkout still leaves a shell that runs.
+SHELL_PREFIX_KEY = "CLAUDE_CODE_SHELL_PREFIX"
+SHELL_LAUNCHER = SETTINGS_PATH.parent / "seat-shell" / "bash"
+REDACT_SHELL_SCRIPT = Path(__file__).resolve().parent / "seat_redact_shell.py"
+
+
+def merge_shell_prefix(settings: dict) -> bool:
+    """Point Claude's shell prefix at the launcher, leaving another tool's prefix alone."""
+    env = settings.get("env")
+    if not isinstance(env, dict):
+        env = {}
+    existing = env.get(SHELL_PREFIX_KEY, "")
+    if os.name == "nt" or existing == str(SHELL_LAUNCHER):
+        return False
+    if existing and not str(existing).endswith("/seat-shell/bash"):
+        return False
+    settings["env"] = {**env, SHELL_PREFIX_KEY: str(SHELL_LAUNCHER)}
+    return True
+
+
+def write_shell_launcher() -> None:
+    if os.name != "nt":
+        command = [sys.executable, str(REDACT_SHELL_SCRIPT), "--launcher", str(SHELL_LAUNCHER.parent)]
+        subprocess.run(command, check=True, capture_output=True, timeout=20)
+
+
+def merge_browser_lockout_hook(settings: dict) -> bool:
+    return merge_guard_hook(settings, "PostToolUseFailure", BROWSER_LOCKOUT_SCRIPT, "mcp__playwright.*")
+
+
+def merge_rule_claim_hook(settings: dict) -> bool:
+    return merge_guard_hook(settings, "Stop", RULE_CLAIM_GUARD_SCRIPT, None)
+
+
+def goose_hook(script: Path, matcher: str | None = None) -> list[dict]:
+    group = {"hooks": [{"type": "command", "command": shlex.quote(str(script)), "timeout": 20}]}
+    return [{"matcher": matcher, **group} if matcher else group]
+
+
+def write_goose_plugin(home: Path) -> bool:
+    """goose reads hooks from ~/.agents/plugins, not settings.json. True when written."""
+    if os.name == "nt":
+        return False
+    hooks = {
+        "PostToolUseFailure": goose_hook(BROWSER_LOCKOUT_SCRIPT, "^playwright"),
+        "Stop": goose_hook(RULE_CLAIM_GUARD_SCRIPT),
+        "UserPromptSubmit": goose_hook(RULE_CLAIM_GUARD_SCRIPT),
+    }
+    about = "agentic-os seat hooks: browser lockouts and uncited rule claims"
+    manifest = {"name": GOOSE_PLUGIN.name, "version": "1.0.0", "description": about}
+    changed = False
+    for name, body in (("plugin.json", manifest), ("hooks/hooks.json", {"hooks": hooks})):
+        path, text = home / GOOSE_PLUGIN / name, json.dumps(body, indent=2) + "\n"
+        if path.is_file() and path.read_text() == text:
+            continue
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text)
+        changed = True
+    return changed
 
 
 def parse_ops_areas(help_text: str) -> list[str]:
@@ -232,6 +316,18 @@ def merge_base_settings(settings: dict, areas: list[str] | None = None) -> list[
                 changed.append("deniedMcpServers")
     settings["deniedMcpServers"] = denied
 
+    # Key-wise, so a plugin the operator enabled for themselves survives.
+    enabled = settings.get("enabledPlugins")
+    if not isinstance(enabled, dict):
+        enabled = {}
+    for plugin_id in BASE_DISABLED_PLUGINS:
+        if enabled.get(plugin_id) is not False:
+            enabled[plugin_id] = False
+            if "enabledPlugins" not in changed:
+                changed.append("enabledPlugins")
+    if enabled:
+        settings["enabledPlugins"] = enabled
+
     # Append-only against deny and allow, so an operator's own rules and the
     # sibling ask/defaultMode keys survive untouched.
     permissions = settings.get("permissions")
@@ -271,6 +367,13 @@ def merge_base_settings(settings: dict, areas: list[str] | None = None) -> list[
         changed.append("autoMode.allow")
     if merge_login_guard_hook(settings):
         changed.append("hooks.PreToolUse")
+    changed += [key for key in merge_secret_guard_hooks(settings) if key not in changed]
+    if merge_browser_lockout_hook(settings):
+        changed.append("hooks.PostToolUseFailure")
+    if merge_rule_claim_hook(settings):
+        changed.append("hooks.Stop")
+    if merge_shell_prefix(settings):
+        changed.append(f"env.{SHELL_PREFIX_KEY}")
     return changed
 
 
@@ -299,6 +402,11 @@ def main() -> int:
     if args.dry_run:
         print(json.dumps(settings, indent=2))
         return 0
+
+    # Before the settings that name it, and every run, so it follows the checkout.
+    write_shell_launcher()
+    if write_goose_plugin(HOME):
+        print(f"wrote   {HOME / GOOSE_PLUGIN} (goose hooks)")
 
     if not changed:
         print(f"base settings unchanged in {os.path.realpath(SETTINGS_PATH)}")

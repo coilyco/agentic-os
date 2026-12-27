@@ -1,4 +1,4 @@
-// COI-3554: light, dark or the device's, chosen in Settings and kept on this device.
+// light, dark or the device's, chosen in Settings and kept on this device.
 // Dropped, because jsdom cannot hold them:
 // * the ground colours and the terminal's paint, which jsdom does not paint
 // * the device flipping its scheme, since the bed's media query is fixed
@@ -14,7 +14,7 @@ afterEach(() => bed.stop());
 const theme = () => document.documentElement.dataset.theme;
 
 async function settings() {
-  fireEvent.click(await screen.findByRole("tab", { name: /this Mac/ }));
+  fireEvent.click(await screen.findByRole("tab", { name: /^this Mac/ }));
   fireEvent.click(await until(() => screen.queryByRole("region", { name: "Seats" }) && within(screen.queryByRole("region", { name: "Seats" })!).queryByRole("button", { name: "Settings" }), "the Settings entry"));
   const open = await screen.findByRole("region", { name: "Settings" });
   return { open, group: within(open).getByRole("radiogroup", { name: "Theme" }) };

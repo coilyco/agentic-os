@@ -1,4 +1,4 @@
-// COI-3488: a fully idle seat shows Close on its row and in its own view. A seat that
+// a fully idle seat shows Close on its row and in its own view. A seat that
 // works, waits on background work, asks, holds a message or is silent about it does not.
 // A Done card's Close icon and the unpushed refusal are in row-actions.dom.test.ts.
 import { afterEach, expect, it } from "vitest";
@@ -42,7 +42,7 @@ const status = (pattern: RegExp) => screen.queryAllByRole("status").find((each) 
 async function overview(device: "desktop" | "phone" = "desktop"): Promise<void> {
   bed = await startBed({ device, sessions: SESSIONS });
   await bed.reload();
-  fireEvent.click(await screen.findByRole("tab", { name: /this Mac/ }));
+  fireEvent.click(await screen.findByRole("tab", { name: /^this Mac/ }));
   await screen.findByRole("heading", { name: "Seats", level: 1 });
 }
 const closeOf = (name: string) => until(() => within(card(name) ?? document.body).queryByRole("button", { name: `Close ${name}` }), `Close on ${name}`);
@@ -90,20 +90,20 @@ it("gives a fully idle seat the same Close in its own view, on a desktop", async
   await overview();
   fireEvent.click(await until(() => screen.queryAllByRole("tab", { name: /Calm-Ox/ })[0], "Calm-Ox's tab"));
   await screen.findByRole("heading", { name: "Calm-Ox", level: 1 });
-  const own = within(await bed.sidebar()).getByRole("button", { name: "Close Calm-Ox" });
+  const own = within(await bed.seatMenu()).getByRole("button", { name: "Close Calm-Ox" });
   fireEvent.click(own);
   fireEvent.click(await screen.findByRole("button", { name: "Close it" }));
   await expect.poll(() => bed.mock.closes).toEqual(["eng-platform-calm0001@calm0001"]);
 });
 
-// COI-3913: on a phone no Close row sits under the header. Close is in the seat sidebar
-// (COI-4088), and a bottom sheet asks, with Keep as the default.
+// on a phone no Close row sits under the header. Close is in the seat sidebar
+// , and a bottom sheet asks, with Keep as the default.
 async function phoneSheet(name: string): Promise<HTMLElement> {
   await overview("phone");
   fireEvent.click(await until(() => [...document.querySelectorAll<HTMLElement>("li.row button")].find((each) => each.textContent?.includes(name) && !/^Close/.test(each.getAttribute("aria-label") ?? "")), `${name}'s way in`));
   await screen.findByRole("heading", { name, level: 1 });
   expect(within(document.querySelector("header")!).queryByRole("button", { name: /^Close/ }), "a Close row under the header").toBeNull();
-  fireEvent.click(within(await bed.sidebar()).getByRole("button", { name: `Close ${name}` }));
+  fireEvent.click(within(await bed.seatMenu()).getByRole("button", { name: `Close ${name}` }));
   return until(() => screen.queryByRole("dialog", { name: `Close ${name}?` }), "the sheet");
 }
 
@@ -114,7 +114,7 @@ it("asks in a sheet with Keep first in the seat sidebar, on a phone", async () =
   fireEvent.click(document.activeElement!);
   await until(() => !screen.queryByRole("dialog", { name: "Close Calm-Ox?" }) || null, "the sheet to go");
   expect(bed.mock.closes, "Keep closes nothing").toEqual([]);
-  fireEvent.click(within(await bed.sidebar()).getByRole("button", { name: "Close Calm-Ox" }));
+  fireEvent.click(within(await bed.seatMenu()).getByRole("button", { name: "Close Calm-Ox" }));
   const again = await until(() => screen.queryByRole("dialog", { name: "Close Calm-Ox?" }), "the sheet");
   fireEvent.click(within(again).getByRole("button", { name: "Close" }));
   await expect.poll(() => bed.mock.closes).toEqual(["eng-platform-calm0001@calm0001"]);

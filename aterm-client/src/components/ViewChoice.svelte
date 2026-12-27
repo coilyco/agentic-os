@@ -1,10 +1,11 @@
 <script lang="ts">
+  import { fadeInView } from "../lib/motion";
   import { backCloses } from "../lib/back.svelte";
   import { tick } from "svelte";
   import { CHOICES, choiceLabel, choiceShort, type ViewPick } from "../lib/seat-view";
   import { viewChoice } from "../lib/view-choice.svelte";
 
-  // `labelled` is the seat sidebar's row: the glyph, the word View and the pick (COI-4088).
+  // `labelled` is the seat sidebar's row: the glyph, the word View and the pick.
   // `onpicked` takes the focus after a pick, as a phone's sheet goes away to show the new view.
   let { labelled = false, onpicked }: { labelled?: boolean; onpicked?: () => void } = $props();
   const id = $props.id();
@@ -23,7 +24,7 @@
   };
 
   // The dropdown hangs from the button, below it or above when there is more room there,
-  // and never past the screen: a phone gets the same menu, narrower (COI-4151).
+  // and never past the screen: a phone gets the same menu, narrower.
   const GAP = 4;
   const EDGE = 12;
   const WIDE = 360;
@@ -55,6 +56,8 @@
   }
 
   function choose(choice: ViewPick): void {
+    // The transcript mounts for Focus. The screen is always there, so it is named outright.
+    if (choice !== current) fadeInView(choice);
     viewChoice.pick?.(choice);
     if (!onpicked) return hide();
     open = false;
@@ -140,4 +143,5 @@
   .detail { font-size: 13px; line-height: 1.35; color: var(--muted); }
   .why { margin: 4px 8px 6px; font-size: 14px; color: var(--text-soft); }
   [role="menuitemradio"]:disabled { opacity: 0.55; cursor: not-allowed; }
+  .menu { transform-origin: top; animation: pop-in 150ms var(--ease-arrive); }
 </style>

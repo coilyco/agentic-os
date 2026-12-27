@@ -1,4 +1,4 @@
-// COI-3917: the daemon holds the pins, so a pin set on one client shows on another,
+// the daemon holds the pins, so a pin set on one client shows on another,
 // an unpin clears both, and a device's own pins move to the daemon once.
 import { createRequire } from "node:module";
 import { afterEach, expect, it } from "vitest";
@@ -28,12 +28,12 @@ const pinnedNames = () => pinnedRows().map((row) => row.textContent ?? "");
 /** A pin is set from inside a seat: its sidebar holds the toggle (COI-4050). */
 async function pinOf(seat: Seat): Promise<HTMLElement> {
   await bed.switchSeat(seat);
-  const panel = await bed.sidebar();
+  const panel = await bed.seatMenu();
   return until(() => within(panel).queryByRole("button", { name: "Pin to the top" }), `the pin in ${seat.name}'s sidebar`);
 }
 const overview = async () => {
   await bed.reload();
-  fireEvent.click(await bed.host());
+  await bed.pickHost();
   await screen.findByRole("region", { name: "Seats" });
 };
 

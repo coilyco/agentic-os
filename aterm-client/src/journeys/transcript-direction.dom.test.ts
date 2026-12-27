@@ -1,4 +1,4 @@
-// COI-4168: every message header reads `from -> to`, in Focus and Default. That a long
+// every message header reads `from -> to`, in Focus and Default. That a long
 // name is cut inside its header and never widens the page is layout, not drawn in jsdom.
 import { afterEach, expect, it } from "vitest";
 import { SEATS, startBed, until, type Bed } from "./bed.ts";
@@ -47,4 +47,17 @@ it.each([
   expect(headers()[0]!.textContent, "the arrow is read as a word").toContain("to");
   expect(feed.querySelectorAll("[data-direction] img.creature"), "each seat end has a creature").toHaveLength(10);
   expect(feed.querySelectorAll("[data-direction] .human"), "each person end has the person icon").toHaveLength(2);
+});
+
+it.each(["desktop", "phone"] as const)("on a %s: the daemon's own line shows the treehouse icon, not the word daemon", async (device) => {
+  bed = await startBed({ device, transcript: true });
+  const text = "[from aterm daemon] game-dev-fearless-whale is idle";
+  bed.mock.setTranscript(imp, [{ id: "d1", kind: "peer", text, from: { role: "aterm", identity: "daemon" } }]);
+  await bed.openSeat(SEATS.imp);
+  await bed.pickView("Default");
+  const header = await until(() => document.querySelector(".transcript [data-direction]"), "the header");
+  expect(header.querySelector('img[alt="Treehouse"]')?.getAttribute("src")).toMatch(/icon\.svg$/);
+  expect(header.textContent).not.toContain("daemon");
+  expect(names(header), "only the recipient is named").toEqual(["Imp-Dragonfly"]);
+  expect(document.querySelector(".transcript .from-seat")?.textContent).toContain("game-dev-fearless-whale is idle");
 });

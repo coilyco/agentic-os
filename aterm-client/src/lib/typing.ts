@@ -80,7 +80,7 @@ export function needsPasskey(typing: Typing): boolean {
 }
 
 /** What the person reads in place of the composer. Empty when typing is allowed. */
-export function typingNotice(typing: Typing, place: Place = PLACE): string {
+export function typingNotice(typing: Typing, place: Place | "reopen" = PLACE): string {
   if (typing.allowed) return "";
   switch (typing.reason) {
     case "session_descendant":
@@ -92,6 +92,7 @@ export function typingNotice(typing: Typing, place: Place = PLACE): string {
     case "unlock_failed":
       return "Accounts could not unlock this connection, so it can watch but not type. Unlock again to retry.";
     case "passkey_required":
+      if (place === "reopen") return "This device is locked. It can watch, and types once you unlock it with your account.";
       if (place === "account") return "This connection is locked. It can watch, and types once your account unlocks it.";
       if (place === "app-key") return `This device is locked. It can watch, and types after you unlock it with ${deviceWords().unlockWith}.`;
       if (place === "app") return "This device is locked, and the app cannot unlock it yet. It can watch but not type.";

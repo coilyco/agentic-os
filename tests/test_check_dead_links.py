@@ -53,7 +53,7 @@ def test_repo_escaping_link_is_hard_violation(
 def test_internal_dotdot_link_is_validated_not_skipped(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    # An in-repo `../` link that resolves is allowed (no longer short-circuited).
+    # An in-repo `../` link that resolves is allowed.
     _write(tmp_path, "docs/target.md", "")
     _write(tmp_path, "pkg/README.md", "Up to [t](../docs/target.md).\n")
     assert _run(monkeypatch, tmp_path) == 0

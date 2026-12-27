@@ -45,7 +45,7 @@ func scopeInventoryHome(t *testing.T) string {
 	inventory := `{"mcpServers": {
   "remote": {"url": "https://example.invalid/mcp"},
   "script": {"command": "sh", "args": ["-c", "PATH=${HOME}/bin:$PATH exec tool"]},
-  "pw_sysadmin": {"command": "npx", "x-aos": {"roles": ["sysadmin-senior"]}}
+  "pw_sysadmin": {"command": "npx", "x-aos": {"seat_profile": "sysadmin-senior"}}
 }}`
 	if err := os.MkdirAll(filepath.Join(home, ".mcporter"), 0o700); err != nil {
 		t.Fatal(err)
@@ -119,7 +119,7 @@ func TestWriteClaudeConfigLeavesOffAHeaderWhoseVariableIsUnset(t *testing.T) {
 	}
 	write := func(env map[string]string) (map[string]map[string]any, string) {
 		t.Helper()
-		selection := selectMCPScope(servers, "eng-platform")
+		selection := selectMCPScope(servers, "eng-platform", "claude")
 		selection.lookup = func(name string) (string, bool) { value, ok := env[name]; return value, ok }
 		path, err := selection.writeClaudeConfig(t.TempDir(), t.TempDir())
 		if err != nil {

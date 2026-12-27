@@ -1,6 +1,7 @@
-// A message just sent, shown in the transcript before the harness writes it (COI-3690).
+// A message just sent, shown in the transcript before the harness writes it.
 import { bangCommand } from "./bang";
 import { newSendId, type ComposeReceipt } from "./compose";
+import { isImagePath } from "./images";
 import { parseSent } from "./sent-images";
 import { parseBash, type TranscriptItem } from "./transcript";
 
@@ -23,6 +24,9 @@ export interface PendingSend {
   state: "pending" | "unsent" | "dropped" | "failed";
   /** Set when the send went as a `compose` frame. A retry repeats it and types once. */
   sendId?: string;
+  /** Set when the send went as raw `input` frames on a host with `input_id`. Each frame's
+   * id is this and its step, so a resend repeats them. */
+  inputBase?: string;
   /** What the host last said of a compose send. Unset until its receipt arrives. */
   receipt?: ComposeReceipt;
 }
@@ -34,6 +38,12 @@ const timers = new Map<number, ReturnType<typeof setTimeout>>();
 let nextId = 1;
 
 export const pendingFor = (key: string): readonly PendingSend[] => held[key] ?? [];
+
+/** A shorter wait reads as sent at once, and says nothing. */
+export const WAITED_MS = 10_000;
+// A send that waited, under the prompt that took it, to say when it landed.
+const landed = $state<Record<string, { at: number; waited: number }>>({});
+export const landedFor = (key: string, prompt: string): { at: number; waited: number } | undefined => landed[`${key}|${prompt}`];
 
 /** The words as one line, since a harness may fold a break. */
 const flat = (text: string): string => text.replace(/\s+/g, " ").trim();
@@ -48,7 +58,7 @@ export function sameWords(sent: string, prompt: string): boolean {
 /** Whether `prompt` records `send`. An upload path is unique to one send, so naming it
  * settles it (COI-3964, references/seat-views.md). */
 export function tookSend(send: Pick<PendingSend, "text" | "paths">, prompt: string): boolean {
-  // A "!" line is recorded as its command inside shell-mode tags (COI-4149).
+  // A "!" line is recorded as its command inside shell-mode tags.
   const bash = parseBash(prompt);
   if (bash) {
     const command = bangCommand(send.text);
@@ -63,10 +73,12 @@ export function tookSend(send: Pick<PendingSend, "text" | "paths">, prompt: stri
 /** A picture's marker in any harness's spelling, such as `[Image #1]`. */
 const MARKER_ONLY = /^(\[image[^\]]*\]\s*)+$/i;
 
-/** The words an entry shows. A send of only pictures names them. */
-export function shownText(send: Pick<PendingSend, "text" | "images">): string {
+/** The words an entry shows. A send with none names what it carried. */
+export function shownText(send: Pick<PendingSend, "text" | "images"> & { paths?: string[] }): string {
   if (send.text) return send.text;
-  return send.images === 1 ? "An image sent" : `${send.images} images sent`;
+  const pictures = (send.paths ?? []).every(isImagePath);
+  if (send.images === 1) return pictures ? "An image sent" : "A file sent";
+  return `${send.images} ${pictures ? "images" : "files"} sent`;
 }
 
 function arm(key: string, id: number): void {
@@ -81,9 +93,9 @@ function arm(key: string, id: number): void {
   );
 }
 
-export function notePending(key: string, text: string, at = Date.now(), images = 0, paths: string[] = [], sendId?: string): number {
+export function notePending(key: string, text: string, at = Date.now(), images = 0, paths: string[] = [], sendId?: string, inputBase?: string): number {
   const id = nextId++;
-  held[key] = [...(held[key] ?? []), { id, text, images, paths, at, state: "pending", ...(sendId ? { sendId } : {}) }];
+  held[key] = [...(held[key] ?? []), { id, text, images, paths, at, state: "pending", ...(sendId ? { sendId } : {}), ...(inputBase ? { inputBase } : {}) }];
   arm(key, id);
   return id;
 }
@@ -168,14 +180,35 @@ export function markLost(key: string, sendId: string): void {
 // Words a person took back from a dropped send, for the seat's composer to pick up.
 const returned = $state<Record<string, string>>({});
 
+// The send id of each dropped compose send whose words went back, by seat then words.
+// The host may have typed it from the dead link, so an unchanged resend repeats the id.
+const putBackIds = new Map<string, Map<string, string>>();
+const PUT_BACK_IDS_KEPT = 16;
+
 /** Takes the send out of the transcript and hands its words to the composer. */
 export function putBack(id: number): void {
   for (const key of Object.keys(held)) {
     const send = held[key]?.find((one) => one.id === id);
     if (!send) continue;
     if (send.text) returned[key] = returned[key] ? `${returned[key]}\n${send.text}` : send.text;
+    const kept = send.sendId ?? send.inputBase;
+    if (kept && send.state === "dropped" && send.text.trim() && send.paths.length === 0) {
+      const ids = putBackIds.get(key) ?? new Map<string, string>();
+      ids.set(send.text.trim(), kept);
+      if (ids.size > PUT_BACK_IDS_KEPT) ids.delete(ids.keys().next().value as string);
+      putBackIds.set(key, ids);
+    }
     drop(key, new Set([id]));
   }
+}
+
+/** The id a put-back send went under, once, for unchanged words with no file (COI-4880).
+ * The host types a repeated id once. Edited words are a new message. */
+export function reuseSendId(key: string, words: string, paths: readonly string[]): string | undefined {
+  const ids = putBackIds.get(key);
+  const sendId = paths.length === 0 ? ids?.get(words.trim()) : undefined;
+  if (sendId) ids?.delete(words.trim());
+  return sendId;
 }
 
 /** The words put back for this seat, once. */
@@ -216,6 +249,8 @@ export function settlePending(key: string, items: readonly TranscriptItem[], fre
     if (!hit) continue;
     claimed.add(`${key}|${hit.id}`);
     done.add(send.id);
+    const at = hit.at !== undefined && hit.at >= send.at ? hit.at : Date.now();
+    if (at - send.at >= WAITED_MS) landed[`${key}|${hit.id}`] = { at, waited: at - send.at };
   }
   if (done.size) drop(key, done);
   return done.size;

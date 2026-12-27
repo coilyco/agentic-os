@@ -16,6 +16,12 @@ The treehouse binary embeds the client it was released with (`just aterm-client-
 
 `VITE_ATERM_APP=1` builds the page the app bundles, with base `/`. The webview serves it from `https://tauri.localhost`, which needs Tauri 2.1.0 or later with `useHttpsScheme`. The daemon refuses an origin that is not https, and admits this one in code, with no `--allow-origins` entry (COI-3645). Like the hosted build it has no "this Mac" host and adds hosts by name. It registers no service worker, since a cached shell would outlive an APK update, and shows no install card. It offers no passkey, because the relying party is coilyco.dev and the daemon spends the code before the page can notice. It unlocks with the phone's own key instead: when the daemon lists `device-key` and the page has the app's `window.__TAURI__` bridge, a locked device shows one button for the fingerprint prompt, or the enrollment steps and a code field. Otherwise it says the app cannot unlock yet (COI-2623). The plugin's calls and the frames are in [device-key.md](device-key.md).
 
+## Moving the hosted client
+
+Passkeys survive a move to another host under the relying party's domain. The daemon admits assertions from the built-in page and from each `--allow-origins` page on that domain or a subdomain, so add the new origin there first, and to every service that lists client origins. Browser storage does not move, so each device adds its hosts again, reinstalls, and turns notifications back on.
+
+Answer the old address with a 308 that keeps path and query, except its `sw.js`. A worker update refuses a redirect, so serve [`sw-retire.js`](../../../../aterm-client/pwa/sw-retire.js) there as `sw.js` with a 200.
+
 ## Hosts are added per device
 
 Tailnet names are opaque identifiers, so the hosted build ships none. The first time on a device, add each host by its tailnet name, and the device remembers it in local storage. A gate failure would expose no hostnames. Kai chose this on teable:coilyco/website#8256. A bare name is dialled on 443, where Tailscale Serve answers. A name with a port keeps it, and only `localhost` defaults to 7419, since the daemon's own tailnet listener on 7419 can refuse connections (COI-3437).

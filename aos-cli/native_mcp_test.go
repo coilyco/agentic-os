@@ -26,7 +26,7 @@ func TestProjectNativeMCPConvergesRegistriesAndAbsorbsLegacyBlock(t *testing.T) 
 	writeNativeMCPTestFile(t, inventoryPath, `{
   "imports": [],
   "mcpServers": {
-    "reader": {"baseUrl": "https://mcp.example.test/mcp", "headers": {"X-Test": "${HOME}/token"}, "x-codex": {"defaultToolsApprovalMode": "approve"}},
+    "reader": {"baseUrl": "https://mcp.example.test/mcp", "headers": {"X-Test": "${HOME}/token"}, "x-codex": {"defaultToolsApprovalMode": "approve"}, "x-claude": {"toolTimeoutSec": 3600}},
     "local": {"command": "${HOME}/bin/server", "args": ["--stdio"], "env": {"CACHE": "${HOME}/cache"}, "x-codex": {"envVars": ["SESSION_TOKEN"], "toolTimeoutSec": 960}}
   }
 }
@@ -86,6 +86,12 @@ enabled = false
 	}
 	if got := servers["local"].(map[string]any)["command"]; got != filepath.Join(home, "bin", "server") {
 		t.Fatalf("Claude home expansion = %v", got)
+	}
+	if got := servers["reader"].(map[string]any)["timeout"]; got != float64(3600000) {
+		t.Fatalf("Claude timeout = %v, want it in milliseconds", got)
+	}
+	if got, ok := servers["local"].(map[string]any)["timeout"]; ok {
+		t.Fatalf("Claude timeout = %v on a server that declared none", got)
 	}
 	codexRaw, err := os.ReadFile(filepath.Join(home, ".codex", "config.toml"))
 	if err != nil {

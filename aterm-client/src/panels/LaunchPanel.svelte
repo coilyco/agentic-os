@@ -1,6 +1,6 @@
 <script lang="ts">
   import Creature from "../components/Creature.svelte";
-  import { app, failedLaunchOf, placeNow, reconnecting, openByPerson, startAnywhere } from "../lib/app.svelte";
+  import { app, failedLaunchOf, noticePlace, reconnecting, openByPerson, startAnywhere } from "../lib/app.svelte";
   import type { Role } from "../lib/roster";
   import { sessionCode } from "../lib/sessions";
   import Unlock from "../components/Unlock.svelte";
@@ -21,7 +21,7 @@
   <div class="title">
     <Creature role={role.slug} color={role.color} size={96} />
     <div>
-      <h1>{role.identity}</h1>
+      <h1 class="th-heading">{role.identity}</h1>
       <p class="role">{role.displayName}</p>
     </div>
   </div>
@@ -34,7 +34,7 @@
       <p>Running now, and a launch opens another beside {running.length === 1 ? "it" : "them"}:</p>
       <ul>
         {#each running as each (each.id)}
-          <li><button class="link" onclick={() => openByPerson(each.id)}>{each.identity} on {each.seat}{sessionCode(each) ? ` // ${sessionCode(each)}` : ""}</button></li>
+          <li><button class="button link" onclick={() => openByPerson(each.id)}>{each.identity} on {each.seat}{!each.given && sessionCode(each) ? ` // ${sessionCode(each)}` : ""}</button></li>
         {/each}
       </ul>
     </div>
@@ -56,30 +56,29 @@
         </button>
       {/each}
     </div>
-    <p class="launch-state" data-state={launch?.state ?? "idle"} role="status">{app.typing.allowed ? (place ? "" : (launch?.text ?? "")) : `Read only. ${typingNotice(app.typing, placeNow())}`}</p>
+    <p class="launch-state" data-state={launch?.state ?? "idle"} role="status">{app.typing.allowed ? (place ? "" : (launch?.text ?? "")) : `Read only. ${typingNotice(app.typing, noticePlace())}`}</p>
     <Unlock />
   {:else if app.connection}
     <p class="howto">Not running. Launching from this window is not wired to the daemon yet, so start it on the host:</p>
-    <pre class="mono">aterm {role.slug}</pre>
+    <pre class="mono">treehouse {role.slug}</pre>
   {/if}
 </section>
 
 <style>
   .panel { max-width: 760px; padding: 40px clamp(16px, 4vw, 48px); display: flex; flex-direction: column; gap: 18px; }
   .title { display: flex; gap: 14px; align-items: center; }
-  h1 { margin: 0; font-family: var(--font-display); font-weight: 600; font-size: clamp(30px, 6vw, 40px); }
-  .role { margin: 0; color: color-mix(in srgb, var(--accent) 55%, white); }
+  .role { margin: 0; color: var(--seat-mark); }
   .purpose { margin: 0; color: var(--text-soft); font-size: 17px; }
-  .failure { margin: 0; padding: 12px 16px; border: 1px solid var(--danger); border-radius: 10px; background: var(--danger-fill); color: var(--danger-text); }
+  .failure { margin: 0; padding: 16px; border: 1px solid var(--danger); border-radius: 12px; background: var(--danger-fill); color: var(--danger-text); }
   .seats { display: flex; gap: 10px; flex-wrap: wrap; }
   .howto { margin: 0; color: var(--muted); }
   .pin { margin: 0; color: var(--muted); }
   .running p { margin: 0 0 6px; color: var(--muted); }
   .running ul { margin: 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: 8px; }
-  .link { min-height: 44px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 8px; background: transparent; color: var(--text); font: inherit; }
+  .link { justify-content: flex-start; }
   .link:hover { border-color: var(--brand); }
   .launch-state { margin: 0; min-height: 1.4em; color: var(--muted); }
   .launch-state[data-state="failed"] { color: var(--danger-text); }
   button:disabled { opacity: 0.6; cursor: progress; }
-  pre { margin: 0; padding: 12px 16px; border-radius: 8px; background: var(--terminal); border: 1px solid var(--line); color: var(--text); overflow-x: auto; }
+  pre { margin: 0; padding: 16px; border-radius: 12px; background: var(--terminal); border: 1px solid var(--line); color: var(--text); overflow-x: auto; }
 </style>

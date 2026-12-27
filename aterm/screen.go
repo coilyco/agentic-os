@@ -72,7 +72,7 @@ func fitCells(old [][]rune, rows, cols int) [][]rune {
 func (s *screen) write(data []byte) { s.parser.Parse(s.maskStrings(data)) }
 
 // maskStrings hides non-ASCII bytes in control strings, on a copy, since the parser
-// ends one at 0x9C, which "✳" holds. See references/screen-model.md (COI-4430).
+// ends one at 0x9C, which "✳" holds. See references/screen-model.md.
 func (s *screen) maskStrings(data []byte) []byte {
 	out, copied := data, false
 	for index, b := range data {
@@ -372,6 +372,26 @@ func (s *screen) insertCells(n int) {
 	line := s.cells[s.row]
 	copy(line[s.col+n:], line[s.col:s.cols-n])
 	clear(line[s.col : s.col+n])
+}
+
+// cell is the rune drawn at a position, a space where nothing is, or off the screen.
+func (s *screen) cell(row, col int) rune {
+	if row < 0 || row >= s.rows || col < 0 || col >= s.cols {
+		return ' '
+	}
+	if r := s.cells[row][col]; r != blank && r != tail {
+		return r &^ (faintCell | colorCell)
+	}
+	return ' '
+}
+
+// span is the trimmed text of a row from one column to another, both included.
+func (s *screen) span(row, from, to int) string {
+	var text strings.Builder
+	for col := from; col <= to; col++ {
+		text.WriteRune(s.cell(row, col))
+	}
+	return strings.TrimSpace(text.String())
 }
 
 // text is the screen as lines, trailing blanks trimmed and trailing empty

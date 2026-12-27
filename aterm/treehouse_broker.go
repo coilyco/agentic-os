@@ -33,11 +33,27 @@ const (
 	chanQueueDepth = 64
 	// enrollEventFeature in the broker's ready means it reads treehouse.reg.enroll.v1.
 	enrollEventFeature = "enroll-event"
+	// notifyEventFeature in the ready means reg.event may be a notify.
+	notifyEventFeature = "notify-event"
+	// noteEventFeature in the ready means reg.event may be a note, a body of up to 1024
+	// characters. A broker without it gets the note as a clipped notify instead.
+	noteEventFeature = "note-event"
+	// notifyBodyChars is the body a broker that predates notes takes.
+	notifyBodyChars = 140
 	// brokerHandshake bounds the challenge, hello and ready exchange.
 	brokerHandshake = 15 * time.Second
 )
 
-var brokerBackoff = struct{ first, max time.Duration }{time.Second, 30 * time.Second}
+// retryPace doubles a wait from first to max. It travels with each link, never a global:
+// links and claims outlive their context's cancel, so a test rewriting one raced them.
+type retryPace struct{ first, max time.Duration }
+
+func (p retryPace) or(first, max time.Duration) retryPace {
+	if p.first == 0 {
+		return retryPace{first, max}
+	}
+	return p
+}
 
 // brokerMsg is every message on the broker link, one JSON object per text message.
 type brokerMsg struct {
@@ -57,6 +73,9 @@ type brokerMsg struct {
 	Role        string          `json:"role,omitempty"`
 	Identity    string          `json:"identity,omitempty"`
 	Question    string          `json:"question,omitempty"`
+	Title       string          `json:"title,omitempty"`
+	Body        string          `json:"body,omitempty"`
+	Page        string          `json:"page,omitempty"`
 	Channel     string          `json:"channel,omitempty"`
 	Account     string          `json:"account,omitempty"`
 	SID         string          `json:"sid,omitempty"`
@@ -96,6 +115,8 @@ type brokerLink struct {
 	settings *settingsReader
 	// remote answers relayed MCP calls, nil when no seat is open to them.
 	remote *remoteMCP
+	// redial paces a dropped link, zero for the default.
+	redial retryPace
 	// hostMu orders reg.host sends, so the last one carries the current kind.
 	hostMu sync.Mutex
 	// certMu orders certificate reissues at accounts. See reissue.
@@ -109,7 +130,8 @@ func dialBroker(ctx context.Context, url string) (*websocket.Conn, error) {
 
 // run holds the link until ctx ends, redialing with backoff.
 func (l *brokerLink) run(ctx context.Context) {
-	delay := brokerBackoff.first
+	pace := l.redial.or(time.Second, 30*time.Second)
+	delay := pace.first
 	for ctx.Err() == nil {
 		if time.Until(l.certExpiry()) < renewBefore {
 			if err := l.renew(ctx); err != nil {
@@ -121,7 +143,7 @@ func (l *brokerLink) run(ctx context.Context) {
 			return
 		}
 		if ready {
-			delay = brokerBackoff.first
+			delay = pace.first
 		}
 		l.d.logf("the Treehouse broker link ended: %v", err)
 		wait := delay/2 + mathrand.N(delay/2+1)
@@ -130,7 +152,7 @@ func (l *brokerLink) run(ctx context.Context) {
 			return
 		case <-time.After(wait):
 		}
-		delay = min(delay*2, brokerBackoff.max)
+		delay = min(delay*2, pace.max)
 	}
 }
 
@@ -171,6 +193,8 @@ func (l *brokerLink) session(ctx context.Context) (ready bool, err error) {
 	defer end()
 	session.hostKind = slices.Contains(ok.Features, hostKindFeature)
 	session.enrollEvent = slices.Contains(ok.Features, enrollEventFeature)
+	session.notifyKind = slices.Contains(ok.Features, notifyEventFeature)
+	session.noteKind = slices.Contains(ok.Features, noteEventFeature)
 	l.mu.Lock()
 	l.cur = session
 	l.mu.Unlock()
@@ -213,6 +237,9 @@ type brokerSession struct {
 	hostKind bool
 	// enrollEvent is set when the ready listed enroll-event, so it reads reg.enroll.
 	enrollEvent bool
+	// notifyKind is set by a ready listing notify-event, noteKind by one with note-event.
+	notifyKind bool
+	noteKind   bool
 }
 
 func (s *brokerSession) read(ctx context.Context) (brokerMsg, error) {
@@ -480,16 +507,29 @@ type treehouseOptions struct {
 	Broker, Accounts, Dir string
 	// Pages is the pages API seats publish to through this daemon, empty for none.
 	Pages string
+	// PageLink is the client address a published page's URL is built on.
+	PageLink string
 	// ProvisionSecretFile, Name and Substrate let a daemon with no certificate claim one
 	// with a secret its secret store holds (treehouse_provision.go).
 	ProvisionSecretFile, Name, Substrate string
 	// ConfigDir holds the configuration snapshot, empty for the default place.
 	ConfigDir string
-	// RemoteSeats are the seats a remote MCP client may drive, none by default (COI-3455).
+	// RemoteSeats are the seats a remote MCP client may drive, none by default.
 	RemoteSeats []string
+	// Redial and Claim replace the retry paces, for a test.
+	Redial, Claim retryPace
 }
 
 func (o treehouseOptions) on() bool { return o.Broker != "" || o.Accounts != "" || o.Dir != "" }
+
+// daemonID is the Treehouse identity accounts lists, empty with no broker path. Every
+// welcome carries it, so a client can tell that two routes reach one daemon.
+func (d *daemon) daemonID() string {
+	if link := d.treehouse.Load(); link != nil {
+		return link.identity.ID
+	}
+	return ""
+}
 
 // startTreehouse brings up the brokered path when configured. A fault costs the brokered
 // path only, never the daemon or its local listeners.
@@ -512,7 +552,7 @@ func (d *daemon) startTreehouse(ctx context.Context, o treehouseOptions) {
 	if _, err := os.Stat(o.Dir + "/daemon.cert"); errors.Is(err, os.ErrNotExist) && o.ProvisionSecretFile != "" {
 		d.logf("no Treehouse certificate yet, claiming one with the provisioned secret")
 		go func() {
-			if _, err := d.provisionDaemon(ctx, provisionOptions{Accounts: o.Accounts, Dir: o.Dir, SecretFile: o.ProvisionSecretFile, Name: provisionName(o.Name), Substrate: provisionSubstrate(o.Substrate)}); err != nil {
+			if _, err := d.provisionDaemon(ctx, provisionOptions{Accounts: o.Accounts, Dir: o.Dir, SecretFile: o.ProvisionSecretFile, Name: provisionName(o.Name), Substrate: provisionSubstrate(o.Substrate), Retry: o.Claim}); err != nil {
 				return
 			}
 			d.startTreehouse(ctx, o)
@@ -537,7 +577,7 @@ func (d *daemon) startTreehouse(ctx context.Context, o treehouseOptions) {
 	}
 	users.brokered = &brokeredGate{verifier: newUnlockVerifier(keys, o.Accounts, identity), host: users.host}
 	link := &brokerLink{url: o.Broker, cert: strings.TrimSpace(string(cert)), key: key, identity: identity, d: d, build: version, dial: dialBroker,
-		accounts: o.Accounts, keys: keys, certPath: o.Dir + "/daemon.cert", post: accountsPoster(o.Accounts), views: d.views}
+		accounts: o.Accounts, keys: keys, certPath: o.Dir + "/daemon.cert", post: accountsPoster(o.Accounts), views: d.views, redial: o.Redial}
 	if dir := configDir(o.ConfigDir); dir != "" {
 		link.settings = newSettingsReader(dir)
 	}
@@ -551,6 +591,13 @@ func (d *daemon) startTreehouse(ctx context.Context, o treehouseOptions) {
 			d.logf("no Treehouse pages: %v", err)
 		} else {
 			d.pages = pages
+		}
+	}
+	if o.PageLink != "" {
+		if link, err := url.Parse(o.PageLink); err != nil || link.Host == "" || (link.Scheme != "https" && !isLoopbackURL(o.PageLink)) {
+			d.logf("no page URLs: the page link must be an https address")
+		} else {
+			d.pageLink = link
 		}
 	}
 	d.onHostKind(func(hostKind) { go link.sendHost(ctx) })

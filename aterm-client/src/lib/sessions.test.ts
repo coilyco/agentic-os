@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Host, Session } from "./protocol";
 import type { Role } from "./roster";
-import { hostRunning, orderSessions, roleFor, seatsText, sessionCode, sessionLabel, splitSessions } from "./sessions";
+import { hostRunning, nameSeats, orderSessions, roleFor, seatsText, sessionCode, sessionLabel, splitSessions } from "./sessions";
 
 function live(id: string, role: string, identity: string, seat = "claude"): Session {
   return { id, role, identity, seat, state: "idle", pending: 0, drafting: false, paste: true, degraded: [] };
@@ -15,6 +15,26 @@ describe("sessionCode", () => {
   it("reads the daemon's suffix, and nothing from an unsuffixed name", () => {
     expect(sessionCode(live("eng-platform-beetle-ox-gd85", "eng-platform", "Beetle-Ox"))).toBe("gd85");
     expect(sessionCode(live("eng-platform-beetle-ox", "eng-platform", "Beetle-Ox"))).toBe("");
+  });
+});
+
+describe("nameSeats", () => {
+  const names = (seats: Session[]) => nameSeats(seats).map((each) => each.identity);
+
+  it("numbers two live seats of one name, so neither answers to it alone", () => {
+    const pair = [live("frontend-eng-imp", "frontend-eng", "Imp"), live("frontend-eng-imp-2", "frontend-eng", "Imp")];
+    expect(names(pair)).toEqual(["Imp 1", "Imp 2"]);
+    expect(nameSeats(pair).map(sessionCode)).toEqual(["", "2"]);
+  });
+
+  it("keeps a numbered seat's name after its twin closes, and leaves a lone first seat bare", () => {
+    expect(names([live("frontend-eng-imp-2", "frontend-eng", "Imp")])).toEqual(["Imp 2"]);
+    expect(names([live("frontend-eng-imp", "frontend-eng", "Imp")])).toEqual(["Imp"]);
+  });
+
+  it("finds the slot of a two-word name, and leaves distinct names alone", () => {
+    const seats = [live("sysadmin-senior-calm-turtle", "sysadmin-senior", "Calm Turtle"), live("sysadmin-senior-calm-turtle-2", "sysadmin-senior", "Calm Turtle"), live("sysadmin-senior-warm-turtle", "sysadmin-senior", "Warm Turtle")];
+    expect(names(seats)).toEqual(["Calm Turtle 1", "Calm Turtle 2", "Warm Turtle"]);
   });
 });
 

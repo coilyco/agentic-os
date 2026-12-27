@@ -13,7 +13,7 @@ import (
 // browserFeature is how a client knows the daemon streams a session's browser.
 const browserFeature = "browser"
 
-// browserCloseFeature: a client may end a seat's page with browser_close (COI-3828).
+// browserCloseFeature: a client may end a seat's page with browser_close.
 const browserCloseFeature = "browser-close"
 
 // closedByPersonReason is what a browser ended by browser_close says, its state none.
@@ -34,7 +34,7 @@ const (
 )
 
 // browserProbePace is how often a watched page is round-tripped, and how long
-// one may go unanswered before it is stalled (COI-3825).
+// one may go unanswered before it is stalled.
 type browserProbePace struct{ every, timeout time.Duration }
 
 func (p browserProbePace) orDefaults() browserProbePace {

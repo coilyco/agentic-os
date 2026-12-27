@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { envelope, envelopeRows, gist, parseFrom, upsertMessage } from "./messages";
+import { envelope, envelopeRows, parseFrom, upsertMessage } from "./messages";
 import type { PeerMessage } from "./protocol";
 
 const message: PeerMessage = {
@@ -15,6 +15,17 @@ describe("envelopeRows", () => {
   it("finds a stamped line, even behind a harness's input prompt", () => {
     const rows = envelopeRows(["› build it", `> ${envelope(message.from)} roster over the socket?`], [message]);
     expect([...rows.keys()]).toEqual([1]);
+  });
+
+  it("finds a stamp that carries its send time and age", () => {
+    const stamp = envelope(message.from).slice(0, -1);
+    const rows = envelopeRows([`> ${stamp}, sent 15:35Z, 4h40m ago, late] ship it`], [message]);
+    expect([...rows.keys()]).toEqual([0]);
+  });
+
+  it("does not take a longer identity for a shorter one", () => {
+    const shorter = { ...message, from: { role: "frontend-eng", identity: "Imp" } };
+    expect(envelopeRows([`${envelope(message.from)} hi`], [shorter]).size).toBe(0);
   });
 
   it("ignores an envelope the daemon escaped", () => {
@@ -38,17 +49,5 @@ describe("upsertMessage", () => {
   it("replaces a message whose state moved", () => {
     const queued = { ...message, state: "queued" as const };
     expect(upsertMessage([queued], message)).toEqual([message]);
-  });
-});
-
-describe("gist", () => {
-  it("is the first line that says something", () => {
-    expect(gist("\n  \n  Run the gate.  \nThen merge.")).toBe("Run the gate.");
-  });
-
-  it("is empty for a message with no text, so the row shows nothing extra", () => {
-    expect(gist(null)).toBe("");
-    expect(gist(undefined)).toBe("");
-    expect(gist("  \n ")).toBe("");
   });
 });

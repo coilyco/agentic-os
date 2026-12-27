@@ -23,6 +23,8 @@ Two, and a third on failure: green for on, amber for waiting, red for failed. Th
 
 Every ANSI foreground except black reads at 4.5:1 or better on `--terminal`, and `ansi-palette.test.ts` holds it. Black is the `--terminal` colour itself, so a harness that paints a black background draws no rectangle. Red is `#ee7769` at 6.03:1, the lowest. The xterm defaults it replaced read 2.57 to 2.88:1 for red, blue and magenta.
 
+Dim text is restated in `app.css` (COI-4793). xterm paints it at half opacity, 2.1 to 3.7:1, and its `minimumContrastRatio` checks only the undimmed colour. Plain dim text is `--text-soft` mixed 75% toward `--terminal`, 6.4:1 dark and 4.8:1 light. A dim ANSI colour keeps full strength, since several have no room to fade and still pass. The 240 colours above the first 16 keep xterm's dim.
+
 ## The light theme (COI-3554)
 
 The same roles on paper: `:root[data-theme="light"]` in `app.css` redefines every token but the plate. The brown steps run to cream, green, amber and red darken until they read as text, and the rule above holds unchanged. `ansi-palette.test.ts` holds the contrast on both grounds.

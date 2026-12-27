@@ -1,4 +1,4 @@
-// A menu stays on screen after its card was answered, then a message is sent (COI-3689).
+// A menu stays on screen after its card was answered, then a message is sent.
 // The capture ignores keys, so the menu stays.
 import { expect, it } from "vitest";
 import { captured } from "../testing/scenes.ts";

@@ -1,6 +1,6 @@
-// Journey: a locked phone wakes and redials (COI-3305). Inside the resume window the
+// Journey: a locked phone wakes and redials. Inside the resume window the
 // unlock holds, with no button and no prompt. After it the button and one prompt return.
-// COI-4029: a daemon restart redials and resumes with no visible disconnected state.
+// a daemon restart redials and resumes with no visible disconnected state.
 import { afterEach, expect, it } from "vitest";
 import { fireEvent, pause, screen, SEATS, startBed, until, type Bed } from "./bed.ts";
 

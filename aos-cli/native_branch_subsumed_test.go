@@ -93,7 +93,7 @@ func TestABranchHoldingContentMainLacksIsNotSubsumed(t *testing.T) {
 }
 
 // `-X ours` cannot resolve a delete, so a landed branch whose file main later removed
-// conflicts at the tip forever. COI-4620
+// conflicts at the tip forever.
 func TestABranchWhoseFileMainLaterDeletedHoldsNothingMainLacks(t *testing.T) {
 	root := t.TempDir()
 	repository, _ := createNativeTestRepository(t, root, "owner", "one")

@@ -1,4 +1,4 @@
-// A seat stopped on its plan's usage limit, read from its codex rollout (COI-4036).
+// A seat stopped on its plan's usage limit, read from its codex rollout.
 
 export interface UsageLimit {
   /** When the binding window resets, in ms. Absent when the rollout did not say. */

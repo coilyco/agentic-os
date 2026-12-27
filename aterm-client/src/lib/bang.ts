@@ -1,4 +1,4 @@
-// Where a line that starts with "!" runs, said while it is being typed (COI-3802).
+// Where a line that starts with "!" runs, said while it is being typed.
 // Which harness does what was observed by pasting "! echo" as the composer does:
 // the skill's references/bang-hint.md.
 

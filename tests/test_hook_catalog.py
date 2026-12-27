@@ -76,22 +76,19 @@ def test_missing_pre_push_ids_is_empty_once_declared(tmp_path, monkeypatch) -> N
     assert hook_catalog.missing_pre_push_ids(path) == []
 
 
-# A rebase can land a red main past a commit-only stage (COI-1052), so the
+# A rebase can land a red main past a commit-only stage, so the
 # shipped catalog must declare pre-push on every cheap whole-repo validator.
 def test_shipped_catalog_declares_pre_push_for_the_cheap_validators() -> None:
     assert hook_catalog.missing_pre_push_ids() == []
 
 
-def test_hook_ids_for_drops_the_repos_declared_skips() -> None:
-    ids = hook_catalog.hook_ids_for("coilyco/lore")
+def test_hook_ids_for_drops_the_repos_declared_skips(monkeypatch) -> None:
+    monkeypatch.setitem(
+        hook_catalog.PER_REPO_HOOK_SKIPS, "coilyco/docs-slice", {"repo-pointer-skills"}
+    )
+    ids = hook_catalog.hook_ids_for("coilyco/docs-slice")
     assert "repo-pointer-skills" not in ids
     assert "documentation-size" in ids
-
-
-# lore declared a 4000-char entry cap that nothing evaluated until this hook
-# shipped there alongside its categories.yaml (teable:coilyco-bridge/lore#7753).
-def test_hook_ids_for_ships_check_skills_to_lore() -> None:
-    assert "check-skills" in hook_catalog.hook_ids_for("coilyco/lore")
 
 
 def test_hook_ids_for_drops_the_eco_skip() -> None:
@@ -260,7 +257,6 @@ def test_repo_key_ignores_which_org_dir_the_checkout_sits_in(tmp_path: Path) -> 
     one = _checkout(tmp_path / "coilyco-bridge" / "lore", origin)
     two = _checkout(tmp_path / "coilyco" / "lore", origin)
     assert hook_catalog.repo_key(one) == hook_catalog.repo_key(two) == "coilyco/lore"
-    assert "repo-pointer-skills" not in hook_catalog.hook_ids_for(hook_catalog.repo_key(one))
 
 
 def test_two_checkouts_of_one_basename_key_apart_by_origin(tmp_path: Path) -> None:
@@ -271,3 +267,32 @@ def test_two_checkouts_of_one_basename_key_apart_by_origin(tmp_path: Path) -> No
 
 def test_repo_key_falls_back_to_the_directory_pair_without_an_origin(tmp_path: Path) -> None:
     assert hook_catalog.repo_key(_checkout(tmp_path / "org" / "bare", None)) == "org/bare"
+
+
+@pytest.mark.parametrize(
+    "origin",
+    [
+        "https://github.com/someone-else/lore.git",
+        "git@github.com:someone-else/lore.git",
+        "ssh://git@localhost:2222/someone-else/lore.git",
+        "github-alias:someone-else/lore",
+    ],
+)
+def test_another_owners_checkout_is_opted_out(tmp_path: Path, origin: str) -> None:
+    out, why = hook_catalog.opted_out(_checkout(tmp_path / "coilyco" / "lore", origin))
+    assert (out, why) == (True, "not an estate owner (someone-else)")
+
+
+@pytest.mark.parametrize(
+    "origin",
+    [
+        None,
+        "https://github.com/CoilyCo/lore.git",
+        "git@github.com:coilysiren/lore.git",
+        "/srv/mirrors/someone-else/lore.git",
+        "file:///srv/mirrors/someone-else/lore.git",
+        "../someone-else/lore.git",
+    ],
+)
+def test_an_estate_or_local_checkout_stays_in(tmp_path: Path, origin: str | None) -> None:
+    assert hook_catalog.opted_out(_checkout(tmp_path / "lore", origin)) == (False, "")

@@ -5,8 +5,7 @@ issues using vertical slices. This is the tail of the triage loop: what survives
 pruning and is too large to dispatch gets cut here.
 
 Turning a broad outcome into an epic and a program of study, implementation, and
-evidence lanes is a different job and lives in
-`tooling-tpm-program-decomposition`.
+evidence lanes is a different job.
 
 ## Size-check first
 
@@ -32,9 +31,9 @@ integration layers end to end, never a horizontal slice of one layer.
 
 Tag each slice with its autonomy ceiling from
 [automation-mode-axis](automation-mode-axis.md) rather than a private HITL/AFK
-vocabulary, so a slice enters the same dispatch gate as everything else. Prefer
-`autonomy/headless` where the work genuinely supports it, and fail closed to
-`autonomy/async-consult` when unsure.
+vocabulary, so a slice carries the same ceiling as everything else. Prefer
+`headless` where the work genuinely supports it, and fail closed to
+`async-consult` when unsure.
 
 ## Confirm the breakdown
 
@@ -44,11 +43,10 @@ them. Then ask whether the granularity is right, whether the dependencies are
 correct, whether anything should merge or split further, and whether the
 autonomy ceilings are right.
 
-**Ask this as a batched AskUserQuestion round rather than in prose**, or render
+**Ask this as a batched `ask_choice` round rather than in prose**, or render
 the slice list as a board when it runs long. The routing rule from the
 entrypoint holds here: a recommendation that would be right most of the time
-belongs on a board, not in a question. See
-[triage-board-artifact](triage-board-artifact.md).
+belongs on a board, not in a question.
 
 Iterate until the breakdown is approved.
 

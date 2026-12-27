@@ -22,7 +22,9 @@ const (
 	meshPath   = "/mesh"
 	meshFormat = "treehouse.mesh.v1"
 	// meshFeature is how a client knows the daemon routes a `name@host` target.
-	meshFeature        = "mesh"
+	meshFeature = "mesh"
+	// meshStatusFeature is how a client knows the daemon reads a `name@host` status.
+	meshStatusFeature  = "mesh-status"
 	daemonMeshEnv      = "ATERM_DAEMON_MESH"
 	daemonMeshPeersEnv = "ATERM_DAEMON_MESH_PEERS"
 
@@ -32,6 +34,7 @@ const (
 	meshSend    = "mesh_send"
 	meshList    = "mesh_list"
 	meshEvent   = "mesh_event"
+	meshStatus  = "mesh_status"
 )
 
 // meshPace is how often peers are swept and links pinged. Tests shorten it.
@@ -44,6 +47,12 @@ var meshPace = struct{ sweep, ping, pong, call time.Duration }{
 type meshLink struct {
 	host, fqdn string
 	version    string
+	// node is the machine the peer says it runs on, empty from a daemon that says none.
+	node string
+	// kind and features are the peer's own word from its hello or welcome, empty from a
+	// daemon that predates them.
+	kind     string
+	features []string
 	// dialed says this daemon opened the link, so TLS authenticated the peer. An
 	// accepted one was authenticated by tailscale whois.
 	dialed bool
@@ -114,6 +123,8 @@ func (l *meshLink) shut() {
 	_ = l.c.Close()
 }
 
+func (l *meshLink) has(feature string) bool { return slices.Contains(l.features, feature) }
+
 func (l *meshLink) alive() bool {
 	ctx, cancel := context.WithTimeout(context.Background(), meshPace.pong)
 	defer cancel()
@@ -161,6 +172,26 @@ func (m *meshNet) link(host string) *meshLink {
 		}
 	}
 	return nil
+}
+
+// replyLink is the link a relayed reply goes over: the one the peer dialed when there is
+// one, so the peer knows by TLS that this end is this daemon.
+func (m *meshNet) replyLink(host string) *meshLink {
+	m.mu.Lock()
+	accepted := m.accepted[strings.ToLower(host)]
+	m.mu.Unlock()
+	if accepted != nil {
+		return accepted
+	}
+	return m.link(host)
+}
+
+// mayRelayOwner is whether link may carry the owner's words. One this daemon dialed may,
+// and an accepted one only from a peer this daemon cannot dial (references/mesh.md).
+func (m *meshNet) mayRelayOwner(link *meshLink) bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return link.dialed || m.dialed[strings.ToLower(link.host)] == nil
 }
 
 // links is one link per peer, sorted by host.
@@ -293,10 +324,12 @@ func (d *daemon) configureMesh(options daemonOptions) {
 		return self.FQDN, err
 	}
 	d.mesh.trust = d.users.MeshTrust(node.get, options.MeshPeers)
+	d.meshOn.Store(true)
+	d.nudgeTimerSync()
 }
 
 // keepMesh dials every trusted peer daemon that holds no link from here, until done.
-// The peer list and ports are host discovery's own (COI-2494).
+// The peer list and ports are host discovery's own.
 func (d *daemon) keepMesh(done <-chan struct{}) {
 	defer d.guard("mesh")
 	ticker := time.NewTicker(meshPace.sweep)
@@ -378,7 +411,8 @@ func (d *daemon) dialMesh(fqdn, port string) error {
 	// Bounds the handshake, since the link's own reads must outlive any deadline.
 	guard := time.AfterFunc(hostProbe.timeout, func() { _ = ws.CloseNow() })
 	defer guard.Stop()
-	if err := link.c.write(frame{Type: meshHello, Format: meshFormat, Version: version}); err != nil {
+	if err := link.c.write(frame{Type: meshHello, Format: meshFormat, Version: version, Node: d.node,
+		Features: meshFeatures, HostKind: string(d.hostKind())}); err != nil {
 		return err
 	}
 	welcome, err := link.c.read()
@@ -393,7 +427,8 @@ func (d *daemon) dialMesh(fqdn, port string) error {
 		return fmt.Errorf("it refused: %s", clip(welcome.Error))
 	}
 	guard.Stop()
-	link.version = welcome.Version
+	link.version, link.node = welcome.Version, peerNode(welcome.Node)
+	link.kind, link.features = welcome.HostKind, welcome.Features
 	if err := d.mesh.hold(link); err != nil {
 		link.shut()
 		return nil
@@ -455,10 +490,12 @@ func (d *daemon) acceptMesh(w http.ResponseWriter, r *http.Request, policy acces
 		return
 	}
 	guard.Stop()
-	link.version = hello.Version
+	link.version, link.node = hello.Version, peerNode(hello.Node)
+	link.kind, link.features = hello.HostKind, hello.Features
 	// The write lock holds back any request on the new link until the welcome is out.
 	link.c.mu.Lock()
-	welcome := frame{Type: meshWelcome, Format: meshFormat, Version: version}
+	welcome := frame{Type: meshWelcome, Format: meshFormat, Version: version, Node: d.node,
+		Features: meshFeatures, HostKind: string(d.hostKind())}
 	held := d.mesh.hold(link)
 	if held != nil {
 		welcome.Error = held.Error()
@@ -486,6 +523,7 @@ func (d *daemon) serveLink(link *meshLink) {
 		defer close(served)
 		d.readLink(link)
 	}()
+	go d.watchReplicas(link, served)
 	ticker := time.NewTicker(meshPace.ping)
 	defer ticker.Stop()
 	defer func() {
@@ -572,7 +610,31 @@ func (d *daemon) meshRequest(link *meshLink, message frame) (frame, bool) {
 	case meshSend:
 		return d.meshDeliver(link, message), true
 	case meshList:
-		return frame{Remote: d.meshSeats("")}, true
+		return frame{Remote: d.meshSeats(""), Placement: d.placementPointer()}, true
+	case meshStatus:
+		return d.meshRead(message), true
+	case meshPageStore:
+		return d.meshReadStore(link, message), true
+	case meshPageRemove:
+		return d.meshRemovePage(link, message), true
+	case meshPageOwner:
+		return d.meshPublishedOwner(message), true
+	case meshPageReply:
+		return d.meshTakeReply(link, message), true
+	case meshPageDirector:
+		return d.meshTakeDirector(link, message), true
+	case meshClose, meshDrop, meshStash:
+		return d.meshEnd(link, message), true
+	case meshRedirect:
+		return d.meshRedirected(link, message), true
+	case meshBlocked:
+		return d.meshBlockedNotice(link, message), true
+	case meshFeedbackFile:
+		return d.meshFeedbackServed(message), true
+	case meshReplicaSync:
+		return d.meshReplicaSynced(message), true
+	case meshReplicaPush:
+		return d.meshReplicaPushed(message), true
 	case meshEvent:
 		d.meshNotice(link, message)
 		return frame{}, false

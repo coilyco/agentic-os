@@ -1,4 +1,4 @@
-// A pending image's middle opens it larger, its X still removes it (COI-4009).
+// A pending image's middle opens it larger, its X still removes it.
 // Where the X's hit area ends is layout, so only what each control does is checked here.
 import { afterEach, expect, it } from "vitest";
 import { attachImage, composer, fireEvent, screen, SEATS, startBed, typeInto, until, within, type Bed } from "./bed.ts";

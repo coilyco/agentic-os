@@ -13,7 +13,7 @@
 
   const channel = $derived(app.connection?.browser);
   // The id, not the session: every roster push hands this pane a new session object, and
-  // the watch below must not restart on it, since a holder that unwatches hands control back (COI-4097).
+  // the watch below must not restart on it, since a holder that unwatches hands control back.
   const seatId = $derived(session.id);
   const browser = $derived(app.browsers[seatId]);
   const driving = $derived(isDriving(browser));
@@ -43,7 +43,7 @@
   let followed = $state("");
   let lastTab: string | undefined;
   const restartBar = $derived(browser?.state === "closed" || (restarting && browser?.state !== "live"));
-  // Close page (COI-3820): a page the seat is driving asks once, and the empty state then says who closed it.
+  // Close page: a page the seat is driving asks once, and the empty state then says who closed it.
   let confirmClose = $state(false);
   let closedHere = $state(false);
   let keepIt: HTMLButtonElement | undefined = $state();
@@ -65,7 +65,7 @@
     closedHere = true;
   }
 
-  // A hung page (COI-3825). It can clear on its own, so amber, not red.
+  // A hung page. It can clear on its own, so amber, not red.
   const stalled = $derived(browser?.state === "live" && browser.stalled === true);
   let now = $state(Date.now());
   $effect(() => {
@@ -164,7 +164,7 @@
     address = browser?.url ?? "";
   });
 
-  // A click on a page card (COI-3258): hold control, then load the page the seat asked to open.
+  // A click on a page card: hold control, then load the page the seat asked to open.
   const toShow = $derived(app.pageToShow?.sessionId === session.id ? app.pageToShow : null);
   let tookFor = 0;
   $effect(() => {
@@ -267,7 +267,7 @@
     <Vine seed={4122} shape="sprig" growing />
   {/if}
   {#if !channel}
-    <p class="empty">This host doesn't stream a browser yet. Once its daemon does, you'll see the page {session.identity} is working in here, and you can take control of it.</p>
+    <p class="th-empty">This host doesn't stream a browser yet. Once its daemon does, you'll see the page {session.identity} is working in here, and you can take control of it.</p>
   {:else if restartBar}
     <div class="bar" bind:this={bar} data-driver="closed">
       <p class="who" role="status">{restarting ? `Starting a new browser for ${session.identity}.` : browser ? driverLabel(browser, session.identity) : ""}</p>
@@ -275,8 +275,8 @@
       <button type="button" class="button primary" aria-disabled={restarting} onclick={restart}>{restarting ? "Restarting" : "Restart browser"}</button>
     </div>
   {:else if !browser || browser.state === "none"}
-    <p class="empty" role="status">{closedHere ? `You closed the page. ${session.identity}'s next page shows up here.` : `${session.identity} hasn't opened a browser yet. The page shows up here as soon as it loads one.`}</p>
-    {#if browser?.reason}<p class="empty">{browser.reason}</p>{/if}
+    <p class="th-empty" role="status">{closedHere ? `You closed the page. ${session.identity}'s next page shows up here.` : `${session.identity} hasn't opened a browser yet. The page shows up here as soon as it loads one.`}</p>
+    {#if browser?.reason}<p class="th-empty">{browser.reason}</p>{/if}
   {:else}
     <div class="bar" bind:this={bar} data-driver={heldElsewhere ? "elsewhere" : browser.driver}>
       <p class="who" role="status">{driverLabel(browser, session.identity)}</p>
@@ -325,7 +325,7 @@
     <p class="visually-hidden" role="status">{followed}</p>
     <form class="address" onsubmit={go}>
       <label class="visually-hidden" for={`address-${session.id}`}>Page address</label>
-      <input id={`address-${session.id}`} class="mono" bind:value={address} readonly={!driving} spellcheck="false" autocomplete="off" />
+      <input id={`address-${session.id}`} class="th-input" bind:value={address} readonly={!driving} spellcheck="false" autocomplete="off" />
       {#if driving}<button type="submit" class="button">Go</button>{/if}
     </form>
     <!-- The page is a picture of the host's browser, so its own elements are not here to focus. The application role hands keys and pointer to it whole. -->
@@ -348,40 +348,40 @@
       {#if browser.frame}
         <img src={browser.frame.src} alt="" draggable="false" />
       {:else}
-        <p class="empty">Waiting on the first frame.</p>
+        <p class="th-empty">Waiting on the first frame.</p>
       {/if}
     </div>
   {/if}
 </div>
 
 <style>
-  .opening { margin: 0 0 8px; padding: 8px 12px; border: 1px solid var(--brand); border-radius: 8px; font-size: 14px; line-height: 1.4; color: var(--text); }
+  .opening { margin: 0 0 8px; padding: 16px; border: 1px solid var(--brand); border-radius: 12px; font-size: 14px; line-height: 1.4; color: var(--text); }
   .browser { display: flex; flex-direction: column; gap: 10px; min-height: 0; flex: 1; }
-  .empty { margin: 0; color: var(--muted); font-size: 13px; }
-  .bar { display: flex; align-items: center; gap: 8px 12px; flex-wrap: wrap; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); }
+  .bar { display: flex; align-items: center; gap: 8px 12px; flex-wrap: wrap; padding: 16px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface); }
   .bar[data-driver="person"] { border-color: var(--brand); }
   .bar[data-driver="elsewhere"] { border-color: var(--warn-line); background: var(--warn-fill); }
-  .check { display: flex; align-items: center; gap: 8px 12px; flex-wrap: wrap; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--brand); background: var(--surface); }
+  .check { display: flex; align-items: center; gap: 8px 12px; flex-wrap: wrap; padding: 16px; border-radius: 12px; border: 1px solid var(--brand); background: var(--surface); }
   .check p { margin: 0; flex: 1 1 200px; font-size: 14px; line-height: 1.4; }
-  .stall { display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--warn-line); background: var(--warn-fill); }
+  .stall { display: flex; flex-direction: column; gap: 4px; padding: 16px; border-radius: 12px; border: 1px solid var(--warn-line); background: var(--warn-fill); }
   .stall p { margin: 0; font-size: 14px; line-height: 1.4; color: var(--warn-text); }
   .stall .detail { font-size: 13px; }
   .note { margin: 0; font-size: 13px; color: var(--muted); overflow-wrap: anywhere; }
   .bar[data-driver="closed"] { border-color: var(--danger-line); background: var(--danger-fill); }
   .who { margin: 0; flex: 1 1 160px; font-size: 14px; }
-  .confirm { display: flex; align-items: center; gap: 8px 12px; flex-wrap: wrap; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--warn-line); background: var(--warn-fill); }
+  .confirm { display: flex; align-items: center; gap: 8px 12px; flex-wrap: wrap; padding: 16px; border-radius: 12px; border: 1px solid var(--warn-line); background: var(--warn-fill); }
   .confirm p { margin: 0; flex: 1 1 200px; font-size: 14px; line-height: 1.4; color: var(--warn-text); }
-  .bar .button[aria-disabled="true"] { opacity: 0.6; cursor: progress; }
+  .bar .button[aria-disabled="true"] { cursor: progress; }
   .bar[data-driver="closed"] .who { color: var(--danger-text); }
   .tab { display: flex; align-items: center; gap: 8px; margin: 0; min-width: 0; font-size: 13px; }
   .tab .badge { flex: none; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--control-line); color: var(--text-soft); font-size: 12px; white-space: nowrap; }
   .tab .title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-soft); }
   .address { display: flex; gap: 8px; }
-  .address input { flex: 1; min-width: 0; min-height: 40px; padding: 0 10px; border-radius: 8px; border: 1px solid var(--control-line); background: var(--terminal); color: var(--text-soft); font-size: 13px; }
+  .address input { flex: 1; width: auto; min-width: 0; color: var(--text-soft); }
   .address input[readonly] { color: var(--muted); }
-  .stage { position: relative; flex: 1; min-height: 240px; border-radius: 10px; border: 1px solid var(--line); background: var(--terminal); display: grid; place-items: center; overflow: hidden; touch-action: none; }
+  .stage { position: relative; flex: 1; min-height: 240px; border-radius: 12px; border: 1px solid var(--line); background: var(--terminal); display: grid; place-items: center; overflow: hidden; touch-action: none; }
   .stage.driving { border-color: var(--brand); cursor: default; }
   .stage:not(.driving) { cursor: pointer; }
   .stage img { width: 100%; height: 100%; object-fit: contain; user-select: none; pointer-events: none; }
-  .stage .empty { padding: 16px; }
+  .stage .th-empty { border: 0; }
+  .confirm { animation: fade-in 150ms var(--ease-arrive); }
 </style>

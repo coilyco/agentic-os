@@ -1,5 +1,5 @@
-// COI-3258: a seat's page waits in a card, and a click loads it in that seat's browser.
-// COI-3328: a card nobody is looking at still pulls the eye, the way a seat asking does.
+// a seat's page waits in a card, and a click loads it in that seat's browser.
+// a card nobody is looking at still pulls the eye, the way a seat asking does.
 import { afterEach, expect, it } from "vitest";
 import { fireEvent, screen, SEATS, startBed, until, within, type Bed } from "./bed.ts";
 

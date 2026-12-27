@@ -3,13 +3,14 @@
   import { app, openSeat } from "../lib/app.svelte";
   import { unlock } from "../lib/chime";
   import { mayAskNow } from "../lib/native-notify";
+  import { pageId } from "../lib/page-link";
   import { closeSeatNotifications } from "../lib/push";
-  import { askNativeOnce, handleNotify, listenForNativeTaps, openSeatFromNotification, registerOnSignIn, settlePushTap, settleSeat, startAppPush, syncPush, takeLaunchSeat } from "../lib/push.svelte";
+  import { askNativeOnce, handleNotify, listenForNativeTaps, openPageFromNotification, openSeatFromNotification, pageWait, registerOnSignIn, settlePage, settlePushTap, settleSeat, startAppPush, syncPush, takeLaunchSeat } from "../lib/push.svelte";
 
-  // A seat that starts waiting makes no sound here, only the glow and list cues (COI-3517).
+  // A seat that starts waiting makes no sound here, only the glow and list cues.
   // The coordinator's own ping arrives as a notify frame.
 
-  // The coordinator seat's ping sounds and shows once per id (COI-3517).
+  // The coordinator seat's ping sounds and shows once per id.
   $effect(() => {
     const note = app.notify;
     if (note) void handleNotify(note);
@@ -23,6 +24,16 @@
     void syncPush();
   });
 
+  // A page link waits for sign-in, or for the machine that keeps it.
+  $effect(() => {
+    void app.accounts.status;
+    void app.accounts.listed;
+    void app.attachedHostId;
+    for (const host of app.hosts) void host.status.kind;
+    if (pageWait.page) void app.artifacts[pageWait.page];
+    untrack(() => settlePage());
+  });
+
   // A tapped notification names a seat, and the host may not have listed it yet.
   $effect(() => {
     void app.attachedHostId;
@@ -31,7 +42,7 @@
   });
 
   // The app's push: each sign-in registers this launch's token, and a tapped push waits
-  // for its machine to be listed (COI-3752).
+  // for its machine to be listed.
   $effect(() => {
     // Only a sign-in sets this off. The switch itself already registered when it turned on.
     if (app.accounts.status === "signed-in") untrack(() => void registerOnSignIn());
@@ -60,8 +71,9 @@
     void listenForNativeTaps().then((stop) => (stopTaps = stop));
     void startAppPush().then((stop) => (stopAppPush = stop));
     const tapped = (event: MessageEvent) => {
-      const { type, session } = (event.data ?? {}) as { type?: unknown; session?: unknown };
+      const { type, session, page } = (event.data ?? {}) as { type?: unknown; session?: unknown; page?: unknown };
       if (type === "aterm-open-seat" && typeof session === "string" && session) openSeatFromNotification(session);
+      if (type === "aterm-open-page" && pageId(page)) openPageFromNotification(pageId(page)!);
     };
     const worker = "serviceWorker" in navigator ? navigator.serviceWorker : undefined;
     worker?.addEventListener("message", tapped);

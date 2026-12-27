@@ -19,7 +19,8 @@ Language drafts and stable language cache refs are build-only artifacts.
 
 The root `v*` train serves the dev-base image, the independent `aos-precommit-v*`
 the hooks, and `aos-v*` the standalone CLI binaries and packages. See
-[aos-cli.md](aos-cli.md).
+[aos-cli.md](aos-cli.md). An `aos-v*` release also dispatches
+`aos-released` to deploy, which bumps its aterm seat pin.
 
 ## Version bump
 
@@ -85,10 +86,10 @@ The composed frontmatter is the source of truth. `generate-seed-skills` renders 
 
 ## Diagnostic + utility helpers
 
-Single-purpose validators for cryptic failure modes. These plus [`ward context-budget`](context-budget.md) are CLI/on-demand tools, not repo-content hooks, so they ship as ward verbs (agentic-os#233):
+Single-purpose validators for cryptic failure modes. These plus [`just context-budget`](context-budget.md) are CLI/on-demand tools, not repo-content hooks, so they ship as `just` verbs (agentic-os#233):
 
-- `ward aws-config` - catches the `[profile default]` trap (SDKs read `[default]`, and a misplaced region surfaces later as a useless `NoRegion`).
-- `ward ssm-path` - checks parameter paths against the `/<org>/<repo>/<tier>/<tail>` schema before IAM/KMS, where a malformed path silently misses every tier policy.
+- `just aws-config` - catches the `[profile default]` trap (SDKs read `[default]`, and a misplaced region surfaces later as a useless `NoRegion`).
+- `just ssm-path` - checks parameter paths against the `/<org>/<repo>/<tier>/<tail>` schema before IAM/KMS, where a malformed path silently misses every tier policy.
 - `just prod-install-ref guard|umbra|aos` - returns the immutable
   generated product tag attached to the promoted `release` branch. It exits
   non-zero, printing nothing, when the branch head carries no matching tag.
@@ -99,7 +100,7 @@ Single-purpose validators for cryptic failure modes. These plus [`ward context-b
 `actions/tag-bump`, `create-release`, `upload-release-asset` and `bump-formula`
 run against the GitHub API. Each input is described in its `action.yml`.
 
-* **Token** - `token` defaults to the job token. A `GITHUB_TOKEN` tag starts no workflow and cannot write a tap, so those take an App token from `actions/app-token`: it decodes the base64 `COILYCO_OPS_APP_PRIVATE_KEY_BASE64` with `COILYCO_OPS_APP_ID`, masks it, and mints a `contents:write` token for `repositories`, plus `workflows:write` when `workflows: write` is set, as `promote.yml` needs to push workflow edits (COI-2935).
+* **Token** - `token` defaults to the job token. A `GITHUB_TOKEN` tag starts no workflow and cannot write a tap, so those take an App token from `actions/app-token`: it decodes the base64 `COILYCO_OPS_APP_PRIVATE_KEY_BASE64` with `COILYCO_OPS_APP_ID`, masks it, and mints a `contents:write` token for `repositories`, plus `workflows:write` when `workflows: write` is set, as `promote.yml` needs to push workflow edits (COI-2935). A reader narrows it with `contents: ""` and `actions: read`.
 * **Calls** - tag: `POST /git/refs`. An existing tag or release (422) is reused. Asset: raw body to `uploads.github.com`. Formula: Contents API, and an empty `url_template` writes the GitHub clone URL.
 * **Latest** - `make_latest` sets GitHub's one-per-repo latest flag on create and on reuse. `aos-cli-release` passes true and `aos-precommit-release` false. `release-latest.yml` re-marks a named release by hand.
 * **Proof** - `.github/workflows/release-actions-proof.yml` (manual) runs a real tag, release and asset on GitHub, reads them back, and deletes them. `tests/test_release_actions_api.py` runs each action against a fake API.

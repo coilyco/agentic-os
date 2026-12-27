@@ -11,7 +11,7 @@ import (
 func composeSeat(t *testing.T, name string) *testClient {
 	t.Helper()
 	seat := dialTest(t)
-	seat.spawn(name, "scientist", "Evie", `printf 'READY\033[?2004h\n'; stty raw -echo; od -An -c`)
+	seat.spawn(name, "scientist", "Evie", `printf 'READY\033[?2004h\n'; stty raw -echo; `+odRows("-An -c"))
 	seat.until("READY")
 	return seat
 }
@@ -131,7 +131,7 @@ func untilFrame(t *testing.T, tc *testClient, kind string) frame {
 	return frame{}
 }
 
-// Her composer send waits too, since its Enter would submit her draft with it (COI-4618).
+// Her composer send waits too, since its Enter would submit her draft with it.
 func TestComposeWaitsBehindADraftInTheBox(t *testing.T) {
 	testDaemon(t)
 	seat := dialTest(t)

@@ -35,7 +35,3 @@ The stricter-than-AGPL case: a personal repo where the intent is not "share on t
 ## When this skill is active
 
 Creating a repo, adding or changing a `LICENSE`, setting a `license` field in package metadata, or answering "what license should this be". Pick the tier from intent, then act.
-
-## See also
-
-- `coilyco-tech-prefs` - other repo conventions.

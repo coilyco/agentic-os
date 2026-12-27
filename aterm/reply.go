@@ -240,6 +240,8 @@ func replyOf(entry ledgerEntry, all []ledgerEntry) (replyView, error) {
 		return codexReply(entry, all)
 	case "opencode":
 		return opencodeReply(entry, all)
+	case "goose":
+		return gooseReply(entry, all)
 	}
 	return replyView{}, withExit(exitUsage, fmt.Errorf("%s runs %q, which keeps no transcript treehouse reads: %w", entry.Name, entry.Seat, errNoTranscript))
 }
@@ -360,6 +362,9 @@ func (s *ptySession) refreshReply(entry ledgerEntry, all []ledgerEntry) bool {
 		return false
 	}
 	sig, ok := sigOf(path)
+	if s.seat == "goose" {
+		sig, ok = walSig(path)
+	}
 	if !ok || sig == seen {
 		return false
 	}

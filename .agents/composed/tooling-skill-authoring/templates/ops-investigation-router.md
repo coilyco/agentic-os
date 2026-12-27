@@ -11,12 +11,12 @@ Status: 🗺 Router | Last updated: YYYY-MM-DD
 
 * `ops-investigation-<topic-1>` - one-line description of what this routes to
 * `ops-investigation-<topic-2>` - one-line description
-* `gaming-eco-investigation` - Eco game-server failures (cross-cluster routing)
+* `gaming-eco-<topic>` - Eco game-server failures (cross-cluster routing)
 
 ## Cross-cutting rules
 
 Rules that apply to every routed-to investigation:
 
 * Pin versions before reasoning about behavior. The version-pin-first discipline lives in the ops-investigation meta-skill.
-* Privileged writes route through `ward`, never directly. See the git-workflow and command-passthroughs skills.
+* Privileged writes route through `aosguard ops <area>`, never a bare CLI. See the git-workflow and `tooling-aosguard` skills.
 * Read-only investigation tools first. Reach for writes only after the investigation has named the failure mechanism.

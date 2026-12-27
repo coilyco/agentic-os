@@ -1,5 +1,5 @@
 #!/bin/sh
-# Wrap the darwin treehouse binary in a signed app bundle and archive it (COI-50).
+# Wrap the darwin treehouse binary in a signed app bundle and archive it.
 # Usage: aterm-sign-darwin.sh <treehouse-darwin-arm64> <out.app.tar.gz>
 #
 # A bundle is keyed by identifier and a certificate signature pins no build hash,
@@ -57,6 +57,9 @@ cat > "$app/Contents/Info.plist" <<EOF
     <key>CFBundleShortVersionString</key><string>${bare}</string>
     <key>CFBundleVersion</key><string>${bare}</string>
     <key>LSUIElement</key><true/>
+    <key>NSDesktopFolderUsageDescription</key><string>Treehouse reads this folder so the agents it runs can open files you point them at.</string>
+    <key>NSDocumentsFolderUsageDescription</key><string>Treehouse reads this folder so the agents it runs can open files you point them at.</string>
+    <key>NSDownloadsFolderUsageDescription</key><string>Treehouse reads this folder so the agents it runs can open files you point them at.</string>
 </dict>
 </plist>
 EOF

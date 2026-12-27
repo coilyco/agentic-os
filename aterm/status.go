@@ -17,11 +17,12 @@ func newStatusCommand() *cli.Command {
 		Name:          "status",
 		ShellComplete: completeSessionName,
 		Usage:         "read a live session's state and screen without typing into it",
-		ArgsUsage:     "<role|identity|seat|session>",
+		ArgsUsage:     "<role|identity|seat|session>[@host]",
 		Description: "Targets resolve as `treehouse close`'s do. It reports whether the session sits on a\n" +
 			"permission or choice prompt (with the text), how long since it wrote and since\n" +
 			"anyone typed, whether the operator has a draft, and the last rows of the screen. It is\n" +
-			"read-only: it never types and never focuses a window.",
+			"read-only: it never types and never focuses a window. `name@host` reads a seat on a linked\n" +
+			"host, whose daemon redacts token-shaped values before the screen leaves it.",
 		Flags: []cli.Flag{
 			&cli.IntFlag{Name: "lines", Value: defaultStatusLines, Usage: "screen rows to show, at most 200"},
 			&cli.BoolFlag{Name: "json", Usage: "machine-readable, the daemon's status object"},
@@ -54,6 +55,10 @@ func sessionStatusOf(target string, lines int) (sessionStatus, error) {
 	defer c.Close()
 	if !slices.Contains(c.features, statusFeature) {
 		return sessionStatus{}, fmt.Errorf("the running treehouse daemon predates status. " +
+			"It restarts on the upgraded binary after five idle minutes")
+	}
+	if strings.Contains(target, "@") && !slices.Contains(c.features, meshStatusFeature) {
+		return sessionStatus{}, fmt.Errorf("the running treehouse daemon predates a status of another host's seat. " +
 			"It restarts on the upgraded binary after five idle minutes")
 	}
 	reply, err := c.request(frame{Type: "status", Target: target, Lines: lines})

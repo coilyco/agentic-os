@@ -4,9 +4,8 @@
 
 set -euo pipefail
 
-version=2.220.0
-binary_sha256=b084826ba3a1fe27b342b66b01f68ef49b4977902f21a9164c74ff30542c670f
-roster_sha256=f9c7bc0f593939b81829e42e407f2f2d54f1a617ab10770ebd95fc993d4d55d2
+pin=$(CDPATH='' cd -- "$(dirname "$0")/../.." && pwd)/.devcontainer/features/agentic-os-agent/agent-compose.pin
+version=$(sed -n 's/^# agent-compose \([0-9][0-9.]*[0-9]\).*/\1/p' "$pin")
 tag=agent-compose-v${version}
 if [ "${1:-}" = tag ]; then
   echo "$tag"
@@ -28,14 +27,14 @@ trap 'rm -rf "$work"' EXIT
 
 fetch() {
   cp "${base#file://}/$1" "$work/$1"
-  echo "$2  $work/$1" | sha256sum -c - >/dev/null || {
+  (cd "$work" && grep "[[:space:]]$1\$" "$pin" | sha256sum -c - >/dev/null) || {
     echo "$1 does not match the pinned checksum" >&2
     exit 1
   }
 }
 
-fetch agent-compose-linux-amd64 "$binary_sha256"
-fetch agent-compose-roster.tar.gz "$roster_sha256"
+fetch agent-compose-linux-amd64
+fetch agent-compose-roster.tar.gz
 
 # The binary finds its roster at ../share/agent-compose/roster from its own directory.
 mkdir -p "$dest/bin" "$dest/share/agent-compose"

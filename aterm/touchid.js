@@ -1,4 +1,4 @@
-// Raise Touch ID for treehouse and print ok, refused: <why>, or timeout. COI-4014
+// Raise Touch ID for treehouse and print ok, refused: <why>, or timeout.
 ObjC.import('LocalAuthentication');
 ObjC.import('Foundation');
 function run(argv) {

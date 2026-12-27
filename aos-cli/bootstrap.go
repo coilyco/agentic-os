@@ -515,7 +515,7 @@ func stageHarnessDefaults(role, layout, home, workspace string) error {
 }
 
 // stageClaudeDefaults pre-answers the onboarding and folder-trust dialogs of a
-// fresh container home (COI-2732). Bypass acceptance is deliberately not seeded.
+// fresh container home. Bypass acceptance is deliberately not seeded.
 func stageClaudeDefaults(home, workspace string) error {
 	if strings.TrimSpace(workspace) == "" {
 		return fmt.Errorf("claude workspace must not be empty")
@@ -609,7 +609,7 @@ func copyFile(source, target string, mode fs.FileMode) error {
 // read-only file the way the Docker Desktop bind mount does.
 var chownEntry = chownPath
 
-// chownTree skips and counts a permission refusal (COI-1841: a 0444 file from
+// chownTree skips and counts a permission refusal (a 0444 file from
 // ~/.claude gets EPERM over the bind mount), and any other error still aborts.
 func chownTree(root string, uid, gid int) error {
 	skipped := 0

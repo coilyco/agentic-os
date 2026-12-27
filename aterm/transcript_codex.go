@@ -88,8 +88,8 @@ func parseCodex(lines []jsonLine) parsedLines {
 			}
 			out.Kind = transcriptKindPrompt
 			peer := false
-			if from, body, ok := peerOf(text); ok {
-				out.Kind, out.From, text, peer = transcriptKindPeer, &from, body, true
+			if body, ok := out.takeStamp(text); ok {
+				text, peer = body, true
 			}
 			out.setText(text)
 			turn.root, turn.rootPeer, turn.shared = item.ID, peer, peer && turn.items > 0

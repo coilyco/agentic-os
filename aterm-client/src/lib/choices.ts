@@ -13,6 +13,9 @@ export interface ChoiceOption {
   number?: number;
   /** The text of the preview box beside the list, on the option it shows (COI-4044). */
   preview?: string;
+  /** An ask's own preview. The card shows it on a press, with no harness to redraw. */
+  held?: string;
+  recommended?: boolean;
 }
 
 export interface Choice {
@@ -29,6 +32,8 @@ export interface Choice {
   waiting?: boolean;
   /** The dialog takes a note on `n`, which a question with previews offers. */
   notes?: boolean;
+  /** "2 of 4", on a seat's multi-question ask. */
+  step?: string;
 }
 
 const CURSOR = "❯";
@@ -44,7 +49,7 @@ const ASK_TABS = /^Ask\s{2,}.*\sSubmit$/;
 // 2.1.341 draws this bar beside a question that wraps.
 const QUOTE_BAR = /^│\s?/;
 const SCROLL_MARK = /^[↑↓]\s/;
-// A row read as a plain option answers nothing and brings the card back (COI-4462).
+// A row read as a plain option answers nothing and brings the card back.
 const FREE_TEXT = /^type something( else)?\.?$/i;
 const CHECKBOX = /^\[([ ✔✓xX])\]\s+/;
 // Next and Submit are rows of their own, with no number, at the label column.
@@ -58,7 +63,7 @@ function strip(line: string): string {
   return line.replace(/^[\s│|]*?(?=\S)/, (lead) => lead.replace(/[│|]/g, " "));
 }
 
-// A screen with nothing to pick, only Enter (COI-3680). See the choices reference.
+// A screen with nothing to pick, only Enter. See the choices reference.
 const CONTINUE_ROW = /^(?:login successful\.\s+)?press enter to continue(?:…|\.{3})?$/i;
 // The logo and its dotted rule are not part of what the screen says.
 const LOGO_ROW = /[█▓░▄]|^\.{5,}/;
@@ -82,7 +87,7 @@ function detectContinue(lines: readonly string[]): Choice | null {
   return { header: "", question: text.trim(), options: [{ label: "Continue", description: "", freeText: false }], cursor: 0, cancellable: false, multi: false, waiting: true };
 }
 
-// A question with previews draws a box beside its options, on their rows (COI-4044).
+// A question with previews draws a box beside its options, on their rows.
 const BOX_TOP = /┌─+┐\s*$/;
 const NOTES = /\bn to add notes\b/i;
 
@@ -256,7 +261,7 @@ const rowsOf = (choice: Choice): string => JSON.stringify(choice.options.map((op
 // `part` is `whole` with its start cut off by the screen's top edge.
 const clippedOf = (whole: string, part: string): boolean => part.length < whole.length && counted(whole).endsWith(counted(part));
 
-// One card though `choiceKey` differs: a tall dialog's top rows come and go (COI-4190).
+// One card though `choiceKey` differs: a tall dialog's top rows come and go.
 export function sameCard(shown: Choice, found: Choice): boolean {
   if (rowsOf(shown) !== rowsOf(found) || shown.hidden || found.hidden) return false;
   if (shown.header === found.header) return counted(shown.question) === counted(found.question);
@@ -265,10 +270,16 @@ export function sameCard(shown: Choice, found: Choice): boolean {
   return counted(shown.question) === counted(found.question) || clippedOf(shown.question, found.question) || clippedOf(found.question, shown.question);
 }
 
+// The answered menu as its own keys redraw it: typed row filled, boxes ticked.
+export function stillAnswering(pressed: Choice, found: Choice): boolean {
+  if (counted(pressed.question) !== counted(found.question) || pressed.options.length !== found.options.length) return false;
+  return pressed.options.every((option, at) => option.freeText || (counted(option.label) === counted(found.options[at]!.label) && counted(option.description) === counted(found.options[at]!.description)));
+}
+
 /** Take a new reading of the same card in place, keeping the text the screen lost. */
 export function followReading(shown: Choice, found: Choice): void {
   if (shown.cursor !== found.cursor) shown.cursor = found.cursor;
-  // The box follows the highlight and the key leaves it out (COI-4045).
+  // The box follows the highlight and the key leaves it out.
   found.options.forEach((option, at) => {
     if (shown.options[at] && shown.options[at]!.preview !== option.preview) shown.options[at]!.preview = option.preview;
   });
@@ -352,7 +363,7 @@ export function keysFor(choice: Choice, target: number, text = "", note = ""): s
   const steps = target - choice.cursor;
   const arrow = steps > 0 ? DOWN : UP;
   // A highlight that never moved answers "notes only", so nudge it off and back first.
-  // Observed on 2.1.334 (COI-4045), see the choices reference.
+  // Observed on 2.1.334, see the choices reference.
   if (note && takesNote(choice, target)) {
     const touch = steps !== 0 ? arrow.repeat(Math.abs(steps)) : target < choice.options.length - 1 ? DOWN + UP : UP + DOWN;
     return [touch, "n", note, "\r"];
@@ -371,9 +382,10 @@ export const CANCEL = ["\x1b"];
 
 /** An `ask_choice` from the daemon, in the card's shape. "Other" becomes a typed row. */
 export function choiceFromAsk(ask: Ask): Choice {
-  const options = ask.options.map((option) => ({ label: option.label, description: option.description, freeText: false }));
+  const options: ChoiceOption[] = ask.options.map((option) => ({ label: option.label, description: option.description, freeText: false, ...(option.preview ? { held: option.preview } : {}), ...(option.recommended ? { recommended: true } : {}) }));
   if (ask.allowOther) options.push({ label: "Type something.", description: "", freeText: true });
-  return { header: ask.header, question: ask.question, options, cursor: 0, cancellable: true, multi: ask.multi };
+  const step = ask.total && ask.total > 1 ? { step: `${ask.position} of ${ask.total}` } : {};
+  return { header: ask.header, question: ask.question, options, cursor: 0, cancellable: true, multi: ask.multi, ...step };
 }
 
 /** Card picks as the daemon wants them: its own options, with "Other" as text only. */

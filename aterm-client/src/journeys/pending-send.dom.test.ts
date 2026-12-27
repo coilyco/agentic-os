@@ -1,4 +1,4 @@
-// COI-3690: a sent message shows in the transcript at once, marked pending, and becomes
+// a sent message shows in the transcript at once, marked pending, and becomes
 // the real entry with no copy beside it. One the seat never takes says so.
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { fireEvent, pause, screen, SEATS, startBed, until, within, type Bed, type Device } from "./bed.ts";
@@ -84,7 +84,7 @@ it("keeps a message the seat never takes visibly unsent, and a late prompt still
   expect(mine("did you get this")).toHaveLength(1);
 });
 
-// COI-3909: Claude Code keeps a multi-line send between pasted_content tags.
+// Claude Code keeps a multi-line send between pasted_content tags.
 const lines = "On mobile I just got a popup.\n3 problems.\n\n1. it floats\n2. it says open";
 const pasted = (text: string) => `<pasted_content id="33d7">\n${text}\n</pasted_content id="33d7">`;
 
@@ -115,7 +115,7 @@ it("lets an unsent entry be dismissed", async () => {
   await settled();
 });
 
-// COI-3690 gate: taken while the view was closed, then buried under the newest page.
+// taken while the view was closed, then buried under the newest page.
 const stamp = (n: number) => new Date(Date.now() + n).toISOString();
 const busyWork = (from: number, count: number, last: string) => [
   ...Array.from({ length: count }, (_, n) => ({ id: `t${from + n}`, kind: "tool", at: stamp(from + n), tool: { name: "Bash", class: "shell", summary: `Ran step ${from + n}`, ok: true } })),

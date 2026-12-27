@@ -10,7 +10,7 @@
   {#each pointers as { ask, seat } (ask.id)}
     <div class="pointer">
       <p role="status"><strong>{seat.identity} asks you</strong> <span class="question">{ask.question}</span></p>
-      <button type="button" onclick={() => goToAsk(ask)}>Go to {seat.identity}</button>
+      <button type="button" class="button" onclick={() => goToAsk(ask)}>Go to {seat.identity}</button>
     </div>
   {/each}
 </div>
@@ -22,6 +22,5 @@
   .pointer + .pointer { border-top: 1px solid var(--control-line); }
   p { flex: 1 1 200px; min-width: 0; margin: 0; display: flex; flex-direction: column; font-size: 14px; }
   .question { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; color: var(--text-soft); }
-  button { min-height: 44px; padding: 0 14px; border-radius: 8px; border: 1px solid var(--brand); background: transparent; color: var(--text); font-weight: 600; overflow-wrap: anywhere; }
-  button:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+  button { overflow-wrap: anywhere; }
 </style>

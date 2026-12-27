@@ -113,7 +113,7 @@ export function deviceKeyFailure(error: unknown, words: DeviceWords = deviceWord
 }
 
 /** The failure after the daemon spent a code, so the person knows to ask for another. */
-export const KEY_CODE_SPENT = "That code is used up. Run `aterm passkey enroll` again for a new one.";
+export const KEY_CODE_SPENT = "That code is used up. Run `treehouse passkey enroll` again for a new one.";
 
 async function call(invoke: Invoke, command: string, args?: Record<string, unknown>): Promise<unknown> {
   try {
@@ -124,9 +124,10 @@ async function call(invoke: Invoke, command: string, args?: Record<string, unkno
   }
 }
 
-// `label` picks which of the phone's keys a call reads or makes (COI-4006).
-export async function keyStatus(invoke: Invoke, label: string): Promise<KeyStatus> {
-  return parseStatus(await call(invoke, "status", { label }));
+// `label` picks which of the phone's keys a call reads or makes. `forUse`: a
+// signature follows, so the Mac may ask its password to read the key.
+export async function keyStatus(invoke: Invoke, label: string, forUse = false): Promise<KeyStatus> {
+  return parseStatus(await call(invoke, "status", { label, ...(forUse ? { read: true } : {}) }));
 }
 
 export async function enrollKey(invoke: Invoke, challenge: string, label: string): Promise<EnrolledKey> {

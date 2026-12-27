@@ -1,7 +1,7 @@
 <script lang="ts">
   import { canopy } from "../lib/theme.svelte";
 
-  // Kai, COI-4139, treatment B: the canopy fills the blank space and the words sit on it.
+  // the canopy fills the blank space and the words sit on it.
   // `fill` covers a positioned parent. Without it the block takes its own room in the flow.
   let { line, detail, fill = false }: { line: string; detail: string; fill?: boolean } = $props();
 </script>

@@ -202,7 +202,8 @@ func (s *brokerSession) renewLoop(ctx context.Context) {
 // emit tells the broker a seat is waiting. With no link up the event is dropped, and the
 // broker's reachable push covers the return.
 func (l *brokerLink) emit(e waitEvent) {
-	msg := brokerMsg{Type: "treehouse.reg.event.v1", Kind: e.Kind, SessionName: e.Session, Role: e.Role, Identity: e.Identity}
+	msg := brokerMsg{Type: "treehouse.reg.event.v1", Kind: e.Kind, SessionName: e.Session, Role: e.Role, Identity: e.Identity,
+		Title: e.Title, Body: e.Body, Page: e.Page}
 	// The question leaves the daemon only for an ask, and only when the owner turned it on.
 	// The setting is read here, per event, so a change applies to the next one.
 	if e.Kind == "ask" && l.settings != nil && l.settings.Bool(l.identity.Owner, settingPushQuestionText, false) {
@@ -218,13 +219,28 @@ func (l *brokerLink) emit(e waitEvent) {
 	if s == nil {
 		return
 	}
+	msg = noteForBroker(msg, s.noteKind)
+	// A broker that does not read notify would end the link on it.
+	if msg.Kind == "notify" && !s.notifyKind {
+		l.d.logf("no phone push for a notify: the Treehouse broker does not read it")
+		return
+	}
 	go func() {
 		defer l.d.guard("broker event")
 		_ = s.send(context.Background(), msg)
 	}()
 }
 
-// emitEnroll tells the broker of a passkey store change, to push the phone (COI-4012).
+// noteForBroker cuts a note to a notify for a broker without note-event, which would end
+// the link on a note. The tap still opens the app, where the note is whole.
+func noteForBroker(msg brokerMsg, noteKind bool) brokerMsg {
+	if msg.Kind == "note" && !noteKind {
+		msg.Kind, msg.Title, msg.Body = "notify", firstChars(msg.Title, maxNotifyTitle), firstChars(msg.Body, notifyBodyChars)
+	}
+	return msg
+}
+
+// emitEnroll tells the broker of a passkey store change, to push the phone.
 // A broker whose ready lacks enroll-event would end the link on it, so it is skipped.
 func (l *brokerLink) emitEnroll(event string, at time.Time) {
 	msg := brokerMsg{Type: "treehouse.reg.enroll.v1", Event: event, At: at.Unix()}

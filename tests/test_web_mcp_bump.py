@@ -128,3 +128,39 @@ def test_a_branch_behind_main_is_updated_and_retried() -> None:
 
     assert land(github)[0] == f"merged: {URL}"
     assert github.ran.count("gh pr update-branch") == 1
+
+
+SEARXNG = f"# note\nFROM searxng/searxng:2030.01.02-abc123@sha256:{OLD}\nUSER 977\n"
+
+
+def tag(name: str, day: int, digest: str = NEW) -> dict:
+    return {"name": name, "digest": f"sha256:{digest}", "tag_last_pushed": f"2030-01-{day:02d}T12:00:00Z"}
+
+
+def test_the_newest_searxng_tag_is_dated_and_old_enough() -> None:
+    payload = {
+        "results": [
+            tag("latest", 9),
+            tag("2030.01.09-ddd444", 9),
+            tag("2030.01.06-ccc333", 6, "c" * 64),
+            tag("2030.01.03-bbb222", 3),
+            {"name": "2030.01.05-eee555", "tag_last_pushed": "2030-01-05T00:00:00Z"},
+        ]
+    }
+
+    assert bump.newest_searxng(payload, NOW, 3) == ("2030.01.06-ccc333", "c" * 64)
+    assert bump.newest_searxng(payload, NOW, 30) is None
+
+
+def test_the_searxng_base_moves_and_only_it() -> None:
+    assert bump.searxng_pinned(SEARXNG) == "2030.01.02-abc123"
+
+    moved = bump.rewrite_searxng(SEARXNG, "2030.01.06-ccc333", NEW)
+
+    assert f"FROM searxng/searxng:2030.01.06-ccc333@sha256:{NEW}\n" in moved
+    assert moved.replace(f"2030.01.06-ccc333@sha256:{NEW}", f"2030.01.02-abc123@sha256:{OLD}") == SEARXNG
+
+
+def test_two_searxng_bases_refuse() -> None:
+    with pytest.raises(SystemExit, match="one SearXNG base image"):
+        bump.searxng_pinned(SEARXNG + SEARXNG)

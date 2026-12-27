@@ -1,61 +1,42 @@
 # Monitoring CI Status
 
-Check CI status after pushing, with both the `gh` and `git` + `curl` paths.
+Judge CI from GitHub Actions runs, never from checks. A seat's fine-grained PAT
+cannot be granted Checks access, so on a private repo `gh pr checks`,
+`statusCheckRollup`, and `commits/<sha>/check-runs` answer
+`403 Resource not accessible by personal access token`.
 
-## Check CI Status
-
-**With gh:**
-
-```bash
-# One-shot check
-gh pr checks
-
-# Watch until all checks finish (polls every 10s)
-gh pr checks --watch
-```
-
-**With git + curl:**
+## Check CI status
 
 ```bash
-# Get the latest commit SHA on the current branch
-SHA=$(git rev-parse HEAD)
+# Full 40-character head SHA. A short one matches no run and returns [].
+SHA=$(gh api repos/$OWNER/$REPO/pulls/$PR --jq .head.sha)
 
-# Query the combined status
-curl -s \
-  -H "Authorization: token $GITHUB_TOKEN" \
-  https://api.github.com/repos/$OWNER/$REPO/commits/$SHA/status \
-  | python3 -c "
-import sys, json
-data = json.load(sys.stdin)
-print(f\"Overall: {data['state']}\")
-for s in data.get('statuses', []):
-    print(f\"  {s['context']}: {s['state']} - {s.get('description', '')}\")"
-
-# Also check GitHub Actions check runs (separate endpoint)
-curl -s \
-  -H "Authorization: token $GITHUB_TOKEN" \
-  https://api.github.com/repos/$OWNER/$REPO/commits/$SHA/check-runs \
-  | python3 -c "
-import sys, json
-data = json.load(sys.stdin)
-for cr in data.get('check_runs', []):
-    print(f\"  {cr['name']}: {cr['status']} / {cr['conclusion'] or 'pending'}\")"
+gh run list --repo $OWNER/$REPO --commit $SHA --limit 100 \
+  --json databaseId,workflowName,status,conclusion
 ```
 
-## Poll Until Complete (git + curl)
+Without `gh`, read `workflow_runs` from
+`GET /repos/$OWNER/$REPO/actions/runs?head_sha=$SHA&per_page=100`.
+
+Green is at least one run, every run `completed`, and every conclusion
+`success`, `skipped`, or `neutral`. An empty list is not green. A check that
+something other than Actions posts does not appear here, and branch protection
+still enforces the required ones at merge time.
+
+## Wait until complete
+
+Every seat spends one shared API quota, so polling your own way can fail everyone
+with a 403. Run one waiter for all the commits you are waiting on, from this
+skill's directory:
 
 ```bash
-# Simple polling loop - check every 30 seconds, up to 10 minutes
-SHA=$(git rev-parse HEAD)
-for i in $(seq 1 20); do
-  STATUS=$(curl -s \
-    -H "Authorization: token $GITHUB_TOKEN" \
-    https://api.github.com/repos/$OWNER/$REPO/commits/$SHA/status \
-    | python3 -c "import sys,json; print(json.load(sys.stdin)['state'])")
-  echo "Check $i: $STATUS"
-  if [ "$STATUS" = "success" ] || [ "$STATUS" = "failure" ] || [ "$STATUS" = "error" ]; then
-    break
-  fi
-  sleep 30
-done
+python3 scripts/wait-ci.py $OWNER/$REPO@$SHA [$OWNER/$OTHER@$SHA2 ...]
 ```
+
+It exits 0 green, 1 red, 2 still pending, 3 unreadable. If you write a loop
+anyway: 60 seconds or slower, one call per unfinished commit, and on a 403 or 429
+that names a rate limit, stop until `gh api rate_limit` shows it reset.
+
+Read a red run with `gh run view <run-id> --repo $OWNER/$REPO --log-failed`. Its
+annotations 403 is the token limit rather than a failure. `gh run watch` refreshes
+every 3 seconds unless you pass `--interval 60`.

@@ -1,4 +1,4 @@
-// The line a seat writes about what it is doing (COI-3339), and how old it is.
+// The line a seat writes about what it is doing, and how old it is.
 import { ageText } from "./age";
 
 /** Past this, a line stops looking current and says how old it is. */

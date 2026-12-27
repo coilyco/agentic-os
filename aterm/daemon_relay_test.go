@@ -62,7 +62,7 @@ func TestSendUserQuestionLandsOnTheDirectorAndTheAnswerGoesBack(t *testing.T) {
 	if err := client.write(frame{Type: "answer", ID: "a", AskID: shown.ID, Picks: []int{1}}); err != nil {
 		t.Fatalf("answer: %v", err)
 	}
-	reply := <-replies
+	reply := receive(t, replies, "reply")
 	if reply.Type != "answered" || reply.Answer.CardSeat != "prod-director-griffin-goose" || strings.Join(reply.Answer.Labels, ",") != "green" {
 		t.Fatalf("the worker should get the pick back, told where the card was: %+v %+v", reply, reply.Answer)
 	}

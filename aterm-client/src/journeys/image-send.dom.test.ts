@@ -1,4 +1,4 @@
-// COI-3496: the words can reach a busy seat before its attachment forms.
+// the words can reach a busy seat before its attachment forms.
 // So the words name the path, and the seat can open the file either way.
 import { afterEach, expect, it } from "vitest";
 import { claudeSession } from "../testing/scenes.ts";

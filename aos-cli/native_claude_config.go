@@ -10,6 +10,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 )
 
@@ -147,8 +148,11 @@ func seedNativeClaudeTrustChanged(configPath string, projects []string, external
 }
 
 // nativeClaudeSeedChecks are the waits at which the seed is read back and repaired, since
-// a live claude's write that straddles ours erases it silently (COI-3343).
+// a live claude's write that straddles ours erases it silently.
 var nativeClaudeSeedChecks = []time.Duration{150 * time.Millisecond, 350 * time.Millisecond, time.Second}
+
+// nativeClaudeSeedSleep is where a test puts the other claude's write.
+var nativeClaudeSeedSleep = time.Sleep
 
 // nativeSeedResult is whether the first write had work, how many checks found the seed
 // erased, and whether the last was clean.
@@ -167,7 +171,7 @@ func ensureNativeClaudeTrust(configPath string, projects []string, external bool
 	}
 	result.Wrote, result.Clean = wrote, true
 	for _, wait := range checks {
-		time.Sleep(wait)
+		nativeClaudeSeedSleep(wait)
 		repaired, err := seedNativeClaudeTrustChanged(configPath, projects, external)
 		if err != nil {
 			return result, err
@@ -178,6 +182,15 @@ func ensureNativeClaudeTrust(configPath string, projects []string, external bool
 		result.Clean = !repaired
 	}
 	return result, nil
+}
+
+// seedNativeClaudeTokenOnboarding answers the first-run screens when a token is the
+// login, as on a headless host where nobody can. Bypass acceptance stays unseeded.
+func seedNativeClaudeTokenOnboarding(configPath string) error {
+	if strings.TrimSpace(os.Getenv("CLAUDE_CODE_OAUTH_TOKEN")) == "" {
+		return nil
+	}
+	return setNativeClaudeFlag(configPath, "hasCompletedOnboarding")
 }
 
 // setNativeClaudeFlag sets one top-level boolean in a Claude JSON file and

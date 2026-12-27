@@ -1,4 +1,4 @@
-// COI-4135: an icon button's words show to a mouse and a keyboard, and never to a finger.
+// an icon button's words show to a mouse and a keyboard, and never to a finger.
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { tip } from "./tip";
 

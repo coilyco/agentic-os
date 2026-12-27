@@ -1,6 +1,6 @@
 // Images in the composer: what is accepted, the words when one is not, and how a
 // path reaches the seat. `ImageChannel` in protocol.ts is the seam, and the daemon's
-// side is references/image-upload.md (COI-3239).
+// side is references/image-upload.md.
 import type { ImageChannel } from "./protocol";
 
 export const IMAGE_TYPES = ["image/png", "image/jpeg", "image/gif", "image/webp"] as const;
@@ -12,7 +12,7 @@ export function pickerAccept(androidApp: boolean): string | undefined {
 }
 
 /** Most images one message carries. A phone link uploads them one after another. */
-export const MAX_IMAGES = 4;
+export const MAX_IMAGES = 10;
 
 /** Set by the frame cap: base64 is 4/3 as long, and over 4 MiB drops the connection. */
 export const IMAGE_UPLOAD_MAX_BYTES = 3_000_000;
@@ -40,6 +40,23 @@ export function imageRefusal(reason: unknown): string | null {
   }
 }
 
+/** The daemon's refusal of a `file_upload` in words, or null for another reason. */
+export function fileRefusal(reason: unknown, maxBytes: number | undefined): string | null {
+  switch (reason) {
+    case "too_large":
+      return `The host took that as over ${maxBytes === undefined ? "its file limit" : formatSize(maxBytes)}.`;
+    case "disk_full":
+      return "The host's disk has no room for that file.";
+    case "upload_unknown":
+    case "bad_offset":
+      return "The host lost the part it had, likely from a restart. Send it again.";
+    case "session_unknown":
+      return "The host is not attached to this seat, so it could not take the file. Try again in a moment.";
+    default:
+      return null;
+  }
+}
+
 export function formatSize(bytes: number): string {
   // Decimal, as Finder says it, so the host's 3,000,000 byte limit reads as 3 MB.
   if (bytes < 1000) return `${bytes} B`;
@@ -47,7 +64,7 @@ export function formatSize(bytes: number): string {
   return `${(bytes / 1_000_000).toFixed(1).replace(/\.0$/, "")} MB`;
 }
 
-/** What a screen reader hears for a chip, and what is read beside its picture. */
+/** What a screen reader hears for a picture chip, and what is read beside its picture. */
 export function chipLabel(index: number, bytes: number): string {
   return `Image ${index + 1}, ${formatSize(bytes)}`;
 }
@@ -67,7 +84,7 @@ export interface Screened {
 
 /** Sorts files into what the composer takes and the first reason it refused any. */
 // A still image over the limit is taken here and shrunk by `fitImage`. A GIF is refused.
-export function screenImages(files: readonly File[], waiting: number, channel: Pick<ImageChannel, "maxBytes"> | undefined): Screened {
+export function screenImages(files: readonly File[], waiting: number, channel: Pick<ImageChannel, "maxBytes"> | undefined, limit = MAX_IMAGES): Screened {
   if (files.length === 0) return { accepted: [], refusal: null };
   if (!channel) return { accepted: [], refusal: "This host cannot take images, so nothing was added. It needs a newer Treehouse." };
   const accepted: File[] = [];
@@ -77,8 +94,8 @@ export function screenImages(files: readonly File[], waiting: number, channel: P
       refusal ??= `${file.name || "That file"} is not an image the seat can read. PNG, JPEG, GIF and WebP work.`;
     } else if (file.size > channel.maxBytes && file.type === "image/gif") {
       refusal ??= `${file.name || "That GIF"} is ${formatSize(file.size)}, over the ${formatSize(channel.maxBytes)} this host takes, and a GIF cannot be shrunk without losing its motion.`;
-    } else if (waiting + accepted.length >= MAX_IMAGES) {
-      refusal ??= `A message carries ${MAX_IMAGES} images at most. Send these, then add more.`;
+    } else if (waiting + accepted.length >= limit) {
+      refusal ??= `A message carries ${limit} images at most. Send these, then add more.`;
     } else {
       accepted.push(file);
     }
@@ -99,15 +116,19 @@ export function withImagePaths(body: string, paths: readonly string[]): string {
   return body ? `${lead} ${body}` : lead;
 }
 
-/** Names each image and its path, so a seat finds the file if the attachment is late. */
-export function imagePrefix(paths: readonly string[]): string {
-  return paths.map((path, index) => `[Attached image${paths.length > 1 ? ` ${index + 1} of ${paths.length}` : ""}: ${path}]`).join(" ");
+/** A path a harness attaches as a picture. The daemon's rule exactly, lower case only. */
+export const isImagePath = (path: string): boolean => /\.(png|jpg|gif|webp)$/.test(path);
+
+/** Names each attachment's path, so a seat finds the file if the attachment is late. */
+// The daemon's `composedText` writes the same words.
+export function attachedPrefix(paths: readonly string[]): string {
+  return paths.map((path, index) => `[Attached ${isImagePath(path) ? "image" : "file"}${paths.length > 1 ? ` ${index + 1} of ${paths.length}` : ""}: ${path}]`).join(" ");
 }
 
-/** Bracketed pastes for a send. A path goes alone, since that paste is what attaches. */
+/** Bracketed pastes for a send. A picture's path goes alone, which attaches it. */
 export function pasteSteps(paths: readonly string[], text: string, open: string, close: string): string[] {
-  const steps = paths.map((path) => `${open}${path}${close}`);
-  const words = [imagePrefix(paths), text].filter(Boolean).join(" ");
+  const steps = paths.filter(isImagePath).map((path) => `${open}${path}${close}`);
+  const words = [attachedPrefix(paths), text].filter(Boolean).join(" ");
   if (words) steps.push(`${open}${words}${close}`);
   return steps;
 }

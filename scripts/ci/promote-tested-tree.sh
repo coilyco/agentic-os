@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Whether promote may release on the merged pull request's own ci run (COI-4048).
+# Whether promote may release on the merged pull request's own ci run.
 # Writes tested=true only when a successful pull_request ci run recorded this exact tree.
 set -euo pipefail
 

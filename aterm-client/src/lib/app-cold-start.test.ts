@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-// COI-3352: a launch whose remembered host is down must select it, or the recheck that
+// a launch whose remembered host is down must select it, or the recheck that
 // sees the daemon return has nothing to attach. The bed clicks the host first.
 class Dial {
   static all: Dial[] = [];

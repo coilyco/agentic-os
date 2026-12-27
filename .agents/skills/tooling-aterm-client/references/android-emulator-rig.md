@@ -14,7 +14,7 @@ The host runs three units: the emulator, a test daemon (`aos-v0.540.0`, loopback
 
 The test daemon holds two fixture seats. `fixture-cards` asks a three-option card again after each answer.
 
-* Open the seat with `tap-selector 'button.tab.seat'` and **stay on the Messages tab. Never open the Terminal tab:** the rig refuses a shell, but taps meant for the card land on its keyboard.
+* Open the seat with `tap-selector 'button.tab.seat'` and **never open the side panel:** it can start on Terminal, the rig refuses a shell, and taps meant for the card land on its keyboard.
 * `eval` a capture-phase recorder for `pointerdown`, `touchend`, `click` and `focus*`, plus a `MutationObserver` counting `button.option`.
 * Before each tap, check the option is under its own centre with `document.elementFromPoint`, then send one `tap-selector 'li:nth-child(N) button.option'`.
 * Read the record. One tap that works shows `click` and then the options removed. A tap that needed a second one shows no `click`, or options that stay.

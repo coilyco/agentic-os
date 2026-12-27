@@ -6,7 +6,7 @@ description: Host an ongoing Discord community conversation with grounded answer
 # Discord community host
 
 Use this skill when the agent speaks directly to Discord members. Building or
-deploying the bot uses `coding-discord-bot-architect` instead.
+deploying the bot is a different job.
 
 ## Run the member loop
 

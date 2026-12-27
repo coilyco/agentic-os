@@ -1,34 +1,42 @@
 <script lang="ts">
+  import { stalledAtStart } from "../lib/age";
   import Icon from "../components/Icon.svelte";
   import { tip } from "../lib/tip";
   import { onMount, tick, untrack } from "svelte";
-  import Creature from "../components/Creature.svelte";
   import Vine, { vineWaits } from "../components/Vine.svelte";
   import { spotSeed } from "../lib/vine";
+  import AlsoWaiting from "../components/AlsoWaiting.svelte";
+  import AskedRow from "../components/AskedRow.svelte";
   import ChoiceCard from "../components/ChoiceCard.svelte";
   import LoginCard from "../components/LoginCard.svelte";
   import MenuCard from "../components/MenuCard.svelte";
   import CloseSheet from "../components/CloseSheet.svelte";
-  import SeatInfo from "../components/SeatInfo.svelte";
   import SeatSettings from "../components/SeatSettings.svelte";
-  import SidebarToggle from "../components/SidebarToggle.svelte";
+  import NoticeStack from "../components/NoticeStack.svelte";
+  import SeatDrafts from "../components/SeatDrafts.svelte";
+  import LinkBanner from "../components/LinkBanner.svelte";
+  import { terminalFor } from "../lib/terminals";
+  import SideRail from "../components/SideRail.svelte";
   import Composer from "../components/Composer.svelte";
   import LastReply from "../components/LastReply.svelte";
   import MediaChip from "../components/MediaChip.svelte";
+  import { chipPutAway, putChipAway } from "../lib/media-chip.svelte";
   import MediaViewer from "../components/MediaViewer.svelte";
   import RelayNotice from "../components/RelayNotice.svelte";
   import SidePanel from "../components/SidePanel.svelte";
   import SplitHandle from "../components/SplitHandle.svelte";
   import { viewChoice } from "../lib/view-choice.svelte";
+  import { pageRef } from "../lib/page-ref.svelte";
   import { focusSidebarButton, seatSidebar } from "../lib/seat-sidebar.svelte";
   import Terminal from "../components/Terminal.svelte";
   import Transcript from "../components/Transcript.svelte";
-  import { app, asksOf, backToSeats, colorOf, setSigningIn, layout, markMediaSeen, mediaFocused, mediaOf, messagesFor, openPage, pageFocused, pageFocusFor, placeNow, reconnecting, pointersOn, unseenMedia } from "../lib/app.svelte";
+  import { answerAsk, app, viewsFor, asksOf, backToSeats, colorOf, setSigningIn, layout, markMediaSeen, mediaFocused, mediaOf, messagesFor, openPage, pageFocused, pageFocusFor, noticePlace, reconnecting, pointersOn, unseenMedia } from "../lib/app.svelte";
   import { readTabs, tabKeys, type TabReading } from "../lib/dialog-tabs";
   import type { TabBarCells } from "../lib/screen";
   import { askScope, cardMemo, forgetCardMemos, memoKey, screenScope, tickedRows } from "../lib/card-memo.svelte";
+  import { fitsViewport } from "../lib/viewport-fit";
   import { menuFooterShowing } from "../lib/menu-footer";
-  import { askAnswer, CANCEL, choiceFromAsk, choiceKey, detectChoice, keysFor, followReading, keysForPicks, keysToPreview, sameCard, type Choice } from "../lib/choices";
+  import { askAnswer, CANCEL, choiceFromAsk, choiceKey, detectChoice, keysFor, followReading, keysForPicks, keysToPreview, sameCard, stillAnswering, type Choice } from "../lib/choices";
   import { CONTINUE_KEYS, codeKeys, detectLogin, loginKey, methodKeys, RETRY_KEYS, type Login } from "../lib/login";
   import { openExternal } from "../lib/open-external";
   import { isBlank } from "../lib/screen";
@@ -36,14 +44,12 @@
   import type { Ask, Session } from "../lib/protocol";
   import type { Role } from "../lib/roster";
   import { choiceOf, loadView, loadViewDefault, storeView, viewPicked, type ViewPick } from "../lib/seat-view";
-  import { sessionCode } from "../lib/sessions";
   import { mayClear, refusalText, type Level } from "../lib/transcript";
   import { cacheKey } from "../lib/transcript-cache";
   import { cancelPending, notePending } from "../lib/pending-sends.svelte";
   import { needsPasskey } from "../lib/typing";
-  import { loadOverrides, sideTabFor, storeOverride, type SideTab } from "../lib/side-tab";
+  import { loadOverrides, panelTabs, sideTabFor, storeOverride, type SideTab } from "../lib/side-tab";
   import { loadSide, loadSideOpen, storeSide, storeSideOpen } from "../lib/split";
-  import { activityFlag } from "../lib/seat-activity";
   import { draftKey, loadDraft, loadDraftEntry, storeDraft } from "../lib/draft-store";
   import { clearedAt, loadMirroredDraft, mirrorDraft, newerWords, noteCleared } from "../lib/draft-words";
   import { loadDraftImages, saveDraftImages } from "../lib/draft-images";
@@ -68,7 +74,10 @@
     sideOpen = !sideOpen;
     storeSideOpen(session.id, sideOpen);
   }
+  // The panel slides out from the rail when a person opens it, never when it was already open.
+  let slide = $state(false);
   function closeSide(): void {
+    slide = true;
     sideOpen = false;
     storeSideOpen(session.id, false);
     void tick().then(focusSidebarButton);
@@ -103,11 +112,13 @@
     return () => removeEventListener("resize", read);
   });
   const keyboard = $derived(app.composing && tallest.height - height > 150);
-  // The line's age moves on without a frame, so the page looks again every ten seconds.
-  let now = $state(Date.now());
-  onMount(() => {
-    const timer = setInterval(() => (now = Date.now()), 10_000);
-    return () => clearInterval(timer);
+  $effect(() => {
+    app.keyboardUp = keyboard;
+    return () => (app.keyboardUp = false);
+  });
+  $effect(() => {
+    app.noticeInBand = !phone;
+    return () => (app.noticeInBand = false);
   });
   const messages = $derived(messagesFor(session));
   // The seat's own screen stays mounted under the transcript, so dialog cards still read from it.
@@ -179,6 +190,8 @@
   let seatTerminal = $state<{ openFind: () => void; wrap: (next: boolean) => void; looked: () => void }>();
   let seatTranscript = $state<{ openSearch: () => void }>();
   // While the transcript shows, Find searches all of it (COI-3797). The screen's find covers the raw views.
+  // The row's Find and More, which the phone's view menu reaches through this.
+  let seatSettings = $state<ReturnType<typeof SeatSettings>>();
   const find = () => (seatTranscript && !showRaw && transcripts?.search ? seatTranscript.openSearch() : seatTerminal?.openFind());
   const findChord = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform) ? "Cmd+F" : "Ctrl+Shift+F";
   // Cmd+F from the composer or the card finds in the seat's output, as it does from the terminal.
@@ -200,7 +213,7 @@
     if (app.pageOpen !== null || app.hostedPages.open || document.querySelector("dialog[open], [aria-modal='true']")) return;
     event.preventDefault();
     // A screen card prints "Esc to cancel", so one press keeps that and a draft stays (COI-4419).
-    const carded = choice && !login && !screenMenu && !(ask && !askInPanel) && !(!split && raised);
+    const carded = choice && !login && !screenMenu && !(!split && raised);
     if (carded && choice?.cancellable && app.typing.allowed && !reconnecting()) return answer(CANCEL);
     // With a draft, the first Escape lets go of the composer and keeps the draft.
     if (target instanceof HTMLTextAreaElement && target.closest(".composer") && target.value.trim()) return target.blur();
@@ -213,14 +226,19 @@
     backToSeats();
   }
   // A structured ask beats a menu read off the screen: it is the seat's own words.
-  const ask = $derived(asksOf(session.id)[0]);
+  // It is in the card only once Kai opens it. Until then it waits in the notice stack
+  // and at the foot of the transcript, and the seat's view stays hers (COI-5442).
+  const opened = $derived(asksOf(session.id).filter((each) => app.askOpen[each.id]));
+  const ask = $derived(opened.find((each) => each.id === app.askShown[session.id]) ?? opened[0]);
+  const waiting = $derived(asksOf(session.id).filter((each) => !app.askOpen[each.id]));
+  const askedBefore = $derived(app.askDone.filter((done) => done.ask.session === session.id));
   // Workers' questions routed through this seat. A pointer is no dialog, so the composer stays free.
   const pointers = $derived(pointersOn(session.id));
   // Opens on what the role looks at beside its seat, unless Kai picked another tab for it before.
   // The panel is keyed by session, so the role it starts with is the role it keeps.
   // svelte-ignore state_referenced_locally
   // A browser nobody has opened a page in is an empty state, so it is not what a seat opens on.
-  let side = $state<SideTab>(sideTabFor(role.slug, loadOverrides(), { browser: !!app.connection?.browser && (app.browsers[session.id]?.state ?? "none") !== "none" }));
+  let side = $state<SideTab>(sideTabFor(role.slug, loadOverrides(), { browser: !!app.connection?.browser && (app.browsers[session.id]?.state ?? "none") !== "none", views: viewsFor(session.id).length > 0 }));
   // Null is the panel's own width, which the browser widens to half.
   let sideWidth = $state<number | null>(loadSide());
   function resize(width: number | null): void {
@@ -229,6 +247,31 @@
   }
   // Below 1000px the side panel is a bottom sheet over the seat's terminal, and starts put away.
   let raised = $state(false);
+  // A rail button opens its view, and the one already showing closes the panel (COI-4717).
+  function railPick(tab: SideTab): void {
+    if ((split ? sideOpen : raised) && side === tab) {
+      if (split) return closeSide();
+      raised = false;
+      return;
+    }
+    slide = true;
+    beforeFile = null;
+    storeOverride(role.slug, tab);
+    side = tab;
+    if (!split) raised = true;
+    else if (!sideOpen) toggleSide();
+    // Into the panel's heading, where Escape closes it and the view is announced.
+    void tick().then(() => document.getElementById("side-title")?.focus());
+  }
+  const rail = $derived(panelTabs({
+    files: shared.length,
+    docs: app.connection?.seatFiles !== undefined,
+    unseen: unseenMedia(session.id),
+    views: viewsFor(session.id).length,
+    browserLive: app.browsers[session.id]?.state === "live",
+    shellLive: terminalFor(app.terminals, session.id)?.exit === null,
+    current: side,
+  }));
   // A raised sheet reaches up to the seat bar: the view switch above it is noise while the sheet is read.
   let body = $state<HTMLDivElement>();
   let sheetTop = $state<number | null>(null);
@@ -246,12 +289,11 @@
     const opening = split ? !sideOpen : !raised;
     if (split) toggleSide();
     else raised = opening;
-    if (opening) void tick().then(() => document.querySelector<HTMLElement>("aside.panel .settings button")?.focus());
+    if (opening) void tick().then(() => document.querySelector<HTMLElement>("aside.panel #side-switch")?.focus());
   }
   const sidebarOpen = $derived(split ? sideOpen : raised);
   $effect(() => {
     seatSidebar.open = sidebarOpen;
-    seatSidebar.count = messages.length;
     seatSidebar.identity = session.identity;
     seatSidebar.toggle = toggleSidebar;
     return () => {
@@ -263,6 +305,13 @@
   function leaveSheet(): void {
     if (!split) raised = false;
   }
+  // Backing out of a page lands on the transcript, not on the sheet it may have been opened from.
+  let closes = untrack(() => pageRef.closes);
+  $effect(() => {
+    if (pageRef.closes === closes) return;
+    closes = pageRef.closes;
+    untrack(leaveSheet);
+  });
   // A question waiting sits at the foot of the terminal, which a raised sheet would cover.
   $effect(() => {
     if (dialogOpen) raised = false;
@@ -275,6 +324,29 @@
     raised = true;
   });
   // A file the seat asked to put in front of Kai opens the Files tab on it, beside the seat or as the sheet (COI-3895).
+  // What the panel showed before a file came up, so closing the preview puts that back (COI-4718).
+  let beforeFile: { tab: SideTab; open: boolean; from: Element | null } | null = null;
+  function bringUpFiles(): void {
+    const open = split ? sideOpen : raised;
+    if (!(open && side === "files")) beforeFile = { tab: side, open, from: document.activeElement };
+    side = "files";
+    sideOpen = true;
+  }
+  function closePreview(): void {
+    const back = beforeFile;
+    beforeFile = null;
+    if (back) side = back.tab;
+    if (split) sideOpen = back?.open ?? false;
+    // Opening a file raises the sheet too, so a window narrowed later must not find it up.
+    raised = !split && (back?.open ?? false);
+    void tick().then(() => {
+      if (back?.from instanceof HTMLElement && back.from !== document.body && back.from.isConnected) back.from.focus();
+      else focusSidebarButton();
+    });
+  }
+  $effect(() => {
+    if (!(split ? sideOpen : raised)) beforeFile = null;
+  });
   // Below the split a question keeps the sheet down, so the file comes up above the card instead.
   let focusFile = $state<{ id: string; n: number } | null>(null);
   let glanceFor = $state<string | null>(null);
@@ -284,12 +356,18 @@
     untrack(() => {
       focusFile = wanted;
       glanceFor = null;
-      side = "files";
-      sideOpen = true;
+      bringUpFiles();
       if (!dialogOpen) raised = true;
       mediaFocused(session.id);
     });
   });
+  // Focus goes to the message box only from the keyboard: on a phone a tap would raise the keys.
+  let chipSaid = $state("");
+  function hideChip(byKeyboard: boolean): void {
+    putChipAway(session.id, shared);
+    chipSaid = "Hidden until the next file. The files stay in Files.";
+    if (byKeyboard) void tick().then(() => body?.querySelector<HTMLElement>("#composer-input")?.focus());
+  }
   // Kai's own tap on a shared file opens it in the Files tab too, as she asked (COI-3896). Below the
   // split a question holds the sheet down, so there it opens full screen instead.
   function openFile(id?: string): void {
@@ -302,9 +380,10 @@
     }
     focusFile = { id: target, n: (focusFile?.n ?? 0) + 1 };
     glanceFor = "";
-    side = "files";
-    sideOpen = true;
+    bringUpFiles();
     raised = true;
+    // Her own tap moves focus into the preview, so Escape closes it instead of leaving the seat (COI-4718).
+    void tick().then(() => body?.querySelector<HTMLElement>(".panel .viewer .close")?.focus());
   }
   // A page the seat asked for opens docked in the Views tab, beside the seat or as the sheet (COI-3905).
   // Below the split a question keeps the sheet down, so a row above the card opens it instead.
@@ -365,7 +444,9 @@
   // The sign-in button sets it and the link spends it, so one tap runs the whole hop to the browser.
   let openWhenLinked = $state(false);
   // The composer holds its send, and focus no longer hides the strip: leaving the field would bring it back and move the card under a tap.
-  const dialogOpen = $derived(!!(ask || choice || login || screenMenu));
+  // The seat's own dialog on screen, which blocks it now. A daemon ask does not (COI-5008).
+  const native = $derived(!!(choice || login || screenMenu));
+  const dialogOpen = $derived(!!ask || native);
   // A menu is on the screen, card or not. The composer never types into it (COI-3689).
   let menuUp = $state(false);
   let menuTimer: ReturnType<typeof setTimeout> | undefined;
@@ -373,16 +454,26 @@
   // A seat that is still starting has printed nothing, so the pane says so instead of sitting empty.
   let blank = $state(true);
   const startingUp = $derived(!!session.starting && blank);
+  // A start held past its grace is parked at a screen, not working, so the composer stops ringing (COI-5394).
+  let clock = $state(Date.now());
+  $effect(() => {
+    if (!session.starting) return;
+    clock = Date.now();
+    const timer = setInterval(() => (clock = Date.now()), 10_000);
+    return () => clearInterval(timer);
+  });
+  const stalled = $derived(stalledAtStart(session, clock));
   // The pane has stopped asking for the screen, so its "has not arrived" takes over from "Starting".
   let overdue = $state(false);
   // Hidden once answered, until the screen shows a different menu.
   let answered = "";
+  let pressed: Choice | null = null;
   // A redraw arrives in pieces, so one frame without the menu is not it closing.
   let hideTimer: ReturnType<typeof setTimeout> | undefined;
   // Whether the last screen read held a menu, so a trace notes only the change.
   let menuSeen = false;
   const HIDE_AFTER_MS = 400;
-  // An answered menu still up this long after the keys went in did not take them, so its card returns.
+  // An answered menu still up this long after the last key went out did not take them, so its card returns.
   const ANSWER_RETURN_MS = 3000;
   let answeredAt = 0;
   let answerTimer: ReturnType<typeof setTimeout> | undefined;
@@ -396,8 +487,24 @@
   // The tabs of a multi-question dialog, and which is current, as the screen shows them.
   let dialogTabs = $state<TabReading | null>(null);
 
+  const isAnswered = (found: Choice): boolean => answered !== "" && (keyOf(found) === answered || (pressed !== null && stillAnswering(pressed, found)));
+
+  // Counted from the last key out, so a slow timer does not spend the wait.
+  function waitForAnswer(): void {
+    answeredAt = performance.now();
+    clearTimeout(answerTimer);
+    answerTimer = setTimeout(() => {
+      if (!lastFound || !isAnswered(lastFound)) return;
+      answered = "";
+      shownKey = keyOf(lastFound);
+      choice = lastFound;
+    }, ANSWER_RETURN_MS);
+  }
+
   function goToTab(index: number): void {
     if (!dialogTabs) return;
+    // The person asked to move, so the question they left may show again.
+    answered = "";
     const chunks = tabKeys(dialogTabs.current, index, dialogTabs.tabs.length);
     // Read now: the seat may be gone from the roster by the time a key is due (COI-3524).
     const id = session.id;
@@ -435,12 +542,10 @@
     clearTimeout(hideTimer);
     hideTimer = undefined;
     const key = keyOf(found);
-    if (key === answered) {
+    if (isAnswered(found)) {
       if (performance.now() < answeredAt + ANSWER_RETURN_MS) return;
       answered = "";
     }
-    // Our own keys redraw the same question while they land: a checkbox ticks, a typed row fills. That is not a new menu.
-    if (performance.now() < holdUntil && found.question === heldQuestion) return;
     if (choice && key !== shownKey && sameCard(choice, found)) followReading(choice, found);
     else if (key !== shownKey) {
       shownKey = key;
@@ -508,29 +613,31 @@
     });
   });
 
-  const KEY_GAP_MS = 150;
+  // On a phone a question takes the whole screen until it is minimized (COI-4955).
+  const questionMemo = $derived.by(() => {
+    if (!phone) return null;
+    if (ask && !askInPanel && !native) return cardMemo(memoKey(askScope(ask.id), choiceFromAsk(ask).options), []);
+    if (!login && !screenMenu && choice) return cardMemo(memoKey(screenScope(session.id), choice.options), tickedRows(choice.options));
+    return null;
+  });
+  const sheet = $derived(questionMemo !== null && !questionMemo.collapsed);
 
-  const HOLD_AFTER_KEYS_MS = 700;
-  let holdUntil = 0;
-  let heldQuestion = "";
+  const KEY_GAP_MS = 150;
 
   function answer(chunks: string[]): void {
     if (!choice) return;
     mark("answer", "screen-card");
     answered = shownKey;
-    answeredAt = performance.now();
-    clearTimeout(answerTimer);
-    answerTimer = setTimeout(() => {
-      if (!lastFound || keyOf(lastFound) !== answered) return;
-      answered = "";
-      shownKey = keyOf(lastFound);
-      choice = lastFound;
-    }, ANSWER_RETURN_MS);
+    pressed = choice;
+    waitForAnswer();
     forgetCardMemos(screenScope(session.id));
-    heldQuestion = choice.question;
-    holdUntil = performance.now() + chunks.length * KEY_GAP_MS + HOLD_AFTER_KEYS_MS;
     const id = session.id;
-    chunks.forEach((chunk, index) => setTimeout(() => app.connection?.input(id, chunk), index * KEY_GAP_MS));
+    chunks.forEach((chunk, index) =>
+      setTimeout(() => {
+        app.connection?.input(id, chunk);
+        if (index === chunks.length - 1) waitForAnswer();
+      }, index * KEY_GAP_MS),
+    );
     choice = null;
     shownKey = "";
   }
@@ -538,10 +645,15 @@
 
 <svelte:window onkeydown={(event) => { findKey(event); escapeKey(event); }} />
 
+{#snippet alsoWaiting()}<AlsoWaiting sessionId={session.id} {sheet} />{/snippet}
+
 <!-- One card for a seat's question: over the terminal below the split, pinned atop the side panel beside it (COI-3865). -->
 {#snippet askCard(ask: Ask)}
   {@const asked = choiceFromAsk(ask)}
+  {#key ask.id}
   <ChoiceCard
+    {sheet}
+    also={alsoWaiting}
     choice={asked}
     memo={cardMemo(memoKey(askScope(ask.id), asked.options), [])}
     identity={session.identity}
@@ -554,18 +666,57 @@
       mark("answer", "daemon-card");
       const reply = askAnswer(ask, picks, text);
       forgetCardMemos(askScope(ask.id));
-      app.connection?.answer(ask.id, reply.picks, reply.text);
+      answerAsk(ask, reply.picks, reply.text);
     }}
     oncancel={() => {
       forgetCardMemos(askScope(ask.id));
       app.connection?.cancelAsk(ask.id);
     }}
   />
+  {/key}
 {/snippet}
 
-{#snippet seatSettings()}
-  <SeatSettings {session} {phone} sheet={!split} {findChord} onfind={find} onleave={leaveSheet} />
-  <SeatInfo {session} />
+<!-- The same card in the transcript, for a question not yet opened (COI-5442). -->
+{#snippet inlineAsk(each: Ask)}
+  {@const asked = choiceFromAsk(each)}
+  <div class="asking" data-card="inline">
+    <ChoiceCard
+      choice={asked}
+      memo={cardMemo(memoKey(askScope(each.id), asked.options), [])}
+      identity={session.identity}
+      locked={!app.typing.allowed || reconnecting()}
+      lockedLabel={reconnecting() ? "Reconnecting" : "Read only"}
+      cancelLocked={needsPasskey(app.typing) || reconnecting()}
+      onanswer={(picks, text) => {
+        mark("answer", "daemon-inline");
+        const reply = askAnswer(each, picks, text);
+        forgetCardMemos(askScope(each.id));
+        answerAsk(each, reply.picks, reply.text);
+      }}
+      oncancel={() => {
+        forgetCardMemos(askScope(each.id));
+        app.connection?.cancelAsk(each.id);
+      }}
+    />
+  </div>
+{/snippet}
+
+<!-- Questions that ended, then those still waiting, each from the time it happened. -->
+{#snippet transcriptExtra(from: number, to: number)}
+  {#each askedBefore.filter((done) => done.at >= from && done.at < to) as done (done.ask.id)}
+    <AskedRow {done} identity={session.identity} />
+  {/each}
+  {#if to === Infinity}
+    {#each waiting as each (each.id)}{@render inlineAsk(each)}{/each}
+  {/if}
+{/snippet}
+
+{#snippet menuRows(done: () => void)}
+  <SeatSettings {session} {phone} inline sheet={!split} onleave={leaveSheet} ondone={done} />
+{/snippet}
+
+{#snippet seatActions()}
+  <SeatSettings bind:this={seatSettings} {session} {phone} rail={!phone} sheet={!split} {findChord} onfind={find} onleave={leaveSheet} />
 {/snippet}
 
 {#snippet sideQuestion()}
@@ -575,59 +726,47 @@
 {/snippet}
 
 <section class="session" style:--accent={role.color}>
-  {#if app.placement?.session === session.id}
-    <!-- A seat started with no host picked names the host it landed on (COI-4101). -->
-    <p class="placed" role="status">{app.placement.text}</p>
-  {/if}
-  <header class:folded={phone}>
-    {#if !phone}<Creature role={role.slug} color={role.color} size={40} />{/if}
-    <div class="name-block">
-      <h1 class:visually-hidden={phone}>{session.identity}</h1>
-      {#if !phone && session.activity}
-        {@const flag = activityFlag(session.activity, now, session.stateSince)}
-        <p class="activity" data-stale={flag !== ""} title={flag ? `${session.activity.text} (set ${flag})` : session.activity.text}>
-          <span class="line">{session.activity.text}</span>
-          {#if flag}<span class="age">{flag}</span>{/if}
-        </p>
+  <div bind:this={body} class="body" class:wide class:away={split && !sideOpen} class:railed={!phone} data-reading={layout.reading && !split} data-keyboard={keyboard} style:--side={sideWidth ? `${sideWidth}px` : undefined} style:--sheet-top={sheetTop === null ? undefined : `${sheetTop}px`}>
+    <div class="work" data-slides>
+      <LinkBanner />
+      {#if app.placement?.session === session.id}
+        <!-- A seat started with no host picked names the host it landed on (COI-4101). -->
+        <p class="placed" role="status">{app.placement.text}</p>
       {/if}
-    </div>
-    {#if !phone}
-      <span class="role">{[role.displayName, session.seat, sessionCode(session)].filter(Boolean).join(" // ")}</span>
-    {/if}
-    <!-- Every seat setting sits in the sidebar this opens. A phone's button is in its bar (COI-4088). -->
-    {#if !phone}<SidebarToggle />{/if}
-    <!-- A phone asks Close in a sheet, with Keep under the thumb (COI-3913). -->
-    {#if phone}<CloseSheet {session} />{/if}
-    {#if session.degraded.length}
-      <p class="degraded">Started without {session.degraded.join(", ")}. agent-compose skipped these steps at launch, so this seat may be missing what they set up.</p>
-    {/if}
-  </header>
-  <!-- The rule under the header grows while anything in this seat's view is still loading (COI-4104). A phone folds the header away, so it has no rule. -->
-  {#if !phone}<Vine seed={spotSeed(2)} shape="rule" sides="start" growing={waits.count > 0} counted={false} />{/if}
-  <div bind:this={body} class="body" class:wide class:away={split && !sideOpen} data-reading={layout.reading && !split} data-keyboard={keyboard} style:--side={sideWidth ? `${sideWidth}px` : undefined} style:--sheet-top={sheetTop === null ? undefined : `${sheetTop}px`}>
-    <div class="work">
+      <!-- The left sidebar says which seat this is, so the band is the canopy's, and the notices sit inside it (COI-5263). -->
+      <header class:folded={phone} class:banded={!phone}>
+        {#if !phone}<NoticeStack band />{/if}
+        <h1 class="visually-hidden">{session.identity}</h1>
+        <!-- A phone asks Close in a sheet, with Keep under the thumb (COI-3913). -->
+        {#if phone}<CloseSheet {session} />{/if}
+        {#if session.degraded.length}
+          <p class="degraded">Started without {session.degraded.join(", ")}. agent-compose skipped these steps at launch, so this seat may be missing what they set up.</p>
+        {/if}
+      </header>
+      <!-- The rule under the header grows while anything in this seat's view is still loading (COI-4104). A phone folds the header away, so it has no rule. -->
+      {#if !phone}<Vine seed={spotSeed(2)} shape="rule" sides="start" growing={waits.count > 0} counted={false} />{/if}
       {#if app.connection}
         {#key session.id}
           <!-- The card overlays the terminal so it never resizes it, which would make the harness redraw its menu. -->
-          <div class="screen" data-link={app.link.state} data-chip={shared.length > 0 ? "" : undefined}>
+          <div class="screen" data-link={app.link.state}>
             {#if transcripts && fallback}<p class="fallback" role="status">{refusalText(fallback)} Showing the screen.</p>{/if}
             <div class="stage">
-              <div class="rawscreen" inert={!showRaw} aria-hidden={!showRaw}>
+              <div class="rawscreen" inert={!showRaw || sheet} aria-hidden={!showRaw}>
                 <Terminal bind:this={seatTerminal} connection={app.connection} sessionId={session.id} label={session.identity} accent={role.color} {messages} {colorOf} onscreen={readScreen} hushed={startingUp} onoverdue={(next) => (overdue = next)} onwrap={(next) => (wrapping = next)} cropHarness covered={!!((ask && !askInPanel) || choice || login || screenMenu)} locked={!app.typing.allowed || reconnecting()} />
               </div>
               {#if transcripts && (!showRaw || emptyFocus)}
                 <!-- An empty Focus keeps reading out of sight, so the first row brings it back. -->
-                <div class="transcript-slot" class:away={emptyFocus} inert={emptyFocus}>
-                  <Transcript bind:this={seatTranscript} channel={transcripts} sessionId={session.id} hostId={app.selectedHostId ?? ""} restore={app.typing.allowed} level={view.level} marker={!hasRead} seat={{ role: role.slug, identity: session.identity, color: role.color }} {colorOf} onread={() => (hasRead = true)} onrefused={(reason) => (fallback = reason)} onmedia={openFile} onrows={(count) => (rowCount = count)} />
+                <div class="transcript-slot" class:away={emptyFocus} class:under={sheet} inert={emptyFocus || sheet}>
+                  <Transcript bind:this={seatTranscript} channel={transcripts} sessionId={session.id} hostId={app.selectedHostId ?? ""} restore={app.typing.allowed} level={view.level} marker={!hasRead} seat={{ role: role.slug, identity: session.identity, color: role.color }} {colorOf} onread={() => (hasRead = true)} onrefused={(reason) => (fallback = reason)} onmedia={openFile} onrows={(count) => (rowCount = count)} extra={transcriptExtra} extraCount={askedBefore.length + waiting.length} />
                 </div>
               {/if}
             </div>
             {#if startingUp && !overdue}
               <div class="starting" role="status"><p>Starting {session.identity}{session.seat ? ` on ${session.seat}` : ""}. Its first screen shows here as soon as {session.seat || "it"} has opened.</p><Vine seed={4110} shape="sprig" growing /></div>
             {/if}
-            {#if ask && !askInPanel}
+            {#if ask && !askInPanel && !native}
               {#key ask.id}
-                <div class="overlay" data-card="daemon" data-glance={glance || !!glancePage}>
+                <div class="overlay" data-card="daemon" data-glance={glance || !!glancePage} data-sheet={sheet} role={sheet ? "dialog" : undefined} aria-label={sheet ? `${session.identity} is asking` : undefined} use:fitsViewport={sheet}>
                   {#if glancePage}
                     <button type="button" class="page-glance" onclick={() => openPage(glancePage.id)}>
                       <span class="label">{session.identity} is asking about a page</span>
@@ -637,7 +776,7 @@
                   {/if}
                   {#if glance && app.connection?.media}
                     <div class="glance">
-                      <MediaViewer docked bare channel={app.connection.media} items={shared} seat={session.identity} label={`${session.identity} is asking about this`} focus={focusFile} onclose={() => {}} onseen={() => markMediaSeen(session.id)} onpopout={(id) => { viewFrom = id; viewing = true; }} />
+                      <MediaViewer docked bare channel={app.connection.media} items={shared} seat={session.identity} label={`${session.identity} is asking about this`} focus={focusFile} onclose={() => (glanceFor = "")} onseen={() => markMediaSeen(session.id)} onpopout={(id) => { viewFrom = id; viewing = true; }} />
                     </div>
                   {/if}
                   {@render askCard(ask)}
@@ -682,27 +821,31 @@
             {:else if choice}
               {@const current = choice}
               {#key shownKey}
-                <div class="overlay" data-card="screen">
-                  <ChoiceCard choice={current} tabs={dialogTabs} ontab={goToTab} onmove={() => app.connection?.input(session.id, "\x1b[B")} onpreview={(index) => press(keysToPreview(current, index))} memo={cardMemo(memoKey(screenScope(session.id), current?.options ?? []), tickedRows(current?.options ?? []))} identity={session.identity} locked={!app.typing.allowed || reconnecting()} lockedLabel={reconnecting() ? "Reconnecting" : "Read only"} onanswer={(picks, text, note) => answer(current.multi ? keysForPicks(current, picks, text) : keysFor(current, picks[0] ?? 0, text, note))} oncancel={() => answer(CANCEL)} />
+                <div class="overlay" data-card="screen" data-sheet={sheet} role={sheet ? "dialog" : undefined} aria-label={sheet ? `${session.identity} is asking` : undefined} use:fitsViewport={sheet}>
+                  <ChoiceCard {sheet} also={alsoWaiting} choice={current} tabs={dialogTabs} ontab={goToTab} onmove={() => app.connection?.input(session.id, "\x1b[B")} onpreview={(index) => press(keysToPreview(current, index))} memo={cardMemo(memoKey(screenScope(session.id), current?.options ?? []), tickedRows(current?.options ?? []))} identity={session.identity} locked={!app.typing.allowed || reconnecting()} lockedLabel={reconnecting() ? "Reconnecting" : "Read only"} onanswer={(picks, text, note) => answer(current.multi ? keysForPicks(current, picks, text) : keysFor(current, picks[0] ?? 0, text, note))} oncancel={() => answer(CANCEL)} />
                 </div>
               {/key}
-            {/if}
-            {#if shared.length > 0}
-              <div class="chip-dock">
-                <MediaChip seat={session.identity} items={shared} unseen={unseenMedia(session.id)} channel={app.typing.allowed ? app.connection?.media : undefined} onopen={() => openFile()} />
-              </div>
             {/if}
           </div>
           {#if pointers.length}<RelayNotice {pointers} />{/if}
           {#if viewing && app.connection?.media}
             <MediaViewer channel={app.connection.media} items={shared} startId={viewFrom} seat={session.identity} onclose={() => (viewing = false)} onseen={() => markMediaSeen(session.id)} />
           {/if}
+          <!-- Out of reach while a question has the screen. -->
+          <div class="behind" inert={sheet}>
           {#if app.inputNotice}
             <p class="input-notice" role="alert">
               <span>{app.inputNotice}</span>
-              <button type="button" aria-label="Dismiss" use:tip={"Dismiss"} onclick={() => (app.inputNotice = "")}><Icon name="close" /></button>
+              <button type="button" class="icon-button outlined" aria-label="Dismiss" use:tip={"Dismiss"} onclick={() => (app.inputNotice = "")}><Icon name="close" /></button>
             </p>
           {/if}
+          {#if shared.length > 0 && !chipPutAway(session.id, shared)}
+            <div class="chip-row">
+              <MediaChip seat={session.identity} items={shared} unseen={unseenMedia(session.id)} channel={app.typing.allowed ? app.connection?.media : undefined} onopen={() => openFile()} ondismiss={hideChip} />
+            </div>
+          {/if}
+          <p class="visually-hidden" role="status">{chipSaid}</p>
+          <SeatDrafts {session} />
           <Composer
             connection={app.connection}
             {session}
@@ -710,8 +853,8 @@
             typing={app.typing}
             refusedAt={app.inputLockedAt[session.id] ?? 0}
             offline={reconnecting()}
-            dialogOpen={dialogOpen || menuUp}
-            enterOnly={!ask && !!choice?.waiting}
+            dialogOpen={native || menuUp}
+            enterOnly={!!choice?.waiting}
             reading={layout.reading}
             draft={app.drafts[session.id] ?? loadDraft(draftKey(app.selectedHostId ?? "", session.id))}
             ondraft={(text) => {
@@ -731,35 +874,32 @@
             onimages={(files) => saveDraftImages(draftKey(app.selectedHostId ?? "", session.id), files)}
             onsent={() => (app.inputNotice = "")}
             onfocuschange={(focused) => (app.composing = focused)}
-            place={placeNow()}
-            working={session.state === "working" && !blank}
-            busy={session.state === "working"}
+            place={noticePlace()}
+            working={session.state === "working" && !blank && !stalled}
+            busy={session.state === "working" && !stalled}
             hostId={app.selectedHostId ?? ""}
-            pending={{ note: (id, text, images, paths, sendId) => notePending(cacheKey(app.selectedHostId ?? "", id), text, Date.now(), images, paths, sendId), cancel: cancelPending }}
+            pending={{ note: (id, text, images, paths, sendId, inputBase) => notePending(cacheKey(app.selectedHostId ?? "", id), text, Date.now(), images, paths, sendId, inputBase), cancel: cancelPending }}
           />
           <!-- Gives way to the keyboard, so the pin never takes the terminal's last lines. -->
           {#if narrow && !layout.reading && showRaw}<LastReply {session} connection={app.connection} hidden={app.composing} />{/if}
+          </div>
         {/key}
       {/if}
     </div>
     {#if !split || sideOpen}
       <SplitHandle onchange={resize} onreset={() => resize(null)} />
-      <SidePanel {session} {messages} selfRole={role.slug} {colorOf} accent={role.color} bind:tab={side} bind:open={raised} onpick={(tab) => storeOverride(role.slug, tab)} onclose={split ? closeSide : undefined} {focusFile} {focusPage} settings={seatSettings} question={askInPanel && ask ? sideQuestion : undefined} onpopout={(id) => { viewFrom = id; viewing = true; }} />
+      <SidePanel {session} accent={role.color} bind:tab={side} bind:open={raised} onpick={(tab) => { beforeFile = null; storeOverride(role.slug, tab); }} onclose={split ? closeSide : undefined} {focusFile} {focusPage} actions={phone ? seatActions : undefined} rail={!phone} {slide} onfind={() => seatSettings?.find()} seatRows={phone ? menuRows : undefined} question={askInPanel && ask ? sideQuestion : undefined} onpopout={(id) => { viewFrom = id; viewing = true; }} onclosepreview={closePreview} />
     {/if}
   </div>
+  <!-- A phone has no width for a column of buttons: its one button in the seat bar raises the sheet. -->
+  {#if !phone}
+    <SideRail identity={session.identity} tabs={rail} current={side} open={sidebarOpen} onpick={railPick} onfind={() => seatSettings?.find()} onmore={() => seatSettings?.more()} actions={seatActions} />
+  {/if}
 </section>
 
 <style>
-  .session { flex: 1; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+  .session { flex: 1; display: flex; min-width: 0; min-height: 0; }
   header { flex: none; min-height: 64px; padding: 8px 24px; display: flex; align-items: center; gap: 8px 14px; flex-wrap: wrap; border-bottom: 1px solid var(--control-line); background: var(--ground); }
-  h1 { margin: 0; font-family: var(--font-display); font-weight: 600; font-size: 22px; }
-  .name-block { display: flex; flex-direction: column; min-width: 0; max-width: 460px; }
-  .activity { display: flex; gap: 8px; margin: 0; font-size: 13px; line-height: 1.3; color: var(--text-soft); }
-  .activity .line { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .activity .age { flex: none; color: var(--muted); }
-  .activity[data-stale="true"] .line { color: var(--muted); }
-  /* The role is the last thing in the row, so it pushes the sidebar button to the right edge. */
-  .role { margin-right: auto; font-size: 14px; color: color-mix(in srgb, var(--accent) 55%, white); }
   .degraded { flex-basis: 100%; margin: 0; padding: 6px 10px; border-radius: 6px; border: 1px solid var(--warn); background: var(--warn-fill); color: var(--warn-text); font-size: 13px; }
   .placed { flex: none; margin: 0; padding: 6px clamp(12px, 3vw, 24px); color: var(--muted); font: 400 13px var(--font-body); }
   .work { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
@@ -769,15 +909,18 @@
   .rawscreen { flex: 1 1 auto; display: flex; flex-direction: column; min-height: 0; isolation: isolate; }
   .transcript-slot { display: contents; }
   .transcript-slot.away { display: none; }
+  /* Not drawn under a sheet. It stays mounted, so minimizing lands where reading was. */
+  .transcript-slot.under { visibility: hidden; }
+  .behind { display: contents; }
   .fallback { margin: 0; padding: 6px 12px; border-bottom: 1px solid var(--warn-line); background: var(--warn-fill); color: var(--warn-text); font-size: 13px; }
   .screen[data-link="reconnecting"] :global(.xterm) { filter: grayscale(1); opacity: 0.7; }
   .input-notice { margin: 0; padding: 8px 12px; display: flex; align-items: center; justify-content: space-between; gap: 8px 12px; flex-wrap: wrap; border-top: 1px solid var(--danger); background: var(--danger-fill); color: var(--danger-text); font-size: 14px; }
-  .input-notice button { flex: none; width: 44px; height: 44px; padding: 0; display: inline-flex; align-items: center; justify-content: center; border-radius: 8px; border: 1px solid var(--danger); background: transparent; color: var(--danger-text); }
+  .input-notice button { border-color: var(--danger); color: var(--danger-text); }
   .starting { position: absolute; inset: 0; margin: 0; padding: 24px; display: grid; place-content: center; justify-items: center; gap: 10px; text-align: center; color: var(--muted); pointer-events: none; }
   .starting p { margin: 0; }
   /* Shared files, as a chip at the transcript's bottom right, under the cards (COI-3896). */
-  .chip-dock { position: absolute; z-index: 4; right: calc(var(--safe-right) + 12px); bottom: 12px; }
-  .screen[data-chip] { --chip-room: 56px; }
+  .chip-row { flex: none; display: flex; justify-content: flex-end; padding: 6px calc(var(--safe-right) + 12px) 4px 12px; background: var(--terminal); }
+  .asking { margin: 8px 0; }
   .overlay { position: absolute; z-index: 5; left: 0; right: 0; bottom: 0; max-height: 92%; display: flex; flex-direction: column; justify-content: flex-end; padding-bottom: 10px; background: linear-gradient(to top, var(--terminal) 70%, transparent); }
   /* The file a seat is asking about sits above its question, so both are on a phone's screen at once (COI-3895). */
   .overlay[data-glance="true"] { max-height: 100%; background: var(--terminal); }
@@ -789,10 +932,15 @@
   .page-glance:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
   .glance { flex: 0 1 auto; height: clamp(140px, 38vh, 340px); min-height: 112px; display: flex; flex-direction: column; padding: 0 12px; }
   .overlay[data-glance="true"] > :global(:not(.glance)) { flex-shrink: 0; }
-  .body { --side: 360px; --strip: var(--bottom-clear); flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) 12px var(--side); min-height: 0; }
+  /* Positioned, so a tablet's drawer opens from the rail's edge. */
+  .body.railed { position: relative; }
+  /* The sidebars run under the build stamp's row, and everything in them and between them clears it. */
+  .body.railed .work, .body.railed :global(.panel) { padding-top: var(--top-clear); }
+  .body { --side: 360px; --strip: var(--bottom-clear); flex: 1; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr) 12px var(--side); min-height: 0; }
   .body.wide { --side: minmax(360px, 50%); }
   .body.away { grid-template-columns: minmax(0, 1fr); }
   .body :global(.panel) { border-left: none; }
+  header.banded { position: relative; }
   header.folded { min-height: 0; padding: 0; border-bottom-width: 2px; }
   /* A phone: the seat's name and state on one row, its role and context on the next, so the header does not cost the terminal a third of the screen. */
   @media (max-width: 720px) {
@@ -809,6 +957,10 @@
   @media (max-width: 480px) {
     .overlay > :global(.card) { margin-inline: 0; border-inline-width: 0; border-radius: 0; }
   }
+  /* After the phone rules, whose heights it replaces. */
+  .overlay[data-sheet="true"] { position: fixed; z-index: 50; top: 0; bottom: auto; height: 100%; max-height: none; justify-content: flex-start; padding: var(--top-clear) var(--safe-right) var(--bottom-clear) var(--safe-left); background: var(--raised); box-sizing: border-box; }
+  /* With a file shown above it, the question still scrolls inside the screen. */
+  .overlay[data-sheet="true"][data-glance] > :global(.card) { flex-shrink: 1; }
   @media (max-width: 1000px) {
     /* The sheet floats over this row, so the strip's height stays clear of the composer and the terminal never resizes as it rises. */
     .body, .body.wide { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(320px, 1fr); padding-bottom: var(--strip); min-height: calc(320px + var(--strip)); }

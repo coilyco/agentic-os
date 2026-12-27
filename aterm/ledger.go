@@ -47,7 +47,7 @@ type ledgerEntry struct {
 	Reopened *time.Time `json:"reopened,omitempty"`
 	// Dismissed is when Treehouse took this record off the dead list, leaving it resumable.
 	Dismissed *time.Time `json:"dismissed,omitempty"`
-	// path is the file readLedger found it in, not always the name's own (COI-4105).
+	// path is the file readLedger found it in, not always the name's own.
 	path string
 }
 
@@ -70,7 +70,7 @@ func defaultLedgerDir() string {
 var ledgerGuard func(dir string) error
 
 // file is where the record lives: under its name, unless that file holds another
-// session, which a reused name never overwrites (COI-4105).
+// session, which a reused name never overwrites.
 func (e ledgerEntry) file(dir string) string {
 	own := filepath.Join(dir, fileStem(e.Name)+"-"+sessionRef(e.Name, e.Started)+".json")
 	if _, err := os.Stat(own); err == nil {

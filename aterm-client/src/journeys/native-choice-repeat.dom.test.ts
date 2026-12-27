@@ -1,4 +1,4 @@
-// COI-4462: Claude Code 2.1.341's three-question dialog on the card. Each question is
+// Claude Code 2.1.341's three-question dialog on the card. Each question is
 // asked once, and one tap or one Cancel ends it. The scene draws the real captures.
 import { afterEach, expect, it } from "vitest";
 import { ClaudeAsk341, TRIO } from "../testing/scenes.ts";
@@ -81,4 +81,43 @@ it("ends the card with one Cancel", async () => {
   expect(card()).toBeNull();
   expect(dialog.phase).toBe("cancelled");
   expect(seen).toEqual(["colour"]);
+}, 20_000);
+
+// a filled typed row reads as a new menu, so only the wait keeps the card away.
+/** Opens the rivers question, with every later key landing through `link`. */
+async function toTypedRow(link: (land: () => void, data: string) => void) {
+  const { dialog } = await open();
+  fireEvent.click(await button(/Purple/, "Purple"));
+  await asking(/river on the sample map/);
+  const land = dialog.input.bind(dialog);
+  dialog.input = (data) => {
+    link(() => void (land(data) && bed.mock.setScene(imp, dialog)), data);
+    return false;
+  };
+  fireEvent.click(await button(/something else/i, "the typed row"));
+  const box = await until(() => card() && (within(card()!).queryByRole("textbox") as HTMLInputElement | null), "a text box");
+  fireEvent.input(box, { target: { value: "both, later" } });
+  fireEvent.submit(box.closest("form")!);
+  return dialog;
+}
+
+it("keeps a typed answer's card away while a slow link draws the keys", async () => {
+  const dialog = await toTypedRow((land) => void setTimeout(land, 1500));
+  const returned: string[] = [];
+  watch = new MutationObserver(() => {
+    if (/river/.test(heading())) returned.push(heading());
+  });
+  await until(() => !card(), "the card to go");
+  watch.observe(document.body, { subtree: true, childList: true, characterData: true });
+  await asking(/airship/);
+  expect(returned, "the answered question came back").toEqual([]);
+  expect(dialog.answers.slice(0, 2)).toEqual(["Purple", "both, later"]);
+}, 20_000);
+
+it("brings the card back when the typed answer's Enter never lands", async () => {
+  await toTypedRow((land, data) => void (data === "\r" || land()));
+  await until(() => !card(), "the card to go");
+  await pause(3500);
+  expect(heading()).toMatch(/river/);
+  expect(within(card()!).getByRole("button", { name: /both, later/ })).toBeTruthy();
 }, 20_000);

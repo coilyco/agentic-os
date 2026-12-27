@@ -1,10 +1,10 @@
-// COI-3458: files a seat shares open in a viewer over the seat, as a sequence, with a
+// files a seat shares open in a viewer over the seat, as a sequence, with a
 // fallback for what the client cannot show. The host's `media` frames are scripted here.
 // Decoded size, where things sit, 44px targets and a real video's metadata are the
 // engine's, and so are not here. Chunked reads are checked through the Download button.
 import { readFileSync } from "node:fs";
 import { afterEach, expect, it } from "vitest";
-import { fireEvent, pause, screen, SEATS, startBed, until, within, type Bed, type Device } from "./bed.ts";
+import { fireEvent, openCard, pause, screen, SEATS, startBed, type Bed, type Device, until, within } from "./bed.ts";
 
 let bed: Bed;
 afterEach(async () => {
@@ -239,8 +239,41 @@ it("opens a tapped file full screen on a phone while a question holds the sheet 
   await bed.openSeat(SEATS.imp);
   const picture = await until(() => within(transcript()).queryByRole("button", { name: /^Open frame1\.png/ }), "the picture");
   bed.mock.push({ type: "ask", ask: { id: "q1", session: imp, header: "Pick", question: "Use this banner?", options: [{ label: "Yes", description: "" }, { label: "No", description: "" }], allow_other: false, multi: false } });
+  await openCard();
   await until(() => screen.queryByText("Use this banner?"), "the question");
   fireEvent.click(picture);
   await until(viewer, "the viewer");
   await until(() => inViewer().queryByRole("img", { name: "frame1.png" }), "the picture in the viewer");
+});
+
+// every preview has a way out, and Escape closes it, not the seat.
+it.each(["desktop", "phone"] as const)("closes the preview a tap opened, by its Close button and by Escape, on a %s", async (device) => {
+  await start(device);
+  bed.mock.shareMedia(imp, frame(1));
+  const shut = () => until(() => !docked(), "the preview to close");
+  fireEvent.click(await until(chip, "the chip"));
+  const close = await until(() => docked() && within(docked()!).queryByRole("button", { name: "Close preview" }), "Close");
+  await until(() => document.activeElement === close, "focus in the preview");
+  fireEvent.click(close as HTMLElement);
+  await shut();
+  fireEvent.click(await until(chip, "the chip again"));
+  await until(() => document.activeElement?.getAttribute("aria-label") === "Close preview", "focus in the preview again");
+  fireEvent.keyDown(document.activeElement!, { key: "Escape" });
+  await shut();
+  expect(chip()).not.toBeNull();
+});
+
+it("closes the viewer on a tap around the file, and on Escape with focus dropped", async () => {
+  await start();
+  bed.mock.shareMedia(imp, frame(1));
+  await openViewer();
+  const image = await until(() => inViewer().queryByRole("img", { name: "frame1.png" }), "the picture");
+  fireEvent.click(image);
+  expect(viewer()).not.toBeNull();
+  fireEvent.click(image.parentElement!);
+  await until(() => !viewer(), "the tap to close it");
+  fireEvent.click(within(docked()!).getByRole("button", { name: /^Pop out / }));
+  await until(viewer, "the viewer again");
+  fireEvent.keyDown(document.body, { key: "Escape" });
+  await until(() => !viewer(), "Escape to close it");
 });

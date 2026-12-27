@@ -9,6 +9,7 @@ import (
 	"mime"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -168,6 +169,41 @@ func TestPublishPageSendsAFileOrADirectoryAsTheDaemon(t *testing.T) {
 	if len(pages.pages) != 0 {
 		t.Fatalf("remove left %v", pages.pages)
 	}
+	_, err = r.call(s, frame{Type: "page_remove", PageID: "pg_abcdefghijklmnopqrst"})
+	if err == nil || !strings.Contains(err.Error(), "on the host that hosts it") {
+		t.Fatalf("a missing page should say where a hosted one is removed: %v", err)
+	}
+}
+
+// COI-4677: a seat with no way to write a file sends the page in the call.
+func TestPublishPageTakesAnInlinePage(t *testing.T) {
+	r, pages := pagesRig(t)
+	s, cwd := r.seat("eng-platform-test")
+	reply, err := r.call(s, frame{Type: "page_publish", Title: "Inline", HTML: "<h1>no file</h1>"})
+	if err != nil || reply.Page == nil {
+		t.Fatalf("publish inline: %+v %v", reply, err)
+	}
+	if got := pages.pages[reply.Page.Page]; got["index.html"] != "<h1>no file</h1>" || len(got) != 1 {
+		t.Fatalf("an inline page is sent as index.html: %v", got)
+	}
+
+	file := filepath.Join(cwd, "p.html")
+	if err := os.WriteFile(file, []byte("<p>f</p>"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for name, c := range map[string]struct {
+		request frame
+		reason  string
+	}{
+		"both":      {frame{Type: "page_publish", Title: "T", Path: file, HTML: "<p>i</p>"}, ""},
+		"neither":   {frame{Type: "page_publish", Title: "T"}, ""},
+		"too large": {frame{Type: "page_publish", Title: "T", HTML: strings.Repeat("x", maxInlinePage+1)}, reasonTooLarge},
+		"a token":   {frame{Type: "page_publish", Title: "T", HTML: "<p>" + s.token + "</p>"}, reasonSecretInPage},
+	} {
+		if reply, err := r.call(s, c.request); err == nil || reply.Reason != c.reason {
+			t.Fatalf("%s: %+v %v", name, reply, err)
+		}
+	}
 }
 
 func TestPublishPageRefusesWhatShouldNotLeaveTheHost(t *testing.T) {
@@ -237,5 +273,58 @@ func TestPagesNeedAConfiguredHostAndALiveSeat(t *testing.T) {
 	}
 	if _, err := newPagesClient("http://pages.example", nil); err == nil {
 		t.Fatal("a plain-http pages host was accepted")
+	}
+}
+
+// COI-4648: each page has its URL, and only a coordinator's new page pings.
+func TestACoordinatorsNewPagePingsAndEveryPageHasItsURL(t *testing.T) {
+	r, _ := pagesRig(t)
+	r.d.roster = flaggedRoster(t, "eng-platform")
+	link, err := url.Parse("https://client.example/aterm/")
+	if err != nil {
+		t.Fatal(err)
+	}
+	r.d.pageLink = link
+	brokered := make(chan waitEvent, 8)
+	r.d.local().brokerEvent = func(e waitEvent) { brokered <- e }
+	worker, workerDir := r.seat("scientist-test")
+	boss, bossDir := r.seat("eng-platform-test")
+	boss.role = "eng-platform"
+	publish := func(s *ptySession, cwd, page string) frame {
+		t.Helper()
+		path := filepath.Join(cwd, "answer.html")
+		if err := os.WriteFile(path, []byte("<h1>one</h1>"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		reply, err := r.call(s, frame{Type: "page_publish", Title: "Grading", Path: path, PageID: page})
+		if err != nil || reply.Page == nil {
+			t.Fatalf("publish: %+v %v", reply, err)
+		}
+		return reply
+	}
+	quiet := func(step string) {
+		t.Helper()
+		select {
+		case got := <-brokered:
+			t.Fatalf("%s pinged: %+v", step, got)
+		case <-time.After(200 * time.Millisecond):
+		}
+	}
+
+	const want = "https://client.example/aterm/p/pg_abcdefghijklmnopqrst"
+	if got := publish(worker, workerDir, "").Page.URL; got != want {
+		t.Fatalf("url = %q, want %q", got, want)
+	}
+	quiet("a worker seat's page")
+	publish(boss, bossDir, "pg_abcdefghijklmnopqrst")
+	quiet("a replaced page")
+	publish(boss, bossDir, "")
+	select {
+	case got := <-brokered:
+		if got.Kind != "notify" || got.Title != "Grading" || got.Page != "pg_abcdefghijklmnopqrst" {
+			t.Fatalf("event = %+v", got)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("the coordinator's new page pinged nobody")
 	}
 }

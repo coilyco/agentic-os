@@ -1,38 +1,76 @@
 <script lang="ts">
+  import { daemonsOf, machineRows, routeOf, type MachineRow } from "../lib/machine-rows";
+  import { atPrompt, machineKey, otherSeats, withoutHidden } from "../lib/machine-seats";
+  import { hasOtherMachines, machineSections, type MachineSection } from "../lib/machine-pins";
+  import { machinePins, toggleMachinePin } from "../lib/machine-pins.svelte";
+  import MachineFold from "./MachineFold.svelte";
+  import RemoteSeats from "./RemoteSeats.svelte";
   import { onMount } from "svelte";
-  import ByCoilyco from "./ByCoilyco.svelte";
+  import Wordmark from "./Wordmark.svelte";
   import CloseNote from "./CloseNote.svelte";
   import CloseSeat from "./CloseSeat.svelte";
   import Creature from "./Creature.svelte";
   import EmptyCanopy from "./EmptyCanopy.svelte";
+  import { canopy } from "../lib/theme.svelte";
   import Icon from "./Icon.svelte";
   import HostedPagesList from "./HostedPagesList.svelte";
   import PagesList from "./PagesList.svelte";
   import SeatSearch from "./SeatSearch.svelte";
-  import { app, askLineFor, openByPerson, openConfiguration, openPage, openSettings, pinnedNow, reconnecting, reopenDead, dismissDead, seatsOverview, selectedHost, showAllRoles, showLogo } from "../lib/app.svelte";
-  import { deadDetail } from "../lib/dead-seats";
-  import { pageRows } from "../lib/artifact-pages";
-  import { ageText } from "../lib/age";
+  import Widgets from "./Widgets.svelte";
+  import { app, askLineFor, openByPerson, openConfiguration, openSeatOn, openSettings, pinnedNow, seatsOverview, selectedHost, showAllRoles, showLogo } from "../lib/app.svelte";
+  import { ageText, stalledAtStart, stalledText } from "../lib/age";
   import { limitText } from "../lib/usage-limit";
   import { groupOf, type StateKey } from "../lib/overview";
   import type { Session } from "../lib/protocol";
   import { tip } from "../lib/tip";
   import { activityFlag } from "../lib/seat-activity";
+  import { seatSummary, type Summary } from "../lib/seat-summary";
+  import SeatCard from "./SeatCard.svelte";
   import { orderSessions, roleFor, sessionLabel, splitSessions } from "../lib/sessions";
 
-  // Where the app rests (COI-3518): every seat, sorted by what it wants of Kai. The host is a label.
+  // Where the app rests: every seat, sorted by what it wants of Kai. The host is a label.
   const host = $derived(selectedHost());
-  // Shared with keyboard paging, so the two orders never drift (COI-3946).
-  const view = $derived(seatsOverview());
+  const machine = $derived(machineRows(app.hosts, app.attachedHostId, app.selectedHostId).find((row) => row.host.id === host?.id));
+  // A phone has no sidebar list beside this, so other machines' seats are listed here.
+  const others = $derived(withoutHidden(otherSeats(machineRows(app.hosts, app.attachedHostId, app.selectedHostId), app.attachedHostId), app.hiddenRoles).groups);
+  // Times count up on their own, so the rows are redrawn every ten seconds.
+  let now = $state(Date.now());
+  $effect(() => {
+    const timer = setInterval(() => (now = Date.now()), 10_000);
+    return () => clearInterval(timer);
+  });
+  // Shared with keyboard paging, so the two orders never drift.
+  const view = $derived(seatsOverview(now));
   const needs = $derived(view.needs);
   const split = $derived(view.split);
-  // A pinned row still says what its seat wants of Kai (COI-3908).
+  // A pinned row still says what its seat wants of Kai.
   const context = $derived(view.context);
   const groups = $derived(view.groups);
+  // The attached machine's other daemons list under this page's own name for it.
+  const here = $derived(machineRows(app.hosts, app.attachedHostId, app.selectedHostId).find((row) => row.ids.includes(app.attachedHostId ?? "")));
+  const beside = $derived(here ? others.filter((group) => group.machine === machineKey(here)) : []);
   const running = $derived(splitSessions(app.sessions).running.length);
-  const pages = $derived(pageRows(Object.values(app.artifacts), app.sessions));
-  const canReopen = $derived(!!app.connection?.reopenSeat && app.connection.canReopen === true && app.typing.allowed && !reconnecting());
-  const canDismiss = $derived(!!app.connection?.dismissSeat && app.connection.canDismiss === true && app.typing.allowed && !reconnecting());
+  // Machines are pinned open or folded away. One flat page while this is the only machine.
+  const answering = (row: MachineRow): boolean => daemonsOf(row).some((daemon) => [daemon.host, ...daemon.also].some((each) => each.kind === "daemon" && each.status.kind === "online"));
+  const sections = $derived(machineSections(machineRows(app.hosts, app.attachedHostId, app.selectedHostId), app.attachedHostId, machinePins.list, answering));
+  const multi = $derived(hasOtherMachines(sections));
+  let unfolded = $state<string[]>([]);
+  const flipFold = (key: string): void => {
+    unfolded = unfolded.includes(key) ? unfolded.filter((each) => each !== key) : [...unfolded, key];
+  };
+  const seatsOf = (key: string) => others.filter((group) => group.machine === key);
+  const runningOn = (key: string): number => seatsOf(key).reduce((sum, group) => sum + splitSessions(group.sessions).running.length, 0);
+  const waitingOn = (key: string): number => seatsOf(key).reduce((sum, group) => sum + group.sessions.filter(atPrompt).length, 0);
+  const countText = (count: number): string => `${count} ${count === 1 ? "seat" : "seats"} running`;
+  function detailOf(section: MachineSection): string {
+    if (section.attached) return countText(running + runningOn(section.key));
+    if (!answering(section.row)) return section.row.host.status.kind === "checking" ? "checking" : "not answering";
+    const groups = seatsOf(section.key);
+    if (groups.some((group) => group.listing === "locked")) return "locked";
+    if (groups.some((group) => group.listing === "failed")) return "seats not listed";
+    if (groups.some((group) => group.listing === "asking")) return "asking for its seats";
+    return countText(runningOn(section.key));
+  }
   // The stylesheet's own breakpoint, as the list tracks it, since Close stacks under a row on a phone.
   let narrow = $state(typeof matchMedia === "function" && matchMedia("(max-width: 720px)").matches);
   onMount(() => {
@@ -42,23 +80,20 @@
     query.addEventListener("change", read);
     return () => query.removeEventListener("change", read);
   });
-
-  // Times count up on their own, so the rows are redrawn every ten seconds.
-  let now = $state(Date.now());
-  $effect(() => {
-    const timer = setInterval(() => (now = Date.now()), 10_000);
-    return () => clearInterval(timer);
-  });
+  // Counted where they are listed, which is under the overview on a narrow screen.
+  const total = $derived(running + (narrow || multi ? beside.reduce((sum, group) => sum + splitSessions(group.sessions).running.length, 0) : 0));
 
   function since(session: Session): string {
     const from = session.stateSince ?? session.quietSince;
     return from === undefined ? "" : ageText(Math.max(0, (now - from) / 1000));
   }
 
-  /** The words at the right of a row: what Kai can do, else how long it has been so. */
-  function trailing(session: Session, key: StateKey): string {
+  /** What Kai can do, else how long the seat has been so. Read aloud and in the tooltip. */
+  function status(session: Session, key: StateKey): string {
     if (session.state === "failed") return "launch failed";
-    if (key === "needs") return askLineFor(session.id) ? "Answer" : "Open";
+    if (key === "needs" && askLineFor(session.id)) return "Answer";
+    if (stalledAtStart(session, now)) return `${stalledText(session)} ${since(session)}`.trim();
+    if (key === "needs") return "Open";
     if (session.limit) return limitText(session.limit, now);
     if (key === "working") return since(session);
     const age = since(session);
@@ -66,42 +101,29 @@
     return age ? `idle ${age}` : "idle";
   }
 
-  /** The one line under the name: what the seat asks, else what it says it is doing, else its last reply. */
-  function line(session: Session, key: StateKey): { text: string; old: string } {
+  /** The summary under the name: what it says it is doing, else its last reply, else its state. */
+  function summary(session: Session, key: StateKey): Summary {
     const asking = key === "needs" ? askLineFor(session.id) : null;
-    if (asking) return { text: asking, old: "" };
-    if (session.state === "failed") return { text: session.failure ?? "It did not start.", old: "" };
-    if (session.activity) return { text: session.activity.text, old: activityFlag(session.activity, now, session.stateSince) };
-    return { text: session.lastReply ?? "", old: "" };
+    return seatSummary({
+      failure: session.state === "failed" ? (session.failure ?? "It did not start.") : undefined,
+      blocked: key !== "needs" && session.limit ? limitText(session.limit, now) : undefined,
+      said: session.activity && { text: session.activity.text, old: activityFlag(session.activity, now, session.stateSince) },
+      lastReply: session.lastReply,
+      state: asking ?? (key === "working" ? `working ${since(session)}`.trim() : status(session, key)),
+    });
+  }
+
+  function about(session: Session, key: StateKey): string {
+    return [`${roleFor(session, app.roles).displayName} on ${session.seat}`, status(session, key)].filter(Boolean).join(" // ");
   }
 
   function name(session: Session, key: StateKey, title: string): string {
     const role = roleFor(session, app.roles);
-    const said = line(session, key);
-    return sessionLabel(session, role, [title, trailing(session, key), said.text].filter(Boolean).join(", "));
+    return sessionLabel(session, role, [title, status(session, key), summary(session, key).text].filter(Boolean).join(", "));
   }
 </script>
 
-<section class="overview" aria-labelledby="overview-title">
-  <button type="button" class="logo" aria-label="Treehouse by coilyco. Logo screen" onclick={showLogo}><ByCoilyco size="hero" inline /></button>
-  <header>
-    <div class="who">
-      <h1 id="overview-title">Seats</h1>
-      <p class="host">{host?.label ?? ""} // {running} {running === 1 ? "seat" : "seats"}</p>
-    </div>
-    <!-- One row, and the row wraps whole under the title when 320px has no room beside it. -->
-    <div class="entries">
-      <button type="button" class="button primary entry" onclick={openConfiguration}>Roles</button>
-      <button type="button" class="button primary entry" onclick={openSettings}>Settings</button>
-    </div>
-  </header>
-
-  {#if app.notice}<p class="note" role="status">{app.notice}</p>{/if}
-
-  <SeatSearch />
-
-  {#if pages.length}<PagesList rows={pages} onopen={openPage} headingId="overview-pages" />{/if}
-
+{#snippet attached()}
   {#if groups.length === 0 && split.hidden.length === 0}
     <EmptyCanopy line="No one is up in the tree yet." detail={`Nothing is running on ${host?.label ?? "this host"}. Start a seat from the roles in the list.`} />
   {/if}
@@ -116,17 +138,11 @@
         {#each group.seats as session (session.id)}
           {@const role = roleFor(session, app.roles)}
           {@const key = group.key === "pinned" ? groupOf(session, context) : group.key}
-          {@const said = line(session, key)}
           <li class="row" data-group={key} data-seat={session.id} style:--accent={role.color}>
-            <button type="button" class="open" aria-label={name(session, key, group.title)} onclick={() => openByPerson(session.id)}>
-              <Creature role={role.slug} color={role.color} size={36} />
-              <span class="text">
-                <span class="top"><span class="name">{session.identity}</span><span class="role">{role.displayName}</span></span>
-                {#if said.text}
-                  <span class="line" data-stale={said.old !== ""}><span class="said">{said.text}</span>{#if said.old}<span class="old">{said.old}</span>{/if}</span>
-                {/if}
-              </span>
-              <span class="act" data-act={key === "needs"} data-limited={key !== "needs" && session.state !== "failed" && !!session.limit}>{trailing(session, key)}</span>
+            <button type="button" class="open" aria-label={name(session, key, group.title)} use:tip={about(session, key)} onclick={() => openByPerson(session.id)}>
+              <SeatCard name={session.identity} summary={summary(session, key)} waiting={key === "needs"}>
+                {#snippet creature()}<Creature role={role.slug} color={role.color} size={36} />{/snippet}
+              </SeatCard>
             </button>
             {#if key === "done"}<CloseSeat {session} needsKai={needs.has(session.id)} where="row" />{/if}
           </li>
@@ -134,38 +150,78 @@
       </ul>
     </section>
   {/each}
-  {#if app.deadSeats.length}
-    <section class="group" data-group="dead" aria-labelledby="overview-dead">
-      <h2 id="overview-dead">Dead <span class="n">{app.deadSeats.length}</span></h2>
-      <ul class="dead">
-        {#each app.deadSeats as seat (`${seat.name}@${seat.ref}`)}
-          {@const role = app.roles.find((each) => each.slug === seat.role)}
-          <li class="row">
-            <span class="gone">
-              <span class="text">
-                <span class="top"><span class="name">{seat.identity}</span></span>
-                <span class="line"><span class="said">{deadDetail(role?.displayName ?? seat.role, seat.endedAt, now)}</span></span>
-              </span>
-            </span>
-            {#if canReopen}<button type="button" class="icon-button" aria-label={`Reopen ${seat.identity}`} use:tip={`Reopen ${seat.identity}`} onclick={() => reopenDead(seat)}><Icon name="reopen" /></button>{/if}
-            {#if canDismiss}<button type="button" class="icon-button" aria-label={`Close ${seat.identity}, off the Dead list`} use:tip={`Close ${seat.identity}, off the Dead list`} onclick={(event) => dismissDead(seat, event.currentTarget, "overview-title")}><Icon name="close" /></button>{/if}
-          </li>
-        {/each}
-      </ul>
-    </section>
-  {/if}
   {#if split.hidden.length}
     <p class="hidden-note" role="status">{split.hidden.length} {split.hidden.length === 1 ? "seat is" : "seats are"} hidden. <button type="button" class="button primary entry" onclick={showAllRoles}>Show them</button></p>
   {/if}
-  <HostedPagesList compact />
+{/snippet}
+
+<section class="overview" aria-labelledby="overview-title">
+  <!-- The big mark, faint and still behind the page, as the empty canopy has it (COI-4139). -->
+  <div class="backdrop" aria-hidden="true"><img src={canopy()} alt="" /></div>
+  <button type="button" class="logo" aria-label="Treehouse. Logo screen" onclick={showLogo}><Wordmark size="hero" inline /></button>
+  <header>
+    <div class="who">
+      <h1 id="overview-title" class="th-heading">Seats</h1>
+      <p class="host">{machine?.label ?? host?.label ?? ""} // {total} {total === 1 ? "seat" : "seats"}</p>
+    </div>
+    <!-- One row, and the row wraps whole under the title when 320px has no room beside it. -->
+    <div class="entries">
+      <button type="button" class="button entry" onclick={openConfiguration}>Roles</button>
+      <button type="button" class="button entry" onclick={openSettings}>Settings</button>
+    </div>
+    {#if machine?.also.length}<p class="host also">Also reached: {machine.also.map((each) => `${each.label} (${routeOf(each)})`).join(", ")}.</p>{/if}
+  </header>
+
+  {#if app.notice}<p class="note" role="status">{app.notice}</p>{/if}
+
+  <SeatSearch />
+
+  <PagesList headingId="overview-pages" />
+  <Widgets />
+
+  {#if multi}
+    {#each sections as section (section.key)}
+      <MachineFold
+        id={section.key}
+        label={section.row.label}
+        detail={detailOf(section)}
+        waiting={section.attached ? needs.size + waitingOn(section.key) : waitingOn(section.key)}
+        pinned={section.pinned}
+        locked={section.expanded}
+        open={unfolded.includes(section.key)}
+        ontoggle={() => flipFold(section.key)}
+        onpin={() => toggleMachinePin(section.row)}
+      >
+        {#if section.attached}
+          {@render attached()}
+          {#if beside.length}<RemoteSeats groups={beside} under={section.key} onopen={(group, session) => openSeatOn(group.host, session.id)} />{/if}
+        {:else if seatsOf(section.key).length}
+          <RemoteSeats groups={seatsOf(section.key)} under={section.key} onopen={(group, session) => openSeatOn(group.host, session.id)} />
+        {:else}
+          <p class="note">{answering(section.row) ? "No one is up here." : "This machine is not answering."}</p>
+        {/if}
+      </MachineFold>
+    {/each}
+  {:else}
+    {@render attached()}
+  {/if}
+  <!-- Signed in, published pages are in "Pages for you" above, so this is only the way in. -->
+  {#if app.accounts.status !== "signed-in"}<HostedPagesList compact />{/if}
+  {#if !multi && narrow && others.length}
+    <div><RemoteSeats groups={others} under={here && machineKey(here)} onopen={(group, session) => openSeatOn(group.host, session.id)} /></div>
+  {/if}
 </section>
 
 <style>
-  .overview { flex: 1; min-width: 0; max-width: 760px; width: 100%; margin: 0 auto; padding: 20px var(--gutter) 32px; display: flex; flex-direction: column; gap: 18px; }
+  .overview { isolation: isolate; flex: 1; min-width: 0; max-width: 760px; width: 100%; margin: 0 auto; padding: 20px var(--gutter) 32px; display: flex; flex-direction: column; gap: 18px; }
+  /* Kept in view as the page scrolls, and out of the flow, so it takes no room and no gap. */
+  .backdrop { position: sticky; top: 0; z-index: -1; height: 0; margin-bottom: -18px; pointer-events: none; }
+  .backdrop img { display: block; width: min(100%, 460px); height: auto; margin: 72px auto 0; opacity: 0.08; }
+  :global(:root[data-theme="light"]) .backdrop img { opacity: 0.11; }
   header { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
   .who { flex: 1 1 120px; min-width: 0; }
-  h1 { margin: 0; font-family: var(--font-display); font-weight: 600; font-size: 20px; line-height: 1.1; }
   .host { margin: 2px 0 0; font-size: 13px; color: var(--muted); overflow-wrap: anywhere; }
+  .also { flex-basis: 100%; }
   .logo { align-self: flex-start; max-width: 100%; min-height: 44px; padding: 4px; margin: -4px; border: none; border-radius: 12px; background: transparent; color: inherit; text-align: left; }
   .entry { flex: none; font-size: 14px; }
   .entries { flex: none; margin-left: auto; display: flex; gap: 8px; }
@@ -177,33 +233,17 @@
   .group[data-group="needs"] h2 { color: var(--warn-text); }
   .n { margin-left: 4px; font-weight: 400; }
   ul { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; }
-  .row { display: flex; flex-wrap: wrap; align-items: center; min-width: 0; border-radius: 10px; border: 1px solid var(--line); background: var(--terminal); }
+  .row { position: relative; display: flex; flex-wrap: wrap; align-items: center; min-width: 0; border-radius: 10px; border: 1px solid var(--line); background: var(--terminal); }
   .row:has(.open:hover) { border-color: var(--brand); }
-  .row > :global(.icon-button) { margin-right: 4px; }
-  .open { flex: 1; min-width: 0; min-height: 54px; display: flex; align-items: center; gap: 12px; padding: 8px 12px; border: none; border-radius: 9px; background: transparent; color: var(--text); text-align: left; font: inherit; }
-  .dead .row { border-style: dashed; background: transparent; }
-  .gone { flex: 1; min-width: 0; min-height: 54px; display: flex; align-items: center; padding: 8px 12px; color: var(--text); }
+  /* Close takes the top corner, so the summary under it keeps the card's full width. */
+  .row > :global(.icon-button) { position: absolute; top: 4px; right: 4px; }
+  .row:has(> :global(.icon-button)) .open :global(.title) { padding-right: 44px; }
+  .open { flex: 1; min-width: 0; min-height: 54px; display: flex; padding: 8px 12px; border: none; border-radius: 9px; background: transparent; color: var(--text); text-align: left; font: inherit; }
   /* The same faint tint and thin outline a waiting seat gets in the list, so the two read as one thing. */
   .row[data-group="needs"] { background: var(--warn-fill); box-shadow: inset 0 0 0 1px var(--warn); }
-  .text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-  .top { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
-  .name { font-weight: 600; font-size: 15px; white-space: nowrap; }
-  .role { font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .line { display: flex; gap: 8px; min-width: 0; font-size: 13px; color: var(--text-soft); }
-  .said { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
-  .line[data-stale="true"] .said { color: var(--muted); }
-  .old { flex: none; color: var(--muted); }
-  .act { flex: none; max-width: 40%; font-size: 13px; color: var(--muted); text-align: right; overflow-wrap: anywhere; }
-  .act[data-act="true"] { color: var(--warn-text); font-weight: 700; }
-  .act[data-limited="true"] { color: var(--warn-text); white-space: nowrap; }
+  .row[data-group="needs"] :global(.summary[data-tone="quiet"] .words) { color: var(--warn-text); }
   /* On a phone the host and role rows follow straight on, so the list does not end in a hole. */
   @media (max-width: 720px) {
     .overview { padding-bottom: 12px; }
-  }
-  @media (max-width: 420px) {
-    .act { max-width: 34%; }
-    /* The Close icon is inside the card, so the role takes its own line to stay readable. */
-    .top { flex-wrap: wrap; row-gap: 0; }
-    .role { max-width: 100%; }
   }
 </style>

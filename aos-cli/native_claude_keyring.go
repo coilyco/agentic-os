@@ -192,8 +192,7 @@ func harvestSessionClaudeKeychain(
 	return true, nil
 }
 
-// claudeKeyringDeleter is the write half of the port, back for one caller after
-// 5db49ff0 removed the lease machinery it used to belong to.
+// claudeKeyringDeleter is the write half of the port.
 type claudeKeyringDeleter func(ctx context.Context, service, account string) error
 
 // dropSessionClaudeKeychain removes the item a finished session minted, which

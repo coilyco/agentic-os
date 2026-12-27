@@ -14,7 +14,7 @@ import (
 var version = "dev"
 
 const (
-	defaultImage    = "forgejo.coilysiren.me/coilyco/agentic-os:release"
+	defaultImage    = "ghcr.io/coilyco/agentic-os:release"
 	defaultDelivery = "native-skills"
 )
 
@@ -336,6 +336,7 @@ func newCommandWithDefaults(name string, defaults launchDefaults) *cli.Command {
 					&cli.StringFlag{Name: "trust-guard"},
 					&cli.StringFlag{Name: "trust-paths"},
 					&cli.BoolFlag{Name: "trust-external"},
+					&cli.StringFlag{Name: "build-guard"},
 				},
 				Action: runNativeShadow,
 			},

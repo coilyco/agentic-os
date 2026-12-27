@@ -20,12 +20,10 @@ import (
 // A target Treehouse starts itself claims its certificate with a secret from its secret
 // store. Accounts names the owner, never this claim (treehouse-servers contract flows).
 
-// provisionBackoff paces a refused claim. Accounts answers 401 until the owner has
-// signed up, so a target that starts first keeps asking without hammering.
-var provisionBackoff = struct{ first, max time.Duration }{5 * time.Second, 5 * time.Minute}
-
 type provisionOptions struct {
 	Accounts, Dir, SecretFile, Name, Substrate string
+	// Retry paces a refused claim, zero for the default.
+	Retry retryPace
 }
 
 // readProvisionSecret returns the secret, or an error that never carries its value.
@@ -106,7 +104,9 @@ func claimProvisioned(ctx context.Context, o provisionOptions, keys *accountsKey
 func (d *daemon) provisionDaemon(ctx context.Context, o provisionOptions) (daemonIdentity, error) {
 	keys := newAccountsKeys(strings.TrimRight(o.Accounts, "/")+"/.well-known/jwks.json", fetchJWKS)
 	post := accountsPoster(o.Accounts)
-	delay := provisionBackoff.first
+	// Accounts answers 401 until the owner has signed up, which can take days.
+	pace := o.Retry.or(5*time.Second, 5*time.Minute)
+	delay := pace.first
 	for {
 		identity, err := claimProvisioned(ctx, o, keys, post)
 		if err == nil {
@@ -119,7 +119,7 @@ func (d *daemon) provisionDaemon(ctx context.Context, o provisionOptions) (daemo
 			return daemonIdentity{}, ctx.Err()
 		case <-time.After(wait):
 		}
-		delay = min(delay*2, provisionBackoff.max)
+		delay = min(delay*2, pace.max)
 	}
 }
 

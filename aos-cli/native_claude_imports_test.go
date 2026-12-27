@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
-	"sync"
 	"testing"
 	"time"
 )
@@ -45,16 +44,32 @@ func TestImportsApprovedOnlyForExactlyTheTwoBaseFiles(t *testing.T) {
 	base := filepath.Join(home, "projects/coilyco/agentic-os/AGENTS.md")
 	kai := filepath.Join(home, "projects/coilyco/agentic-os-kai/AGENTS.md")
 	pair := writeClaudeMd(t, home, "pair/CLAUDE.md", "@"+base+"\n\n@"+kai+"\n")
-	if !nativeClaudeImportsApproved(home, nil, pair) {
+	if !nativeClaudeImportsApproved(home, "", nil, pair) {
 		t.Fatal("the two approved files, and nothing else, should be approved")
 	}
 	third := writeClaudeMd(t, home, "third/CLAUDE.md", "@"+base+"\n@"+kai+"\n@"+filepath.Join(home, "secrets.md")+"\n")
-	if nativeClaudeImportsApproved(home, nil, third) {
+	if nativeClaudeImportsApproved(home, "", nil, third) {
 		t.Fatal("a third import must stop the approval")
 	}
 	tilde := writeClaudeMd(t, home, "tilde/CLAUDE.md", "@~/projects/coilyco/agentic-os/AGENTS.md\n")
-	if !nativeClaudeImportsApproved(home, nil, tilde) {
+	if !nativeClaudeImportsApproved(home, "", nil, tilde) {
 		t.Fatal("a ~ spelling of an approved file is that file")
+	}
+}
+
+// A pod keeps its projects root beside its home, not under it.
+func TestImportsApprovedUnderAProjectsRootOutsideHome(t *testing.T) {
+	data := t.TempDir()
+	home, projects := filepath.Join(data, "home"), filepath.Join(data, "projects")
+	base := writeClaudeMd(t, projects, "coilyco/agentic-os/AGENTS.md", "# base\n")
+	kai := writeClaudeMd(t, projects, "coilyco/agentic-os-kai/AGENTS.md", "# kai\n")
+	pair := writeClaudeMd(t, home, "CLAUDE.md", "@"+base+"\n@"+kai+"\n")
+	if !nativeClaudeImportsApproved(home, projects, nil, pair) {
+		t.Fatal("the two approved files under the projects root should be approved")
+	}
+	third := writeClaudeMd(t, home, "third/CLAUDE.md", "@"+base+"\n@"+filepath.Join(projects, "coilyco/other/AGENTS.md")+"\n")
+	if nativeClaudeImportsApproved(home, projects, nil, third) {
+		t.Fatal("another file under the projects root is still a third import")
 	}
 }
 
@@ -65,7 +80,7 @@ func TestImportsFollowAnApprovedFilesOwnImports(t *testing.T) {
 		t.Fatal(err)
 	}
 	source := writeClaudeMd(t, home, "CLAUDE.md", "@"+base+"\n")
-	if nativeClaudeImportsApproved(home, nil, source) {
+	if nativeClaudeImportsApproved(home, "", nil, source) {
 		t.Fatal("an approved file that imports a third file makes the dialog list it, so no approval")
 	}
 }
@@ -75,17 +90,17 @@ func TestImportsInTheSessionsOwnTreeAreNotExternal(t *testing.T) {
 	session := filepath.Join(home, "session")
 	base := filepath.Join(home, "projects/coilyco/agentic-os/AGENTS.md")
 	source := writeClaudeMd(t, home, "CLAUDE.md", "@"+base+"\n@"+filepath.Join(session, "local.md")+"\n")
-	if !nativeClaudeImportsApproved(home, []string{session}, source) {
+	if !nativeClaudeImportsApproved(home, "", []string{session}, source) {
 		t.Fatal("an import under the session's own tree is not an external one")
 	}
-	if nativeClaudeImportsApproved(home, nil, source) {
+	if nativeClaudeImportsApproved(home, "", nil, source) {
 		t.Fatal("the same import is a third file when it is not under an ignored root")
 	}
 }
 
 func TestNoReadableSourceOrARelativeOneApprovesAsBefore(t *testing.T) {
 	home := importsHome(t, "# base\n", "# kai\n")
-	if !nativeClaudeImportsApproved(home, nil, filepath.Join(home, "missing.md"), "", ".claude/CLAUDE.md") {
+	if !nativeClaudeImportsApproved(home, "", nil, filepath.Join(home, "missing.md"), "", ".claude/CLAUDE.md") {
 		t.Fatal("a missing, empty or relative source imports nothing")
 	}
 }
@@ -122,27 +137,29 @@ func projectEntry(t *testing.T, config, project string) map[string]json.RawMessa
 }
 
 // Another claude rewriting the shared config at the wrong instant erased the seed with no
-// error, which left five seats at the imports dialog (COI-3305).
+// error, which left five seats at the imports dialog.
 func TestAnErasedSeedIsRepairedByTheReadBack(t *testing.T) {
-	saved := nativeClaudeSeedChecks
-	nativeClaudeSeedChecks = []time.Duration{40 * time.Millisecond, 40 * time.Millisecond}
-	t.Cleanup(func() { nativeClaudeSeedChecks = saved })
 	config := filepath.Join(t.TempDir(), ".claude.json")
 	project := filepath.Join(t.TempDir(), "projects")
-	var erased sync.WaitGroup
-	erased.Add(1)
-	go func() {
-		defer erased.Done()
-		time.Sleep(15 * time.Millisecond)
+	saved := nativeClaudeSeedSleep
+	t.Cleanup(func() { nativeClaudeSeedSleep = saved })
+	waits := 0
+	nativeClaudeSeedSleep = func(time.Duration) {
+		if waits++; waits > 1 {
+			return
+		}
 		// A claude whose snapshot predates the seed writes the whole file back without it.
 		if err := writeNativeClaudeJSON(config, map[string]json.RawMessage{"projects": json.RawMessage("{}")}); err != nil {
 			t.Error(err)
 		}
-	}()
-	if _, err := ensureNativeClaudeTrust(config, []string{project}, true, nativeClaudeSeedChecks); err != nil {
+	}
+	result, err := ensureNativeClaudeTrust(config, []string{project}, true, []time.Duration{0, 0})
+	if err != nil {
 		t.Fatal(err)
 	}
-	erased.Wait()
+	if result.Repairs != 1 || !result.Clean {
+		t.Fatalf("one erasure is one repair and a clean last read: %+v", result)
+	}
 	entry := projectEntry(t, config, project)
 	if string(entry["hasTrustDialogAccepted"]) != "true" || string(entry["hasClaudeMdExternalIncludesApproved"]) != "true" {
 		t.Fatalf("the erased seed should have been written again: %v", entry)

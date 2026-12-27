@@ -1,4 +1,4 @@
-// COI-3736: Android's Back goes up one level, and only the top level closes the app.
+// Android's Back goes up one level, and only the top level closes the app.
 // The fake shell acts as Tauri's AppPlugin: a listener, else exit. Popping the page's own
 // history is covered by back-to-seats.
 import { afterEach, expect, it } from "vitest";
@@ -75,7 +75,7 @@ async function atTheTop(): Promise<void> {
 
 it("three levels deep, each Back goes up one: the sheet's menu, the sheet, then the seat", async () => {
   await start();
-  await openSideTab(bed, "Messages");
+  await openSideTab(bed, "Views");
   const sheet = document.querySelector<HTMLElement>("aside.panel")!;
   fireEvent.click(sheet.querySelector("#side-switch")!);
   await until(menu, "the views menu");

@@ -1,4 +1,4 @@
-// COI-3619: the WebView commits local storage late, so a force-stop soon after typing can
+// the WebView commits local storage late, so a force-stop soon after typing can
 // lose words. A second copy in IndexedDB brings them back. These tests lose the first.
 import { afterEach, expect, it } from "vitest";
 import { composer, pause, SEATS, startBed, typeInto, until, type Bed } from "./bed.ts";

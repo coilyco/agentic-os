@@ -1,5 +1,5 @@
 // Journey: a seat asked for a guarded action, and the app brings it up full screen,
-// focused, before anything else. Approve and Deny are each signed (COI-3960).
+// focused, before anything else. Approve and Deny are each signed.
 import { afterEach, expect, it } from "vitest";
 import { fireEvent, screen, startBed, until, within, type Bed } from "./bed.ts";
 
@@ -33,7 +33,7 @@ async function toThisMac(how: Parameters<typeof plugin>[0], pending: Parameters<
   pending.forEach((one) => bed.mock.openApproval(one));
   plugin(how);
   await bed.reload();
-  fireEvent.click(await screen.findByRole("tab", { name: /this Mac/ }));
+  await bed.pickHost();
   return until(() => screen.queryByRole("alertdialog"), "the approval prompt");
 }
 const status = (text: string | RegExp) => until(() => screen.queryAllByRole("status").find((each) => (typeof text === "string" ? each.textContent?.includes(text) : text.test(each.textContent ?? ""))), `a status reading ${text}`);
@@ -66,7 +66,7 @@ it("Deny is signed too, and Not now or Escape puts the prompt off without answer
 
   // A reload brings back what is pending, over the page, and Deny sends a signed no.
   await bed.reload();
-  fireEvent.click(await screen.findByRole("tab", { name: /this Mac/ }));
+  await bed.pickHost();
   const again = await until(() => screen.queryByRole("alertdialog"), "the pending approval after a reload");
   fireEvent.click(within(again).getByRole("button", { name: "Deny" }));
   await status("Denied. Nothing changed.");
@@ -81,7 +81,7 @@ it("an app that cannot sign an approval says so in words, and nothing is answere
   expect(bed.mock.approvalAnswers).toEqual([]);
 });
 
-// The prompt stays up until the key answers, so signing never settles here (COI-4192).
+// The prompt stays up until the key answers, so signing never settles here.
 it.each([
   ["Mac", "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)", "Waiting for Touch ID."],
   ["phone", "Mozilla/5.0 (Linux; Android 15; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Mobile Safari/537.36", "Waiting for your fingerprint or passkey."],

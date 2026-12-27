@@ -1,5 +1,5 @@
 // Sign-in and OAuth pages open in the device's own browser, never in a seat's streamed
-// one: Cloudflare's check fails any browser driven over CDP by design (COI-3803).
+// one: Cloudflare's check fails any browser driven over CDP by design.
 import { signInUrl } from "./login";
 import { treehouseConfig } from "./treehouse";
 

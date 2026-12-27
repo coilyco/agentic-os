@@ -39,7 +39,7 @@ func callThroughGateway(t *testing.T, addr, path, tool string) string {
 }
 
 // A daemon killed under an opted-in seat leaves its gateway servers callable
-// from the next one, and the spec's env never reaches a file (COI-2522).
+// from the next one, and the spec's env never reaches a file.
 func TestGatewaySurvivesADaemonRestart(t *testing.T) {
 	rig := newHoldRig(t)
 	rig.websocket = freeLoopbackAddr(t)

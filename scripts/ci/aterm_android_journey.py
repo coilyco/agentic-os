@@ -20,10 +20,13 @@ import subprocess
 import sys
 import time
 import urllib.request
+from datetime import datetime
+from zoneinfo import ZoneInfo
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
 APP = "dev.coilyco.treehouse"
+ZONE = "America/Los_Angeles"
 HERE = Path(__file__).resolve().parent
 PNG_NAME = "ci-seed.png"
 # The composer's chip for the first picked image, and its Send button (frontend-eng).
@@ -158,7 +161,11 @@ class Journey:
         page.wait_text("Add a host")
         page.js("(()=>{const i=document.querySelector('#add-host');i.value='ws://127.0.0.1:7419';i.dispatchEvent(new Event('input',{bubbles:true}))})()")
         page.tap(by_text("Add host", "button"))
-        page.tap("()=>document.querySelector('[id^=tab-host-]')")
+        # A phone can already rest on the seat overview, which has no host tab.
+        try:
+            page.tap("()=>document.querySelector('[id^=tab-host-]')", wait=8)
+        except Fail:
+            pass
         self.open_seat()
 
     def composer_visible(self) -> bool:
@@ -181,7 +188,7 @@ class Journey:
             try:
                 page.tap(by_text("frontend-eng", ".overview button.open, nav button"))
             except Fail:
-                # A slow cold start can rest on the host list with no seat row (COI-3622).
+                # A slow cold start can rest on the host list with no seat row.
                 print(f"open_seat: no seat row, the page says {page.text()[:160]!r}")
                 if attempt == 3:
                     raise
@@ -201,7 +208,8 @@ class Journey:
     def open_picker(self) -> None:
         page = self.page
         assert page
-        page.tap("()=>document.querySelector('[aria-label=\"Add image\"]')")
+        # "Attach file" on a host that takes any file, "Add image" on an older one.
+        page.tap("()=>document.querySelector('[aria-label=\"Attach file\"], [aria-label=\"Add image\"]')")
         deadline = time.monotonic() + 20
         while time.monotonic() < deadline:
             # Android 13 and later answers GET_CONTENT for images with its Photo Picker.
@@ -347,9 +355,9 @@ class Journey:
         assert page
         if "Nothing left to carry up" in page.text():
             raise Fail(f"the sheet took nothing from {uri}. page text: {page.text()[:500]!r}")
-        page.js("(()=>{const t=document.querySelector('[role=dialog] textarea,[role=dialog] input[type=text]');if(t){t.value='look at this';t.dispatchEvent(new Event('input',{bubbles:true}))}})()")
+        page.js("(()=>{const t=document.querySelector('dialog[open] textarea,dialog[open] input[type=text]');if(t){t.value='look at this';t.dispatchEvent(new Event('input',{bubbles:true}))}})()")
         if "Pick a seat" in page.text():
-            page.tap("()=>document.querySelector('[role=dialog] input[type=radio]')")
+            page.tap("()=>document.querySelector('dialog[open] input[type=radio]')")
         page.tap(by_text("Send to ", "button"))
         self.shot(f"sheet-sent-{name}")
         self.daemon_got_the_bytes(name)
@@ -491,6 +499,174 @@ class Journey:
             raise Fail("nothing reached the seat and the page said nothing")
         print(f"journey {mode}: the picked image reached the seat")
 
+    def seat_widget(self, count: int) -> None:
+        done = subprocess.run([sys.executable, "-I", str(HERE / "aterm_android_seat.py"), "widget", self.args.socket, self.args.seat, self.args.seat_log, str(count)], capture_output=True, text=True, check=False)
+        print(done.stdout + done.stderr, end="")
+        if done.returncode != 0:
+            raise Fail(f"the seat could not keep its widget: {done.stderr.strip()}")
+
+    def home_shows(self, words: str, wait: float) -> None:
+        """Wait for the launcher to draw words, which only a placed widget puts there."""
+        deadline = time.monotonic() + wait
+        while time.monotonic() < deadline:
+            if f'text="{words}"' in self.ui_xml():
+                return
+            time.sleep(1)
+        raise Fail(f"the home screen never showed {words!r}, ui.xml has what it did show")
+
+    def widget_reaches_the_app(self) -> None:
+        # Not UTC, so a widget worded away from the page shows whether it knows the zone.
+        adb("shell", "cmd", "alarm", "set-timezone", ZONE)
+        # The change can restart the page, so attach to whatever it is now.
+        time.sleep(3)
+        self.page = None
+        self.attach_page()
+        page = self.page
+        assert page
+        self.seat_widget(3)
+        # Back goes up one level, from the open seat to the overview.
+        for _ in range(3):
+            if page.js("!!document.querySelector('section.widgets article')?.getClientRects().length"):
+                break
+            adb("shell", "input", "keyevent", "4")
+            time.sleep(1)
+        page.wait_text("CI pull requests")
+
+    def widget_pins_to_home(self) -> None:
+        page = self.page
+        assert page
+        page.js("document.querySelector('section.widgets').scrollIntoView()")
+        page.tap(by_text("Add to home screen", "button"))
+        # The launcher words its confirmation "Add", or starts it with that.
+        if not self.tap_node(lambda n: n.get("class", "").endswith("Button") and n.get("text", "").lower().startswith("add"), 20):
+            raise Fail("Android showed no confirmation, ui.xml has what it did show")
+        time.sleep(2)
+        adb("shell", "input", "keyevent", "3")
+        self.home_shows("CI pull requests", 20)
+        self.home_shows("2 of 3", 5)
+
+    def widget_takes_new_data(self) -> None:
+        """An observation: whether the app in the background still hands new data over."""
+        self.seat_widget(7)
+        try:
+            self.home_shows("2 of 7", 30)
+            print("journey W: the home screen took new data with the app in the background")
+        except Fail:
+            print("::warning::journey W: no new data with the app in the background, reopening it")
+            adb("shell", "am", "start", "-n", f"{APP}/.MainActivity")
+            time.sleep(5)
+            adb("shell", "input", "keyevent", "3")
+            self.home_shows("2 of 7", 20)
+
+    def show_widget(self) -> None:
+        """Go home and to the page holding the widget. Home on the home screen goes to page one."""
+        adb("shell", "input", "keyevent", "3")
+        for _ in range(4):
+            time.sleep(2)
+            if 'text="CI pull requests"' in self.ui_xml():
+                return
+            adb("shell", "input", "swipe", "900", "1100", "150", "1100", "250")
+        raise Fail("no home screen page shows the widget, ui.xml has the last one")
+
+    def widget_refreshes_with_app_closed(self) -> None:
+        self.show_widget()
+        # Kills the background process and keeps its jobs, which force-stop would not.
+        adb("shell", "am", "kill", APP)
+        time.sleep(2)
+        if adb("shell", "pidof", APP, check=False).strip():
+            raise Fail("the app is still running, so this would not show a closed refresh")
+        self.page = None
+        before = datetime.now(ZoneInfo(ZONE))
+        self.seat_widget(11)
+        after = datetime.now(ZoneInfo(ZONE))
+        time.sleep(3)
+        if 'text="2 of 11"' in self.ui_xml():
+            raise Fail("the home screen changed before Refresh, so the app was not closed")
+        if not self.tap_node(lambda n: n.get("text") == "Refresh", 10):
+            raise Fail("no Refresh on the home widget, ui.xml has what there was")
+        self.home_shows("2 of 11", 60)
+        stamps = [f"as of {t:%b} {t.day} {t:%H:%M}" for t in (before, after)]
+        if not any(f'text="{stamp}"' in self.ui_xml() for stamp in stamps):
+            raise Fail(f"the refreshed widget does not say {stamps[0]!r}, so it lost the time zone")
+
+    def widget_says_when_it_cannot_refresh(self) -> None:
+        """The daemon is gone by now: the old number stays up and says it is old."""
+        self.show_widget()
+        if not self.tap_node(lambda n: n.get("text") == "Refresh", 10):
+            raise Fail("no Refresh on the home widget, ui.xml has what there was")
+        deadline = time.monotonic() + 60
+        while "// not refreshed" not in self.ui_xml():
+            if time.monotonic() > deadline:
+                raise Fail("an unreachable daemon left the widget saying nothing about it")
+            time.sleep(2)
+        self.home_shows("2 of 11", 5)
+
+    def nodes(self) -> list[ET.Element]:
+        try:
+            return list(ET.fromstring(self.ui_xml() or "<hierarchy/>").iter("node"))
+        except ET.ParseError:
+            return []
+
+    def said(self, stage: str) -> None:
+        """What the launcher shows at a stage, since its screens are not ours to know."""
+        words = [n.get("text") or n.get("content-desc") for n in self.nodes()]
+        print(f"picker {stage}: {[w for w in words if w][:40]}")
+        ids = [(n.get("resource-id", "").split("/")[-1], n.get("bounds")) for n in self.nodes()]
+        print(f"picker {stage} ids: {[i for i in ids if 'widget' in i[0] or 'preview' in i[0]][:20]}")
+
+    def slots(self) -> int:
+        return adb("shell", "dumpsys", "appwidget").count("homewidgets.HomeWidgetProvider}")
+
+    def preview_centre(self) -> tuple[int, int]:
+        """Where the widget's preview is: by the launcher's id, else above its lowest name."""
+        boxes = [(n, list(map(int, re.findall(r"\d+", n.get("bounds", ""))))) for n in self.nodes()]
+        for n, (x0, y0, x1, y1) in boxes:
+            if n.get("resource-id", "").endswith(("widget_preview", "widget_preview_container")) and x1 > x0 and y1 > y0:
+                return (x0 + x1) // 2, (y0 + y1) // 2
+        named = [box for n, box in boxes if n.get("text") == "Treehouse widget"]
+        if not named:
+            raise Fail("the opened row shows no preview")
+        x0, y0, x1, _ = max(named, key=lambda box: box[1])
+        return (x0 + x1) // 2, y0 - 150
+
+    def widget_from_the_system_picker(self) -> None:
+        """Touch and hold the home screen, Widgets, drag ours out, choose a saved copy."""
+        adb("shell", "input", "keyevent", "3")
+        adb("shell", "input", "keyevent", "3")
+        time.sleep(2)
+        before = self.slots()
+        adb("shell", "input", "swipe", "540", "1300", "540", "1300", "1500")
+        if not self.tap_node(lambda n: n.get("text") == "Widgets", 10):
+            self.said("menu")
+            raise Fail("touch and hold offered no Widgets")
+        time.sleep(2)
+        if self.tap_node(lambda n: n.get("class", "").endswith("EditText") or n.get("text", "").startswith("Search"), 10):
+            adb("shell", "input", "text", "Treehouse")
+            time.sleep(2)
+        # Back hides the keyboard, which would cover the preview.
+        adb("shell", "input", "keyevent", "4")
+        time.sleep(1)
+        self.said("search")
+        # The found row is closed. A tap on its subtitle opens the preview.
+        if not self.tap_node(lambda n: n.get("text") == "Treehouse widget", 10):
+            self.said("list")
+            raise Fail("the picker does not list the Treehouse widget")
+        time.sleep(3)
+        self.shot("picker-lists-treehouse")
+        self.said("expanded")
+        x, y = self.preview_centre()
+        adb("shell", "input", "tap", str(x), str(y))
+        time.sleep(2)
+        # Newer launchers answer a tap with an Add button, older ones only take a drag.
+        if not self.tap_node(lambda n: n.get("text") == "Add", 5):
+            adb("shell", "input", "draganddrop", str(x), str(y), "540", "1300", "2500")
+        if not self.tap_node(lambda n: n.get("text") == "CI pull requests" and n.get("resource-id", "").endswith("text1"), 20):
+            self.said("after drop")
+            raise Fail("dropping the widget opened no list of saved copies")
+        time.sleep(3)
+        if self.slots() <= before:
+            raise Fail("choosing a copy added no widget")
+
     def journey_c_daemon_down(self) -> None:
         """Evidence only: the failure copy is the client's to specify (COI-3485)."""
         page = self.page
@@ -508,87 +684,6 @@ class Journey:
         if words and not re.search(words, page.text(), re.IGNORECASE):
             raise Fail(f"the page did not say {words!r}")
         print("journey C: chip kept; failure words " + ("asserted" if words else "captured in journey-c-page.txt, not asserted"))
-
-    def speak(self) -> None:
-        """Feed the spoken phrase to the emulator's virtual mic over gRPC (aterm_audio_stream.py made it)."""
-        stream, grpcurl = os.environ.get("ATERM_SPEECH_JSONL"), os.environ.get("ATERM_GRPCURL")
-        if not stream or not grpcurl or not Path(stream).exists():
-            raise Fail("no phrase to speak: the job did not run its `audio` step (ATERM_SPEECH_JSONL)")
-        port = os.environ.get("ATERM_GRPC_PORT", "8554")
-        target = f"127.0.0.1:{port}"
-        proc = subprocess.Popen([grpcurl, "-plaintext", "-d", "@", target, "android.emulation.control.EmulatorController/injectAudio"], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
-        assert proc.stdin
-        try:
-            # Real-time pacing. Sent at once, the emulator died on a later call.
-            for line in Path(stream).read_text().splitlines():
-                proc.stdin.write(line + "\n")
-                proc.stdin.flush()
-                time.sleep(0.1)
-            proc.stdin.close()
-            proc.wait(timeout=90)
-            out, err = proc.stdout.read(), proc.stderr.read()  # type: ignore[union-attr]
-        except (OSError, subprocess.TimeoutExpired) as err_:
-            proc.kill()
-            raise Fail(f"injectAudio did not finish: {err_!r}") from err_
-        if proc.returncode != 0:
-            raise Fail(f"injectAudio failed: {(err or out).strip()[:300]}")
-
-    def dictate(self, label: str, pattern: str, wait: float, speak: bool) -> str:
-        """Tap the mic, optionally play the spoken phrase into the virtual mic, and read the composer."""
-        page = self.page
-        assert page
-        mic = '[aria-label="Dictate"]'
-        stop = '[aria-label="Stop dictating"]'
-        field = "document.querySelector('#composer-input')"
-        page.js(f"(()=>{{const f={field};f.value='';f.dispatchEvent(new Event('input',{{bubbles:true}}))}})()")
-        page.wait_selector(mic, 20)
-        page.tap(f"()=>document.querySelector({json.dumps(mic)})")
-        page.wait_selector(stop, 20)
-        if speak:
-            time.sleep(2)
-            self.speak()
-        deadline = time.monotonic() + wait
-        heard = ""
-        while time.monotonic() < deadline and not re.search(pattern, heard, re.IGNORECASE):
-            time.sleep(0.5)
-            heard = str(page.js(f"{field}.value"))
-        (self.out / f"{label}-composer.txt").write_text(heard)
-        logs = [line for line in adb("logcat", "-d", "-t", "8000", check=False).splitlines() if re.search(r"speech|recogni|dictation|soda", line, re.IGNORECASE) and "Tauri/Plugin" not in line]
-        (self.out / f"{label}-logcat.txt").write_text("\n".join(logs[-300:]))
-        if not re.search(pattern, heard, re.IGNORECASE):
-            raise Fail(f"{label}: no words reached the composer. composer: {heard!r}. page notes: {page.text()[-300:]!r}")
-        return heard
-
-    def end_dictation(self) -> None:
-        page = self.page
-        assert page
-        stop = '[aria-label="Stop dictating"]'
-        if page.js(f"!!document.querySelector({json.dumps(stop)})"):
-            page.tap(f"()=>document.querySelector({json.dumps(stop)})")
-        page.wait_selector('[aria-label="Dictate"]', 20)
-
-    def journey_f_spoken_phrase(self) -> None:
-        """The real route: a spoken phrase plays into the virtual mic and the phone's own recognizer hears it (COI-3460)."""
-        heard = self.dictate("journey-f", r"hello", 45, speak=True)
-        self.end_dictation()
-        print(f"journey F: spoken phrase heard as {heard!r}")
-
-    def journey_g_fake_recognizer(self) -> None:
-        """The debug build's fake recognition service named as the default: the plugin and page run end to end without audio."""
-        adb("shell", "settings", "put", "secure", "voice_recognition_service", f"{APP}/{APP}.dictation.FakeRecognitionService")
-        heard = self.dictate("journey-g", r"run the gate and report back", 30, speak=False)
-        self.end_dictation()
-        page = self.page
-        assert page
-        # The field stays focused, so the keyboard covers the composer. Hide it.
-        if "mInputShown=true" in adb("shell", "dumpsys input_method | grep -m1 mInputShown", check=False):
-            adb("shell", "input", "keyevent", "4")
-            time.sleep(1)
-        self.shot("composer-after-dictation")
-        settled = str(page.js("document.querySelector('#composer-input').value"))
-        if settled != heard and not settled.startswith("run the gate"):
-            raise Fail(f"journey G: the composer changed after the session ended: {settled!r}")
-        print(f"journey G: composer holds {settled!r}")
 
     def run(self) -> None:
         self.step("install-and-launch", self.install_and_launch)
@@ -626,15 +721,26 @@ class Journey:
                 # COI-3580's evidence is in picker-<mode>-*.txt, so this only warns.
                 print(f"::warning::journey picker {mode} failed, see picker-{mode}-*.txt (COI-3580)")
                 self.recover()
-        if os.environ.get("ATERM_JOURNEY_DICTATION"):
-            try:
-                self.step("journey-f-spoken-phrase", self.journey_f_spoken_phrase)
-            except SystemExit:
-                # Observation: Google's recognizer on a CI image may lack a pack or a key.
-                print("::warning::journey F heard nothing and is optional (COI-3460), see its FAILED screenshot")
-                self.recover()
-            self.step("journey-g-fake-recognizer", self.journey_g_fake_recognizer)
+        try:
+            self.step("widget-reaches-the-app", self.widget_reaches_the_app)
+            self.step("widget-pins-to-home", self.widget_pins_to_home)
+            self.step("widget-takes-new-data", self.widget_takes_new_data)
+            self.step("widget-refreshes-closed", self.widget_refreshes_with_app_closed)
+            print("journey W: passed")
+        except SystemExit:
+            # Only warns: the launcher's dialog is new ground. Screenshots are kept.
+            print("::warning::journey W failed, see its FAILED screenshot (COI-4940)")
+        self.recover()
         self.step("journey-c-daemon-down", self.journey_c_daemon_down)
+        try:
+            self.step("widget-cannot-refresh", self.widget_says_when_it_cannot_refresh)
+        except SystemExit:
+            print("::warning::journey W could not show the unreachable state (COI-4940)")
+        try:
+            self.step("widget-from-picker", self.widget_from_the_system_picker)
+            print("journey W picker: passed")
+        except SystemExit:
+            print("::warning::journey W picker failed, see its FAILED screenshot (COI-4940)")
         self.evidence()
 
 

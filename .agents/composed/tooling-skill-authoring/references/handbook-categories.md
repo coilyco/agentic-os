@@ -24,10 +24,9 @@ Exact-name skills (don't fit a prefix):
 * `skill-creator` - this skill (handbook + authoring loop).
 * `gaming-steam` - Steam library (one-off).
 * `gaming-factorio` - placeholder for future Factorio work.
-* `ward-passthroughs` - symlink into `ward's skills dir`. Single source of truth lives in the ward repo. This name is registered as an exact-name skill in the personal-OS repo so the validator recognizes it without owning its content. Symlinks are skipped from validation but their names are recognized for cross-link resolution.
 
 Picking a category for a new skill:
 
 * A new investigation playbook for a user-system component goes to `ops-investigation-*`.
-* An Eco-game-server failure investigation goes to `gaming-eco-investigation`. The `ops-investigation` router cross-links it.
+* An Eco-game-server failure investigation goes to `gaming-eco-<topic>`. The `ops-investigation` router cross-links it.
 * A new shape that doesn't fit any of the above: **stop and update this handbook + `categories.yaml` first**, then create the skill. The validator rejects unknown prefixes by design.

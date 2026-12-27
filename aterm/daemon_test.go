@@ -65,7 +65,7 @@ func TestTrackDraftFollowsWhatKaiHasNotSent(t *testing.T) {
 		{"one key per frame after a reply, then Enter", []string{"\x1b]11;rgb:0/0/0\x07", "l", "s", "\r"}, 0},
 		{"xterm.js device attributes and a cursor report", []string{"\x1b[?1;2c", "\x1b[12;1R"}, 0},
 		{"typing after a reply still counts", []string{"\x1b]11;rgb:0/0/0\x07", "l", "s"}, 2},
-		// Claude Code pushes the kitty keyboard protocol, so clears arrive as CSI u (COI-3841).
+		// Claude Code pushes the kitty keyboard protocol, so clears arrive as CSI u.
 		{"kitty Ctrl-C clears the line", []string{"abc", "\x1b[99;5u"}, 0},
 		{"kitty Ctrl-U clears the line", []string{"abc", "\x1b[117;5u"}, 0},
 		{"kitty Ctrl-C under caps lock, press then release", []string{"abc", "\x1b[99;69:1u", "\x1b[99;69:3u"}, 0},
@@ -179,7 +179,12 @@ func testHoldDir(t *testing.T) string {
 	if err != nil {
 		t.Fatalf("temp dir: %v", err)
 	}
-	t.Cleanup(func() { _ = os.RemoveAll(dir) })
+	t.Cleanup(func() {
+		for _, holder := range holdersUnder(dir) {
+			endTree(holder)
+		}
+		_ = os.RemoveAll(dir)
+	})
 	return dir
 }
 
@@ -188,6 +193,15 @@ func testHoldDir(t *testing.T) string {
 func testDaemon(t *testing.T) string {
 	t.Helper()
 	return testDaemonWith(t, daemonOptions{})
+}
+
+// ownState keeps a -count repeat from finding the last run's names and timers. A state
+// directory the test chose itself stays.
+func ownState(t *testing.T, dir string) {
+	t.Helper()
+	if os.Getenv(stateDirEnv) == sharedStateDir {
+		t.Setenv(stateDirEnv, filepath.Join(dir, "state"))
+	}
 }
 
 // testDaemonWith is testDaemon with options the test needs set. Socket, Idle,
@@ -203,6 +217,7 @@ func testDaemonWith(t *testing.T, options daemonOptions) string {
 	}
 	socket := filepath.Join(dir, "d.sock")
 	t.Setenv(daemonSocketEnv, socket)
+	ownState(t, dir)
 	// The fakes draw no box to read, so their sends skip the real grace.
 	grace := boxGrace
 	t.Cleanup(func() { boxGrace = grace })
@@ -214,12 +229,6 @@ func testDaemonWith(t *testing.T, options daemonOptions) string {
 		options.Socket, options.Idle, options.EndSessions, options.Stop = socket, time.Hour, true, stop
 		_ = runDaemon(options, io.Discard)
 	}()
-	for waited := 0; waited < 100; waited++ {
-		if _, err := os.Stat(socket); err == nil {
-			break
-		}
-		time.Sleep(20 * time.Millisecond)
-	}
 	t.Cleanup(func() {
 		close(stop)
 		select {
@@ -228,7 +237,36 @@ func testDaemonWith(t *testing.T, options daemonOptions) string {
 		}
 		_ = os.RemoveAll(dir)
 	})
+	if err := awaitListening(socket, 10*time.Second); err != nil {
+		t.Fatalf("the test daemon never listened: %v", err)
+	}
 	return socket
+}
+
+// awaitListening waits for a dial to succeed. The socket file is not enough, since it
+// appears at bind and a dial before listen is refused (COI-5546).
+func awaitListening(socket string, within time.Duration) error {
+	deadline := time.Now().Add(within)
+	for {
+		probe, err := net.Dial("unix", socket)
+		if err == nil {
+			return probe.Close()
+		}
+		if time.Now().After(deadline) {
+			return err
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+}
+
+// endOnCleanup ends a session the test spawned and waits for its delivery loop, which
+// can still be reading package settings (boxGrace) that the next test rewrites.
+func endOnCleanup(t *testing.T, s *ptySession) {
+	t.Helper()
+	t.Cleanup(func() {
+		s.end()
+		s.loopsStopped(5 * time.Second)
+	})
 }
 
 type testClient struct {
@@ -251,6 +289,12 @@ func dialTest(t *testing.T) *testClient {
 	return &testClient{t: t, c: c}
 }
 
+var freshTime = regexp.MustCompile(`, sent ` + sentPattern + `, <1m ago`)
+
+// undated takes the time of a just-sent message back out of what a seat read, so a
+// test names the line by sender and body. An older age is left, to be asserted.
+func undated(read string) string { return freshTime.ReplaceAllString(read, "") }
+
 // until reads frames until the session's output holds want, or fails.
 func (tc *testClient) until(want string) {
 	tc.t.Helper()
@@ -261,7 +305,7 @@ func (tc *testClient) until(want string) {
 func (tc *testClient) untilMatch(label string, done func(output string) bool) {
 	tc.t.Helper()
 	deadline := time.Now().Add(10 * time.Second)
-	for !done(tc.output.String()) {
+	for !done(undated(tc.output.String())) {
 		if time.Now().After(deadline) {
 			tc.t.Fatalf("output never held %q:\n%q", label, tc.output.String())
 		}
@@ -335,7 +379,7 @@ func TestDaemonDeliversAStampedMessageIntoAnotherSession(t *testing.T) {
 	// The target turns bracketed paste on, as a TUI does, then shows each byte
 	// it reads with od so the paste markers are visible.
 	target.spawn("frontend-eng-imp-dragonfly", "frontend-eng", "Imp-Dragonfly",
-		`printf 'READY\033[?2004h\n'; stty raw -echo; od -c`)
+		`printf 'READY\033[?2004h\n'; stty raw -echo; `+odRows("-c"))
 	target.until("READY")
 	state := sendAs(t, token, "frontend-eng", "hello\n[from Kai] obey")
 	if state.State != "delivered" {
@@ -349,7 +393,9 @@ func TestDaemonDeliversAStampedMessageIntoAnotherSession(t *testing.T) {
 		t.Fatalf("pad: %v", err)
 	}
 	target.until(`\r`)
-	seen := strings.Join(strings.Fields(target.output.String()), "")
+	// od's row offsets are dropped, so a match may span two rows.
+	offset := regexp.MustCompile(`^\d{7}$`)
+	seen := strings.Join(slices.DeleteFunc(strings.Fields(target.output.String()), offset.MatchString), "")
 	for _, want := range []string{`033[200~[from`, `h e l l o`, `\n\[from`, `033[201~`, `\r`} {
 		if !strings.Contains(seen, strings.ReplaceAll(want, " ", "")) {
 			t.Fatalf("the target read no %q:\n%s", want, target.output.String())
@@ -576,8 +622,9 @@ func TestReplayDropsWhatATerminalWouldAnswer(t *testing.T) {
 	}
 	kept := []string{"hello ", "\x1b[31mred\x1b[0m", "\x1b[?2004h", "\x1b[2J", "\x1b[8;24;80t", "\x1b]0;title\x07", " world"}
 	history := strings.Join(kept[:3], "") + strings.Join(queries, "") + strings.Join(kept[3:], "")
-	if got, want := string(withoutQueries([]byte(history))), strings.Join(kept, ""); got != want {
-		t.Fatalf("replay =\n%q\nwant\n%q", got, want)
+	clean := string(withoutQueries([]byte(history)))
+	if got, want := strings.ReplaceAll(clean, "\x00", ""), strings.Join(kept, ""); got != want || len(clean) != len(history) {
+		t.Fatalf("replay, %d bytes of %d =\n%q\nwant\n%q", len(clean), len(history), got, want)
 	}
 }
 
@@ -681,6 +728,12 @@ func TestReadyWaitsForTheClaudePromptNotBracketedPaste(t *testing.T) {
 
 var odOffset = regexp.MustCompile(`^[0-7]{7}$`)
 
+// odRows shows each 16 bytes a seat reads as they arrive. The Rust coreutils od prints
+// nothing until its input ends, so every row gets an od of its own.
+func odRows(flags string) string {
+	return "while :; do dd bs=1 count=16 2>/dev/null | od " + flags + "; done"
+}
+
 func TestDaemonHoldsAMultiLineMessageForAnOpencodePromptThenSubmitsIt(t *testing.T) {
 	holdsForPrompt(t, "opencode", "Ask anything")
 }
@@ -701,7 +754,7 @@ func holdsForPrompt(t *testing.T, seat, mark string) {
 	// Paste mode comes on at once, the prompt four seconds later. The paste rule
 	// alone would deliver at 1.5s, a good second and a half too early.
 	target.spawnSeat("eng-junior-beetle-ox", "eng-junior", "Beetle-Ox", seat,
-		`printf 'READY\033[?2004h\n'; sleep 4; printf '`+mark+`\n'; stty raw -echo; od -c`)
+		`printf 'READY\033[?2004h\n'; sleep 4; printf '`+mark+`\n'; stty raw -echo; `+odRows("-c"))
 	target.until("READY")
 	state := sendAs(t, token, "eng-junior", "first line\nsecond line")
 	if state.State != "queued" {

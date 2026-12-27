@@ -6,7 +6,7 @@ import (
 )
 
 // passkeyGate is a check a mint or revoke meets: enforce acts, probe only reports. One
-// list serves both, so a dry run cannot pass a gate the real call refuses. COI-4003
+// list serves both, so a dry run cannot pass a gate the real call refuses.
 type passkeyGate struct {
 	enforce func() error
 	probe   func() passkeyCheck

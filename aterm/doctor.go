@@ -203,7 +203,7 @@ func checkTerminal(
 	report *doctorReport,
 ) {
 	name := strings.TrimSpace(cmd.String("terminal-bin"))
-	terminal, err := requireBinary(deps.lookPath, name)
+	terminal, err := requireTerminal(deps.lookPath, name)
 	if err != nil {
 		report.add("terminal", doctorFail, "%v", err)
 		report.add("terminal config", doctorFail, "not read, %s is missing", name)
@@ -427,8 +427,11 @@ func checkDaemon(report *doctorReport) bool {
 		report.add("daemon", doctorWarn, "running at %s but did not list its sessions: %v", socket, err)
 		return true
 	}
-	report.add("daemon", daemonStatus(c, len(reply.Sessions)), "%s", daemonDetail(c, socket, len(reply.Sessions)))
+	report.add("daemon", daemonStatus(c, socket, len(reply.Sessions)), "%s", daemonDetail(c, socket, len(reply.Sessions)))
 	status, detail := seatsLine(len(reply.Sessions), reply.SeatLimit)
+	if len(reply.SeatRoles) > 0 {
+		detail += ", runs only " + strings.Join(reply.SeatRoles, ", ")
+	}
 	report.add("seats", status, "%s", detail)
 	return true
 }
@@ -472,8 +475,12 @@ func checkTailnetListener(ctx context.Context, report *doctorReport, roots *x509
 	report.add("tailnet", doctorOK, "a TLS handshake to %s as %s completed", address, node.FQDN)
 }
 
-// daemonStatus warns when stopping the running daemon would end its sessions.
-func daemonStatus(c *conn, sessions int) string {
+// daemonStatus fails a daemon running outside its launchd agent, and warns when
+// stopping the daemon would end its sessions.
+func daemonStatus(c *conn, socket string, sessions int) string {
+	if launchdServes(socket) && !launchdLoaded() {
+		return doctorFail
+	}
 	if sessions > 0 && !slices.Contains(c.features, holdFeature) {
 		return doctorWarn
 	}

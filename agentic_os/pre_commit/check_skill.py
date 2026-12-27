@@ -28,12 +28,11 @@ HOOK_ID = "check-skills"
 
 # cwd is the consumer repo root under pre-commit, same as direct dev runs.
 REPO_ROOT = Path.cwd()
-SKILLS_DIR = REPO_ROOT / ".claude" / "skills"
-SPEC_PATH = SKILLS_DIR / "categories.yaml"
-ENTRYPOINT_NAME = "SKILL.md"
-
 # Skill directory layout, canonical first. .agents/skills is the current home.
 SKILLS_DIR_CANDIDATES = (".agents/skills", ".claude/skills", "skills")
+SKILLS_DIR = REPO_ROOT / SKILLS_DIR_CANDIDATES[0]
+SPEC_PATH = SKILLS_DIR / "categories.yaml"
+ENTRYPOINT_NAME = "SKILL.md"
 
 
 def detect_skills_dir() -> str:

@@ -28,9 +28,17 @@ Setup, after `brew install --cask karabiner-elements`:
 
 - `check-aws-config.py` - reject the `[profile default]` trap in `~/.aws/config` that surfaces later as a cryptic `NoRegion` from SSM/S3.
 - `gpg-ssm` / `gpg-ssm.cmd` - GPG signing wrapper that pulls the passphrase from AWS SSM at `/coilysiren/gpg-passphrase` and bootstraps `/coilysiren/gpg-secret-key` when the configured signing key is missing locally. The `.cmd` is a bash.exe shim Git for Windows needs.
-- `install-session-name.py` - idempotently wire the provider composer as Claude
-  Code's status line and `docker/dev-base/session-name.sh` as its SessionStart
-  hook, repointing a host still wired to the retired `agent-name.sh`.
+- `install-session-name.py` - idempotently wire `docker/dev-base/session-name.sh` as
+  Claude Code's SessionStart hook and drop the retired status line, repointing a host still wired to the retired `agent-name.sh`.
+- `playwright_seat_profile.py` - wrapper around a role's Playwright MCP server,
+  closing an idle browser and giving further seats their own profile.
+- `seat_browser_lockout.py` - Playwright failure hook counting the times a seat
+  finds its profile held, and the report over that count.
+- `seat_secret_guard.py` - Bash hook on both events keeping secret environment
+  values out of a transcript.
+- `seat_rule_claim_guard.py` - Stop hook blocking once on a stated rule that cites no
+  commit, pull request or repo path, and `rule_claim_audit.py` (`just rule-claims`) listing
+  those claims from a host's transcripts. Both read `rule_claims.py`.
 - `seat_login_guard.py` - PreToolUse Bash hook refusing a seat's `claude` launch
   with a cleared environment or another `HOME`, which starts a login on the host.
 
@@ -38,12 +46,12 @@ Setup, after `brew install --cask karabiner-elements`:
 
 - `agentic_os/pre_commit/` - Python entry points for the hook suite exposed through `.pre-commit-hooks.yaml` and `[project.scripts]`.
 - `agentic_os/generators/` - offline generators for managed blocks, repo-pointer skills, seed-skill data, and agent-compose output.
-- `agentic_os/config.py` - shared repo config loader for hook opt-outs, excludes, and workspace scans. Also asks git what the repo carries, so a walking hook skips [build output](build-output-is-not-content.md) unasked.
+- `agentic_os/config.py` - shared repo config loader for hook opt-outs, excludes, and workspace scans. Also asks git what the repo carries, so a walking hook skips build output unasked.
 - `agentic_os/seed_skills_data.py` - generated seed-skill table shipped with the package so consumer hooks run offline.
 
 ## skills
 
-`.agents/skills/` - SKILL.md docs for the configs that live here (`tooling-zsh`, `tooling-gpg-ssm`, and the cross-repo skills). agentic-os-kai's skill mount walks this dir as a peer skill source, symlinking each entry into `~/.claude/skills/`. Co-located with the configs they describe so they don't drift.
+`.agents/skills/` - SKILL.md docs for the cross-repo skills. agentic-os-kai's skill mount walks this dir as a peer skill source, symlinking each entry into `~/.claude/skills/`. Co-located with the configs they describe so they don't drift.
 
 ## Repository residency
 
@@ -68,15 +76,12 @@ paths outside the compiled root. Missing or invalid plan state fails closed,
 with no embedded fallback, and doctrine source paths never become policy.
 
 Native workspace projection and cleanup, the status-line tracker, and
-infrastructure's clone-and-fetch all read that same compiled set. It is
-distinct from Ward's baked container substrate and grants no role access on its
-own: role selection is sealed into the verified agent-compose bundle.
+infrastructure's clone-and-fetch all read that same compiled set. It grants
+no role access on its own: role selection is sealed into the verified agent-compose bundle.
 
 ## Running tasks
 
-The [`justfile`](../justfile) carries every verb. `ward exec` was the
-out-of-band flight control that used to carry them too, and both it and the
-`.ward/ward.yaml` that declared them are retired, so a clone runs its own tasks
+The [`justfile`](../justfile) carries every verb, so a clone runs its own tasks
 through `just` and so does CI.
 
 ## Repo maps
@@ -106,6 +111,6 @@ help over guessing a verb, and update
 changes.
 
 **PR workflow and director merge** - PR lifecycle, director merge, or
-burn-down. Run `rg -n "pull-request-and-merge|director merge|WARD-OUTCOME"
+burn-down. Run `rg -n "pull-request-and-merge|director merge"
 docs`. Burndown containment is in
 [ward-specs](ward-specs.md).

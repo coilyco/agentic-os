@@ -209,7 +209,7 @@ func runNativeShadow(ctx context.Context, cmd *cli.Command) error {
 	runtime.Progress.Begin(harness, command)
 	// Before any session state exists, and after `--probe` returned, so a
 	// metadata read never waits. teable:coilyco-bridge/infrastructure#7054
-	if err := gateNativeUpdateOnce(ctx, runtime, defaultNativeUpdateGate()); err != nil {
+	if err := gateNativeUpdate(ctx, runtime, defaultNativeUpdateGate()); err != nil {
 		return err
 	}
 	if err := convergeNativeEnvironment(ctx, runtime); err != nil {
@@ -221,6 +221,8 @@ func runNativeShadow(ctx context.Context, cmd *cli.Command) error {
 	if err != nil {
 		return err
 	}
+	// Ahead of the launch credentials, which a long-lived helper must not hold.
+	startNativeBuildGuard(runtime, workspace.ID)
 	launchCWD := workspace.CWD
 	if err := os.Chdir(launchCWD); err != nil {
 		return fmt.Errorf("enter native session workspace %s: %w", launchCWD, err)
@@ -296,7 +298,14 @@ func runNativeShadow(ctx context.Context, cmd *cli.Command) error {
 	if command, err = applyConfiguredPermissionMode(command, harness); err != nil {
 		return err
 	}
-	applyNativeSessionHeader(harness, workspace.SessionHome, runtime.Stderr)
+	hostHome := os.Getenv(nativeCanonicalHomeEnv)
+	if err := applyNativeGooseShell(harness, hostHome, workspace.SessionHome, os.Getenv("HOME")); err != nil {
+		return err
+	}
+	// Ahead of the guard step, so the guard sits in front and sees the caller's own args.
+	if err := applyNativeGitAttribution(harness, hostHome); err != nil {
+		return err
+	}
 	if err := prependNativeShimPath(workspace.SessionHome); err != nil {
 		return err
 	}
@@ -325,6 +334,9 @@ func prependNativeShimPath(sessionHome string) error {
 	if info, err := os.Stat(shims); err != nil || !info.IsDir() {
 		return nil
 	}
+	if err := exportClaudeShimEnv(shims); err != nil {
+		return err
+	}
 	path := os.Getenv("PATH")
 	for _, entry := range filepath.SplitList(path) {
 		if entry == shims {
@@ -335,6 +347,20 @@ func prependNativeShimPath(sessionHome string) error {
 		shims += string(os.PathListSeparator) + path
 	}
 	return os.Setenv("PATH", shims)
+}
+
+// exportClaudeShimEnv points Claude Code at the installer's env file, without
+// which its `find` shell function outranks the guard. An operator's own value stays.
+func exportClaudeShimEnv(shims string) error {
+	if os.Getenv("CLAUDE_ENV_FILE") != "" {
+		return nil
+	}
+	// Resolved, so a nested seat keeps it after this session's home is reaped.
+	envFile, err := filepath.EvalSymlinks(filepath.Join(shims, "claude-env.sh"))
+	if err != nil {
+		return nil
+	}
+	return os.Setenv("CLAUDE_ENV_FILE", envFile)
 }
 
 // exportNativeSessionTemp points TMPDIR inside the session root, where the fs guard
@@ -526,6 +552,8 @@ type nativeLaunchOptions struct {
 }
 
 type nativeLaunchWorkspace struct {
+	// ID names the lease this launch wrote.
+	ID              string
 	CWD             string
 	SessionProjects string
 	SessionHome     string
@@ -1004,6 +1032,12 @@ func cleanNativeSessionsWhere(runtime nativeRuntime, pick func(nativeLease) bool
 			}
 			if !result.cleaned {
 				remaining = append(remaining, artifact)
+				// A purged worktree is reportNativeStuckLeases's to name.
+				if expired && result.held != "" {
+					if _, err := os.Stat(artifact.Worktree); err == nil {
+						fmt.Fprintf(runtime.Stderr, "aos: preserving %s: %s\n", artifact.Worktree, result.held)
+					}
+				}
 				if result.stuck {
 					stuck = append(stuck, result.reading)
 				}
@@ -1016,7 +1050,17 @@ func cleanNativeSessionsWhere(runtime nativeRuntime, pick func(nativeLease) bool
 			released++
 		}
 		live.addArtifacts(remaining)
-		if len(remaining) > 0 || !expired {
+		keep := len(remaining) > 0 || !expired
+		if !keep {
+			if hold := nativeSessionRootHold(lease.SessionRoot, nil); hold != "" {
+				fmt.Fprintf(runtime.Stderr, "aos: preserving session %s: %s\n", lease.ID, hold)
+				keep = true
+			} else if err := os.RemoveAll(lease.SessionRoot); err != nil {
+				fmt.Fprintf(runtime.Stderr, "aos: preserving session %s: %v\n", lease.ID, err)
+				keep = true
+			}
+		}
+		if keep {
 			if expired {
 				lease.PID = 0
 				lease.ProcessStart = ""
@@ -1027,10 +1071,10 @@ func cleanNativeSessionsWhere(runtime nativeRuntime, pick func(nativeLease) bool
 			}
 			continue
 		}
-		_ = os.RemoveAll(lease.SessionRoot)
 		if err := os.Remove(path); err != nil && !errors.Is(err, fs.ErrNotExist) {
 			return nativeLiveWorktrees{}, fmt.Errorf("remove native lease: %w", err)
 		}
+		fmt.Fprintf(runtime.Stderr, "aos: released session %s\n", lease.ID)
 	}
 	reportNativeStuckLeases(runtime, stuck)
 	return live, nil
@@ -1046,6 +1090,7 @@ type nativePendingLease struct {
 
 type nativeArtifactResult struct {
 	cleaned bool
+	held    string
 	err     error
 	stuck   bool
 	reading nativeStuckArtifact
@@ -1071,7 +1116,7 @@ func cleanNativeArtifactsByRepository(pending []nativePendingLease) {
 			entry := pending[item.lease]
 			artifact := entry.lease.Artifacts[item.artifact]
 			result := &entry.results[item.artifact]
-			result.cleaned, result.err = cleanNativeArtifact(artifact)
+			result.cleaned, result.held, result.err = cleanNativeArtifact(artifact)
 			if result.err == nil && !result.cleaned && entry.expired {
 				result.reading, result.stuck = nativeStuckReading(entry.lease.ID, artifact)
 			}
@@ -1203,27 +1248,35 @@ func reconcileNativeArtifactBranch(artifact nativeArtifact) string {
 	return actual
 }
 
-func cleanNativeArtifact(artifact nativeArtifact) (bool, error) {
+// cleanNativeArtifact removes one worktree, or says why it is held.
+func cleanNativeArtifact(artifact nativeArtifact) (bool, string, error) {
 	if _, err := os.Stat(artifact.Worktree); errors.Is(err, fs.ErrNotExist) {
 		_, _ = nativeGit(artifact.Repository, "worktree", "prune")
-		return deleteNativeBranchIfRemote(artifact.Repository, artifact.Branch)
+		if hold := nativeCommitHold(artifact); hold != "" {
+			return false, hold, nil
+		}
+		cleaned, err := deleteNativeBranchIfRemote(artifact.Repository, artifact.Branch)
+		return cleaned, "", err
 	}
 	if humanWorkdir(artifact.Worktree) {
-		return false, fmt.Errorf("human workdir is outside automation")
+		return false, "", fmt.Errorf("human workdir is outside automation")
+	}
+	clean, err := nativeWorktreeClean(artifact.Worktree, false)
+	if err != nil {
+		return false, "", err
+	}
+	if !clean {
+		return false, "the worktree has uncommitted changes", nil
+	}
+	if hold := nativeCommitHold(artifact); hold != "" {
+		return false, hold, nil
 	}
 	artifact.Branch = reconcileNativeArtifactBranch(artifact)
-	clean, err := nativeWorktreeClean(artifact.Worktree, false)
-	if err != nil || !clean {
-		return false, err
-	}
-	safe, err := nativeHeadIsRemote(artifact.Worktree)
-	if err != nil || !safe {
-		return false, err
-	}
 	if _, err := nativeGit(artifact.Repository, "worktree", "remove", artifact.Worktree); err != nil {
-		return false, err
+		return false, "", err
 	}
-	return deleteNativeBranchIfRemote(artifact.Repository, artifact.Branch)
+	cleaned, err := deleteNativeBranchIfRemote(artifact.Repository, artifact.Branch)
+	return cleaned, "", err
 }
 
 func nativeWorktreeClean(path string, includeIgnored bool) (bool, error) {
@@ -1299,6 +1352,11 @@ func runNativeWorkspaceSweep(
 		sweepRuntime.Stderr = &reading.notices
 		if _, err := nativeGitBounded(repository.Path, nativeFetchTimeout, "fetch", "--prune", "origin"); err != nil {
 			fmt.Fprintf(&reading.notices, "aos: fetch skipped for %s: %v\n", identity, err)
+			// The last fetched origin/main is local, so it still applies. Cleanup
+			// waits, since it would trust remote refs nothing has pruned.
+			if err := fastForwardNativeCanonical(repository, live); err != nil {
+				fmt.Fprintf(&reading.notices, "aos: fast-forward skipped for %s: %v\n", identity, err)
+			}
 		} else if err := normalizeNativeRepository(sweepRuntime, repository, live); err != nil {
 			fmt.Fprintf(&reading.notices, "aos: normalization skipped for %s: %v\n",
 				repository.Path, err)
@@ -1792,7 +1850,7 @@ func cleanUnleasedNativeWorktrees(
 			Worktree:   worktree.Path,
 			Branch:     worktree.Branch,
 		}
-		cleaned, err := cleanNativeArtifact(artifact)
+		cleaned, _, err := cleanNativeArtifact(artifact)
 		if err != nil {
 			fmt.Fprintf(runtime.Stderr, "aos: preserving worktree %s: %v\n", worktree.Path, err)
 			continue
@@ -1934,6 +1992,10 @@ func createNativeSession(
 				runtime.Progress.Note("seeded %s from the keychain",
 					canonicalClaudeCredentialPath(runtime.Home))
 			}
+			// The host config, so the staged home links it, repositories or none.
+			if err := seedNativeClaudeTokenOnboarding(nativeClaudeConfigPath(runtime.Home)); err != nil {
+				fmt.Fprintf(runtime.Stderr, "aos: Claude onboarding not seeded: %v\n", err)
+			}
 		}
 		sessionHome = filepath.Join(sessionRoot, "home")
 		stage := runtime.Progress.Step("stage session home")
@@ -1942,6 +2004,9 @@ func createNativeSession(
 			stageErr = stageStandaloneRoleHome(runtime.Home, sessionHome)
 		} else {
 			stageErr = stageNativeRoleHome(runtime.Home, sessionHome, runtime.ProjectsRoot)
+		}
+		if stageErr == nil {
+			stageErr = exportNativeUvDirs(sessionHome, runtime.Home)
 		}
 		if stageErr != nil {
 			stage.Fail(stageErr)
@@ -1973,9 +2038,8 @@ func createNativeSession(
 		if !fetched {
 			runtime.Progress.Item("fetch", index+1, len(repositories), "%s/%s", repository.Owner, repository.Name)
 			_, fetchErrors[index] = nativeGitBounded(repository.Path, nativeFetchTimeout, "fetch", "--quiet", "origin")
-			if fetchErrors[index] == nil {
-				fastForwardErrors[index] = fastForwardNativeCanonical(repository, live)
-			}
+			// After a failed fetch too, since the last fetched origin/main is local.
+			fastForwardErrors[index] = fastForwardNativeCanonical(repository, live)
 		}
 		runtime.Progress.Item("worktree", index+1, len(repositories), "%s/%s", repository.Owner, repository.Name)
 		_, addErrors[index] = nativeGit(repository.Path,
@@ -2123,7 +2187,7 @@ func createNativeSession(
 			config = filepath.Join(nativeClaudeSeatsDir(runtime.Home), ".claude.json")
 			trusted = append(trusted, seat)
 		}
-		external := nativeClaudeImportsApproved(runtime.Home, []string{sessionRoot},
+		external := nativeClaudeImportsApproved(runtime.Home, runtime.ProjectsRoot, []string{sessionRoot},
 			filepath.Join(runtime.Home, ".claude", "CLAUDE.md"),
 			filepath.Join(sessionHome, ".claude", "CLAUDE.md"),
 			filepath.Join(seat, ".claude", "CLAUDE.md"))
@@ -2139,6 +2203,7 @@ func createNativeSession(
 	}
 	runtime.Progress.Workspace(sessionProjects, len(artifacts))
 	return nativeLaunchWorkspace{
+		ID:              id,
 		CWD:             launch,
 		SessionProjects: sessionProjects,
 		SessionHome:     sessionHome,
@@ -2154,13 +2219,19 @@ func prepareNativeClaudeSeats(runtime nativeRuntime, sessionRoot, sessionHome st
 	if err != nil {
 		return "", err
 	}
-	if created {
+	// Linux has no Keychain to take the file, so a missing one is refilled.
+	if created || nativeClaudeSeatsGOOS == "linux" {
 		seeded, err := seedNativeClaudeSeatsCredential(runtime.Home, runtime.Now)
 		if err != nil {
 			fmt.Fprintf(runtime.Stderr, "aos: shared Claude login not seeded: %v\n", err)
 		} else if seeded {
 			runtime.Progress.Note("seeded %s with the host login", nativeClaudeSeatsDir(runtime.Home))
 		}
+	}
+	// A config this directory already holds is never relinked to the host's.
+	own := filepath.Join(nativeClaudeSeatsDir(runtime.Home), ".claude.json")
+	if err := seedNativeClaudeTokenOnboarding(own); err != nil {
+		fmt.Fprintf(runtime.Stderr, "aos: shared Claude onboarding not seeded: %v\n", err)
 	}
 	seat, err := stageNativeClaudeSeat(sessionRoot, sessionHome)
 	if err != nil {
@@ -2277,7 +2348,7 @@ func stageStandaloneRoleHome(source, target string) error {
 }
 
 // standaloneClaudeRuntimeState is what the harness writes as it runs, never config.
-// Its projects transcripts alone were 4 GiB in every shadow home. COI-2799
+// Its projects transcripts alone were 4 GiB in every shadow home.
 var standaloneClaudeRuntimeState = []string{
 	"projects", "backups", "telemetry", "file-history", "shell-snapshots", "debug",
 	"paste-cache", "session-env", "sessions", "todos", "ide", "statsig", "security",
@@ -2502,9 +2573,12 @@ func reclaimRequestedSession(runtime nativeRuntime, harness, id string, reposito
 		return
 	}
 	for _, artifact := range artifacts {
-		if cleaned, err := cleanNativeArtifact(artifact); err != nil || !cleaned {
+		if cleaned, _, err := cleanNativeArtifact(artifact); err != nil || !cleaned {
 			return
 		}
+	}
+	if nativeSessionRootHold(sessionRoot, nil) != "" {
+		return
 	}
 	_ = os.Remove(leasePath)
 	_ = os.RemoveAll(sessionRoot)
@@ -2615,6 +2689,9 @@ var nativeSerializedIdentities = map[string]bool{
 	"coilyco-gaming/eco-mods": true,
 	"coilyco-gaming/eco-ops":  true,
 }
+
+// nativeClaudeSeatsGOOS decides whether a launch refills the shared Claude login.
+var nativeClaudeSeatsGOOS = runtime.GOOS
 
 // nativeSerializedGOOS scopes the exemption to the tower running the editor.
 // A variable so the test reaches both branches from either platform.

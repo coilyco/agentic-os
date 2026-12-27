@@ -1,4 +1,4 @@
-// COI-3253: a phone pins the seat's last reply under the message box. A tap reads it all.
+// a phone pins the seat's last reply under the message box. A tap reads it all.
 // Directly below, a 44px target and staying on screen are layout, so not checked here.
 import { afterEach, expect, it, vi } from "vitest";
 import { composer, fireEvent, screen, SEATS, startBed, until, within, type Bed, type Device } from "./bed.ts";
@@ -57,7 +57,7 @@ it("does not pin the reply on a desktop", async () => {
   expect(pin()).toBeNull();
 });
 
-// COI-3543: a reply is seat-written markdown, drawn formatted. Raw HTML stays text.
+// a reply is seat-written markdown, drawn formatted. Raw HTML stays text.
 const MARKED = [
   "**Done**: merged `PR 304`, see [the notes](https://example.com/notes) <b>raw</b>",
   "",

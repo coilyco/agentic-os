@@ -1,4 +1,4 @@
-// COI-3520: the apps ignore window.open, so an artifact or link opens through their
+// the apps ignore window.open, so an artifact or link opens through their
 // opener plugin, faked here at `window.__TAURI__`.
 import { afterEach, expect, it, vi } from "vitest";
 import { fireEvent, screen, SEATS, startBed, until, within, type Bed } from "./bed.ts";
@@ -85,7 +85,7 @@ it("offers only Show here in a browser tab", async () => {
   expect(button(/Open in browser/)).toBeNull();
 });
 
-// COI-3559: a host with no browser left the phone out of open_url, so a seat's page
+// a host with no browser left the phone out of open_url, so a seat's page
 // opened on the host's screen and the phone showed nothing.
 it("takes a seat's page in the Android app from a host that serves no browser", async () => {
   vi.spyOn(navigator, "userAgent", "get").mockReturnValue("Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 Mobile Safari/537.36");

@@ -1,13 +1,13 @@
 <script lang="ts">
   import { hideLogo } from "../lib/app.svelte";
-  import ByCoilyco from "./ByCoilyco.svelte";
+  import Wordmark from "./Wordmark.svelte";
 </script>
 
-<!-- The logo screen (COI-3518), the pair and the words since COI-3740. One tap, or Escape, goes back. -->
+<!-- The logo screen (COI-3518), the mark and the word. One tap, or Escape, goes back. -->
 <svelte:window onkeydown={(event) => event.key === "Escape" && hideLogo()} />
 <section class="home" aria-label="Treehouse">
-  <button type="button" class="logo" aria-label="Treehouse by coilyco. Back to the seats" onclick={hideLogo}>
-    <ByCoilyco size="screen" inline />
+  <button type="button" class="logo" aria-label="Treehouse. Back to the seats" onclick={hideLogo}>
+    <Wordmark size="screen" inline />
   </button>
 </section>
 

@@ -1,4 +1,4 @@
-// COI-3582: images attached to an unsent message are chips again after a reopen.
+// images attached to an unsent message are chips again after a reopen.
 import { afterEach, expect, it, vi } from "vitest";
 import { attachImage, composer, fireEvent, pressSend, screen, SEATS, startBed, typeInto, until, within, type Bed } from "./bed.ts";
 

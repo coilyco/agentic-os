@@ -11,13 +11,13 @@ describe("bottom clearance", () => {
     expect(raw).toEqual([]);
   });
 
-  // The Android app sets --safe-*, as its WebView can report no inset (COI-3907).
+  // The Android app sets --safe-*, as its WebView can report no inset.
   it("reads every inset through the --safe-* tokens", () => {
     const raw = files.filter((path) => readFileSync(new URL(path, root), "utf8").includes("env(safe-area-inset-"));
     expect(raw).toEqual([]);
   });
 
-  // A tab or a phone with no cutout reports no top inset either (COI-4138).
+  // A tab or a phone with no cutout reports no top inset either.
   it("keeps a top floor for a held screen in app.css", () => {
     expect(readFileSync(new URL("app.css", root), "utf8")).toMatch(/--top-clear: max\(calc\(var\(--safe-top\) \+ var\(--stamp-row\)\), \d+px\)/);
   });

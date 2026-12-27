@@ -1,4 +1,4 @@
-// COI-3524: a seat that leaves while its card timers are pending raises no page error.
+// a seat that leaves while its card timers are pending raises no page error.
 import { afterEach, expect, it, vi } from "vitest";
 import { ACCENT, ClaudeAsk } from "../testing/scenes.ts";
 import { loadSessions } from "../testing/mock-daemon.ts";

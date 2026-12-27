@@ -179,7 +179,7 @@ func TestGrantCommandsRoundTripThroughTheDaemon(t *testing.T) {
 	if err := seats.kai.write(frame{Type: "answer", ID: "a", AskID: shown.ID, Picks: []int{0}}); err != nil {
 		t.Fatalf("answer: %v", err)
 	}
-	requested := <-done
+	requested := receive(t, done, "grant answer")
 	if requested.err != nil || !strings.HasPrefix(requested.out, "g-") {
 		t.Fatalf("an approved request should print the grant id: %q %v", requested.out, requested.err)
 	}

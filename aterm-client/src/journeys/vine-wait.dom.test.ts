@@ -1,4 +1,4 @@
-// Journey: the vine is the loading signal (COI-4104). It grows while the client waits on
+// Journey: the vine is the loading signal. It grows while the client waits on
 // the link, and stops when the wait ends. A still vine means "done waiting".
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { pause, SEATS, startBed, until, type Bed } from "./bed.ts";

@@ -1,4 +1,4 @@
-// COI-3823: Chromium casts only what repaints, so a still page sends no frames, and an
+// Chromium casts only what repaints, so a still page sends no frames, and an
 // idle live page must never read as a stalled stream. COI-3825: a page that leaves the
 // daemon's probe unanswered does, and the strip clears when it answers.
 import { afterEach, beforeEach, expect, it, vi } from "vitest";

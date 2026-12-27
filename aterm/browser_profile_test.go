@@ -25,17 +25,6 @@ func roleConfigs(t *testing.T, role, body string) string {
 	return dir
 }
 
-func TestRolePlaywrightDirStillReadsTheConfigNameBeforeTheRename(t *testing.T) {
-	dir, good := t.TempDir(), t.TempDir()
-	t.Setenv(playwrightConfigEnv, dir)
-	if err := os.WriteFile(filepath.Join(dir, "local_coilyco_playwright_eng-platform.json"), []byte(profileConfig(good)), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	if got, why := rolePlaywrightDir("eng-platform"); got != good {
-		t.Fatalf("dir %q why %q, want %q", got, why, good)
-	}
-}
-
 func profileConfig(userDataDir string) string {
 	return fmt.Sprintf(`{"browser":{"isolated":false,"userDataDir":%q,"launchOptions":{"headless":true}}}`, userDataDir)
 }
@@ -172,7 +161,7 @@ func TestLaunchChromiumRemovesAThrowawayProfileAndReleasesAClaimWhenItFailsToSta
 	if err != nil {
 		t.Fatal(err)
 	}
-	<-link.exited
+	receive(t, link.exited, "browser exit")
 	waitFor(t, "the browser record to go", 5*time.Second, func() bool {
 		records, _ := filepath.Glob(filepath.Join(dir, pidsDirName, "*"))
 		return len(records) == 0
@@ -208,7 +197,7 @@ func TestRealChromiumRoleProfileKeepsACookieAcrossLaunches(t *testing.T) {
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 		defer cancel()
 		// A call that never answers says nothing by itself, so a failure carries
-		// what the browser printed and whether it was still running (COI-4156).
+		// what the browser printed and whether it was still running.
 		fail := func(format string, args ...any) {
 			t.Helper()
 			alive := "still running"
@@ -264,7 +253,7 @@ func TestLaunchChromiumKeepsWhatTheBrowserWroteToStderr(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	<-link.exited
+	receive(t, link.exited, "browser exit")
 	waitFor(t, "stderr to be read", 5*time.Second, func() bool {
 		return strings.Contains(link.stderr(), "cannot reach the keyring")
 	})

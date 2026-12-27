@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { boxToReport, focusDue, FOCUS_GAP_MS, letterboxed, nextTall, TALL_MAX, TALL_RELEASE_MS, TALL_STEP } from "./pty-size";
+import { boxToReport, focusDue, FOCUS_GAP_MS, keepsRows, letterboxed, nextTall, TALL_MAX, TALL_RELEASE_MS, TALL_STEP } from "./pty-size";
 
 const own = { rows: 50, cols: 200 };
 
@@ -15,6 +15,21 @@ describe("boxToReport", () => {
 
   it("keeps xterm's own size for a daemon that does not size the PTY", () => {
     expect(boxToReport(undefined, false, own)).toEqual(own);
+  });
+});
+
+describe("keepsRows (COI-4955)", () => {
+  const sent = { rows: 44, cols: 44 };
+
+  it("holds the rows while a card covers a box that only got shorter", () => {
+    expect(keepsRows({ rows: 12, cols: 44 }, sent, true)).toBe(true);
+  });
+
+  it("passes on growth, a new width, a first size and anything with no card up", () => {
+    expect(keepsRows({ rows: 68, cols: 44 }, sent, true)).toBe(false);
+    expect(keepsRows({ rows: 12, cols: 90 }, sent, true)).toBe(false);
+    expect(keepsRows({ rows: 12, cols: 44 }, undefined, true)).toBe(false);
+    expect(keepsRows({ rows: 12, cols: 44 }, sent, false)).toBe(false);
   });
 });
 

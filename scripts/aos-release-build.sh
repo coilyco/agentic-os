@@ -112,7 +112,6 @@ build_bundle() {
             cp "$module" "$bundle_root/share/aos/python/agentic_os/"
         done
     cp "$repo_root/aos-cli/repositories/substrate-repos.txt" \
-        "$repo_root/aos-cli/repositories/sealed-repos.gitignore" \
         "$bundle_root/share/aos/repositories/"
     sh "$repo_root/scripts/stage-shim-src.sh" "$bundle_root/share/aos/shim-src"
     printf '%s\n' "$version" > "$bundle_root/share/aos/version.txt"
@@ -206,7 +205,7 @@ build_aterm() {
     )
     echo "$out"
     # The deploy repo's seat image fetches the old asset name, so linux keeps a
-    # copy under it for the alias window (COI-3950).
+    # copy under it for the alias window.
     if [ "$goos" = "linux" ]; then
         cp "$out" "$dist/aterm-${goos}-${goarch}"
     fi

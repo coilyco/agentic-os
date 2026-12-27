@@ -1,4 +1,4 @@
-// COI-3648: the open seat holds a bounded window, not every item it has ever read. jsdom
+// the open seat holds a bounded window, not every item it has ever read. jsdom
 // lays out no heights, so a feed never reads as full and reads back by itself until the
 // window is held. What a scroll does, and the feed staying pinned, are dropped.
 import { afterEach, expect, it } from "vitest";

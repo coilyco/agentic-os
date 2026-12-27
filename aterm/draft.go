@@ -65,7 +65,7 @@ func (s *screen) claudeInput(keys bool) (text string, shell, ok bool) {
 }
 
 // drawnInStyle is whether a row has colour or faint text on it. Asked of the box's own
-// border, since a claude with no TERM still colours some of its transcript (COI-4649).
+// border, since a claude with no TERM still colours some of its transcript.
 func (s *screen) drawnInStyle(row int) bool {
 	return row >= 0 && row < len(s.cells) && slices.ContainsFunc(s.cells[row], func(r rune) bool {
 		return r != tail && r&(faintCell|colorCell) != 0
@@ -89,29 +89,35 @@ func (s *screen) cursorAtInput(row int) bool {
 // unsentDraft is what the seat's prompt holds of a person's. A claude box that can be
 // read is believed over the key count, which drifts. Caller holds mu.
 func (s *ptySession) unsentDraft() draftKind {
+	s.readBack()
+	keys := s.countsWords()
 	if s.seat == "claude" && s.scr != nil {
-		if text, shell, ok := s.scr.claudeInput(s.draft > 0); ok {
+		if text, shell, ok := s.scr.claudeInput(keys); ok {
 			switch {
 			case shell:
 				return draftShell
 			case text != "" && !s.isLeftover(text):
 				return draftText
 			// Keys the seat has not drawn yet still count.
-			case s.draft > 0 && !s.lastOutput.After(s.lastInput):
+			case keys && !s.lastOutput.After(s.lastInput):
 				return draftText
 			}
 			return draftNone
 		}
 	}
-	if s.draft > 0 {
+	if keys {
 		return draftText
 	}
 	return draftNone
 }
 
-// mayHoldDraft is for what would submit or discard a draft outright, a close, clear or
-// exit: either reading holds. Caller holds mu.
-func (s *ptySession) mayHoldDraft() bool { return s.draft > 0 || s.unsentDraft() != draftNone }
+// mayHoldDraft is for what would discard a draft outright, a close or reload: either
+// reading holds. Spaces and newlines alone are not a draft. Caller holds mu.
+func (s *ptySession) mayHoldDraft() bool { return s.unsentDraft() != draftNone || s.countsWords() }
+
+// boxTouched is for what types a command into the box, where even a leading space or
+// newline would send it as a prompt. Caller holds mu.
+func (s *ptySession) boxTouched() bool { return s.draft > 0 || s.mayHoldDraft() }
 
 // noteLeftover remembers text that was typed and may not have been taken. A delivery
 // that succeeded leaves nothing behind.
@@ -128,7 +134,7 @@ func (s *ptySession) noteLeftover(text string, err error) {
 // isLeftover is whether the box holds only the daemon's own earlier message, which the
 // next send takes with it, as holding on it would leave the seat deaf. Caller holds mu.
 func (s *ptySession) isLeftover(box string) bool {
-	if s.draft > 0 || s.leftover == "" {
+	if s.countsWords() || s.leftover == "" {
 		return false
 	}
 	return pastedPlaceholder.MatchString(box) || strings.Contains(squeeze(s.leftover), squeeze(box))

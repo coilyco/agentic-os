@@ -70,7 +70,7 @@ Exercise:
 * bounded results for large or adversarial inputs
 * compatibility with the actual target client
 
-Use the target repo's Ward or equivalent command surface for setup,
+Use the target repo's `just` verbs or equivalent command surface for setup,
 formatting, tests, and builds. Do not copy a package-manager command into the
 workflow when the repo owns a wrapper.
 ## Provenance

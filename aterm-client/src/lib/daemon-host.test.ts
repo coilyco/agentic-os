@@ -1,7 +1,9 @@
+import { Terminal } from "@xterm/xterm";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { HostEvent } from "./protocol";
 import { ImageReadRefused } from "./sent-images";
 import { TranscriptRefused } from "./transcript";
+import { afterQueued } from "./pane-watch";
 import { DaemonHost, daemonUrl, hostLabel, launchRefusal, seatLimitOf, toAsk, toMessage, toSession, toView } from "./daemon-host";
 
 describe("aterm.daemon.v1 mapping", () => {
@@ -644,6 +646,43 @@ describe("riding out a daemon restart", () => {
       host.close();
     });
 
+    // What a new xterm shows after these events, applied as Terminal.svelte applies them.
+    function drawn(events: HostEvent[]): Promise<string[]> {
+      vi.useRealTimers();
+      const term = new Terminal({ cols: 80, rows: 24, allowProposedApi: true });
+      for (const event of events) {
+        if (event.type === "size") afterQueued(term, "sizing", () => term.resize(event.cols, event.rows));
+        else if (event.type === "output") term.write(event.data);
+        else if (event.type === "output_reset") afterQueued(term, "clearing", () => term.reset());
+      }
+      const buffer = term.buffer.active;
+      return new Promise((done) => term.write("", () => done(Array.from({ length: buffer.length }, (_, row) => buffer.getLine(row)?.translateToString(true) ?? ""))));
+    }
+
+    it("redraws what it held at the sizes it was drawn at (COI-3246)", async () => {
+      const { host, events, socket } = answering("0.443.0", ["terminals", "pty-size"]);
+      // The NULs stand where the host took a terminal query out of a replay.
+      const block = `wide one ${".".repeat(55)}\0\0\0\0\r\nwide two ${".".repeat(55)}\r\n`;
+      // Drawn, then redrawn in place, all at 80 columns. At 40 each line folds in two.
+      const wide = `header\r\n${block}\r\x1b[2A\x1b[J${block}`;
+      const narrow = "\r\x1b[4A\x1b[Jnarrow one\r\nnarrow two\r\n";
+      host.attach("s1", 24, 80);
+      socket.receive({ type: "size", session: "s1", rows: 24, cols: 80 });
+      socket.receive({ type: "output", session: "s1", data: btoa(wide), offset: 0 });
+      socket.receive({ type: "size", session: "s1", rows: 24, cols: 40 });
+      socket.receive({ type: "output", session: "s1", data: btoa(narrow), offset: wide.length });
+      const live = events.slice();
+      host.detach("s1");
+      events.length = 0;
+      host.attach("s1", 24, 40);
+      socket.receive({ type: "size", session: "s1", rows: 24, cols: 40 });
+      const again = events.slice();
+      host.close();
+      const shown = await drawn(live);
+      expect(shown.filter(Boolean)).toEqual(["header", "narrow one", "narrow two"]);
+      expect(await drawn(again)).toEqual(shown);
+    });
+
     it("clears the screen when what the host sends does not join what was drawn", () => {
       const { host, events, socket } = answering();
       host.attach("s1", 30, 100);
@@ -841,6 +880,22 @@ describe("typed input that goes nowhere", () => {
     host.close();
   });
 
+  it("names a raw input frame with the caller's id only when the host lists input_id", () => {
+    const frameOf = (socket: StubSocket) => JSON.parse(socket.sent.at(-1)!) as { type: string; input_id?: string };
+    const old = connect();
+    old.socket.receive({ ...WELCOME, typing: { allowed: true } });
+    old.host.input("seat", "hello", "input-0001-0");
+    expect(frameOf(old.socket)).not.toHaveProperty("input_id");
+    old.host.close();
+    const { host, socket } = connect();
+    socket.receive({ ...WELCOME, features: ["input_id"], typing: { allowed: true } });
+    host.input("seat", "hello", "input-0001-0");
+    expect(frameOf(socket)).toMatchObject({ type: "input", input_id: "input-0001-0" });
+    host.input("seat", "again");
+    expect(frameOf(socket)).not.toHaveProperty("input_id");
+    host.close();
+  });
+
   it("leaves a refusal the lock already shows to the lock", () => {
     const { host, events, socket } = connect();
     socket.receive({ ...WELCOME, typing: { allowed: true } });
@@ -872,7 +927,7 @@ describe("typed input that goes nowhere", () => {
     host.close();
   });
 
-  // COI-3987: a send into a link that died silently looked sent and could vanish.
+  // a send into a link that died silently looked sent and could vanish.
   describe("a send the host never confirmed", () => {
     const unconfirmed = (events: HostEvent[]) => events.filter((event) => event.type === "input_unconfirmed");
     const lists = (socket: StubSocket) => socket.sent.map((line) => JSON.parse(line)).filter((frame) => frame.type === "list");
@@ -1222,7 +1277,7 @@ describe("the device key", () => {
     socket.receive({ ...FEATURES, device_key_domain: "D1", typing: { ...LOCKED, device_key: "enrolled" } });
     const done = host.deviceKey!.assert();
     await vi.waitFor(() => expect(lastSent(socket).type).toBe("device_assert_begin"));
-    expect(invoke).toHaveBeenCalledWith("plugin:devicekey|status", { label: "domain:D1" });
+    expect(invoke).toHaveBeenCalledWith("plugin:devicekey|status", { label: "domain:D1", read: true });
     socket.receive({ type: "device_assert_challenge", id: lastSent(socket).id, challenge: "CHAL" });
     await vi.waitFor(() => expect(lastSent(socket).type).toBe("device_assert_finish"));
     expect(invoke).toHaveBeenCalledWith("plugin:devicekey|sign", { challenge: "CHAL", prompt: "Unlock Treehouse to type", label: "domain:D1" });
@@ -1385,7 +1440,7 @@ describe("the image channel", () => {
     host.close();
   });
 
-  // COI-3800: a sent image read back by its path, for a device that did not send it.
+  // a sent image read back by its path, for a device that did not send it.
   it("reads a sent image back only with image-thumb, typed from its bytes, and names a refusal", async () => {
     const { host, socket } = connect();
     socket.receive({ type: "welcome", format: "aterm.daemon.v1", features: ["image-upload"] });
@@ -1567,7 +1622,7 @@ describe("the feedback channel", () => {
   });
 });
 
-// COI-3305: the daemon holds an unlock per connection, so a locked phone redials locked.
+// the daemon holds an unlock per connection, so a locked phone redials locked.
 // A held proof asks the daemon to restore it before a button shows.
 describe("resuming an unlock after a redial", () => {
   const LOCKED = { allowed: false, reason: "passkey_required", device_key: "enrolled" };
@@ -1621,7 +1676,7 @@ describe("resuming an unlock after a redial", () => {
     expect(resumes(next)[0]).toMatchObject({ resume: "T1" });
     next.receive({ type: "resumed", id: resumes(next)[0]!.id, resume: "T2", expires_in: 600 });
     await Promise.resolve();
-    // Still resuming until typing is back, so no Unlock shows in between (COI-4029).
+    // Still resuming until typing is back, so no Unlock shows in between.
     expect(states(events)).toEqual(["resuming"]);
     next.receive({ type: "typing", typing: OPEN });
     expect(states(events)).toEqual(["resuming", null]);
@@ -1800,7 +1855,7 @@ describe("a seat's transcript", () => {
     host.close();
   });
 
-  // COI-3988: a read asked between the loss and the welcome never settled, so the
+  // a read asked between the loss and the welcome never settled, so the
   // view's poll waited on it forever and showed a stale page until a reload.
   it("fails a read asked while the link is down, and reads again once it is back", async () => {
     vi.useFakeTimers();
@@ -1950,5 +2005,36 @@ describe("seatLimitOf (COI-4110)", () => {
     expect(seatLimitOf({ type: "welcome", seat_limit: 0 })).toBeUndefined();
     expect(seatLimitOf({ type: "welcome", seat_limit: "8" })).toBeUndefined();
     expect(seatLimitOf({ type: "welcome", seat_limit: 2.5 })).toBeUndefined();
+  });
+});
+
+describe("widgets", () => {
+  const set = { type: "widgets", widgets: [{ id: "wg_1", definition: { format: "treehouse.widget.v1", title: "Open", blocks: [{ type: "text", text: "hi" }] }, session: "s" }] };
+  const sets = (events: HostEvent[]) => events.flatMap((event) => (event.type === "widgets" ? [event.widgets.map((widget) => widget.title)] : []));
+  const dial = (features: string[]) => {
+    const dialled = connect();
+    dialled.socket.receive({ type: "welcome", format: "aterm.daemon.v1", features, typing: { allowed: true } });
+    return dialled;
+  };
+
+  it("decodes the daemon's set, replays it, and asks it to remove one", () => {
+    const { host, events, socket } = dial(["widgets"]);
+    socket.receive(set);
+    expect(sets(events)).toEqual([["Open"]]);
+    const late: HostEvent[] = [];
+    host.subscribe((event) => late.push(event));
+    expect(sets(late)).toEqual([["Open"]]);
+    expect(host.hasWidgets).toBe(true);
+    host.removeWidget("wg_1");
+    const sent = socket.sent.map((raw) => JSON.parse(raw)).find((frame) => frame.type === "widget_remove");
+    expect(sent).toMatchObject({ widget_id: "wg_1" });
+    socket.receive({ type: "error", id: sent.id, error: "no such widget", reason: "no_widget" });
+    expect(events).toContainEqual({ type: "widget_refused", text: "Not removed. no such widget" });
+  });
+
+  it("offers none on a daemon without the feature", () => {
+    const { host, events } = dial([]);
+    expect(host.hasWidgets).toBe(false);
+    expect(sets(events)).toEqual([]);
   });
 });

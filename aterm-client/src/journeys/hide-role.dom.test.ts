@@ -1,4 +1,4 @@
-// COI-3346: switch a role off in Settings and its quiet seats leave the list. A seat that
+// switch a role off in Settings and its quiet seats leave the list. A seat that
 // asks, is pinned or is open stays, a note counts the hidden, a reload keeps the choice.
 import { afterEach, expect, it } from "vitest";
 import { fireEvent, screen, SEATS, startBed, until, within, type Bed } from "./bed.ts";
@@ -75,7 +75,7 @@ it("keeps a pinned seat of a hidden role in the list", async () => {
   bed = await startBed({ sessions: SESSIONS });
   await bed.openSeat(SEATS.imp);
   await bed.switchSeat({ id: "eng-platform-e03", name: "Eng-3" } as never);
-  const panel = await bed.sidebar();
+  const panel = await bed.seatMenu();
   fireEvent.click(await until(() => within(panel).queryByRole("button", { name: "Pin to the top" }), "Pin"));
   await hideEngineers();
   await until(() => note("11 seats are hidden."), "the count of hidden seats");

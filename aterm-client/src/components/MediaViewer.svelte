@@ -25,7 +25,7 @@
     bare = false,
     onpopout,
     focus = null,
-    closeOutside = false,
+    sheet = false,
   }: {
     channel: MediaChannel;
     items: MediaItem[];
@@ -34,15 +34,15 @@
     label?: string;
     onclose: () => void;
     onseen: () => void;
-    /** In the side panel beside the seat rather than over it: no trap, no Escape, and Pop out instead of Close (COI-3895). */
+    /** In the side panel beside the seat rather than over it: no trap, and Pop out beside Close (COI-3895). */
     docked?: boolean;
     /** Docked with no footer: the file alone, for a glance above a question. */
     bare?: boolean;
     onpopout?: (id: string) => void;
     /** A seat asked for this item. Each new `n` brings it up. */
     focus?: { id: string; n: number } | null;
-    /** A tap on the stage around the file closes the viewer, as for a pending image in the composer (COI-4009). */
-    closeOutside?: boolean;
+    /** Docked in a panel that covers the seat, so a tap around the file closes it as it does over the seat (COI-4718). */
+    sheet?: boolean;
   } = $props();
 
   // svelte-ignore state_referenced_locally
@@ -144,7 +144,7 @@
   }
 
   function key(event: KeyboardEvent): void {
-    if (docked && (event.key === "Escape" || event.key === "Tab")) return;
+    if (docked && event.key === "Tab") return;
     if (event.key === "Escape") {
       event.preventDefault();
       onclose();
@@ -158,6 +158,13 @@
       if (event.shiftKey && document.activeElement === first) (event.preventDefault(), last.focus());
       else if (!event.shiftKey && document.activeElement === last) (event.preventDefault(), first.focus());
     }
+  }
+
+  // Over the seat, Escape closes even when a button that just disabled has dropped focus.
+  function escape(event: KeyboardEvent): void {
+    if (docked || event.key !== "Escape" || event.defaultPrevented) return;
+    event.preventDefault();
+    onclose();
   }
 
   onMount(() => {
@@ -183,29 +190,30 @@
   const turn = $derived(current ? (turns[current.id] ?? 0) : 0);
 </script>
 
+<svelte:window onkeydown={escape} />
+
 {#if current}
   <!-- Docked, the arrows step while the viewer holds focus. Over the seat it is a dialog. -->
   <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-  <div class="viewer" use:backCloses={!docked && onclose} data-docked={docked} role={docked ? "region" : "dialog"} aria-modal={docked ? undefined : "true"} aria-label={label ?? `Shared by ${seat}`} tabindex="-1" bind:this={root} onkeydown={key}>
+  <div class="viewer" use:backCloses={(!docked || bare) && onclose} data-docked={docked} role={docked ? "region" : "dialog"} aria-modal={docked ? undefined : "true"} aria-label={label ?? `Shared by ${seat}`} tabindex="-1" bind:this={root} onkeydown={key}>
     <header>
       <SeamVine seed={spotSeed(15)} edge="bottom" sides="end" reach={12} />
       <div class="who">
         <strong>{current.name}</strong>
         <span>{describe(current)}{total > 1 ? `, ${at + 1} of ${total}` : ""}</span>
       </div>
-      {#if docked}
-        {#if onpopout}<button type="button" class="close" onclick={() => onpopout(current.id)} aria-label={`Pop out ${current.name}`} use:tip={`Pop out ${current.name}`}><Icon name="popout" /></button>{/if}
-      {:else}
-        <button type="button" class="close" bind:this={closeButton} onclick={onclose} aria-label="Close" use:tip={"Close"}><Icon name="close" /></button>
-      {/if}
+      <div class="actions">
+        {#if docked && onpopout}<button type="button" class="button" onclick={() => onpopout(current.id)} aria-label={`Pop out ${current.name}`} use:tip={`Pop out ${current.name}`}><Icon name="popout" /></button>{/if}
+        <button type="button" class="close" bind:this={closeButton} onclick={onclose} aria-label={docked ? "Close preview" : "Close"} use:tip={docked ? "Close preview" : "Close"}><Icon name="close" /></button>
+      </div>
     </header>
     <!-- Escape and Close are the keyboard's way out, so the stage's tap has no key of its own. -->
     <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-    <div class="stage" data-turned={turn % 180 !== 0} onclick={(event) => closeOutside && !docked && event.target === event.currentTarget && onclose()}>
+    <div class="stage" data-turned={turn % 180 !== 0} onclick={(event) => (!docked || sheet) && event.target === event.currentTarget && onclose()}>
       {#if load?.error}
         <div class="card" role="alert">
           <p>{load.error}</p>
-          <button type="button" onclick={() => retry(current)}>Try again</button>
+          <button type="button" class="button" onclick={() => retry(current)}>Try again</button>
         </div>
       {:else if current.kind === "image"}
         {#if load?.url}
@@ -234,24 +242,25 @@
     {#if !bare}
     <footer>
       <SeamVine seed={spotSeed(16)} edge="top" sides="start" reach={12} />
-      <button type="button" onclick={() => go(-1)} disabled={at === 0} aria-label="Previous file" use:tip={"Previous file"}><Icon name="prev" /></button>
+      <button type="button" class="button" onclick={() => go(-1)} disabled={at === 0} aria-label="Previous file" use:tip={"Previous file"}><Icon name="prev" /></button>
       {#if current.kind === "image"}
-        <button type="button" onclick={() => (turns[current.id] = turned(turn))} aria-label="Rotate" use:tip={"Rotate"}><Icon name="rotate" /></button>
+        <button type="button" class="button" onclick={() => (turns[current.id] = turned(turn))} aria-label="Rotate" use:tip={"Rotate"}><Icon name="rotate" /></button>
       {/if}
-      {#if canSave}<button type="button" onclick={() => void save(current)} disabled={saving} aria-label="Download" use:tip={"Download"}><Icon name="download" /></button>{/if}
-      <button type="button" onclick={() => go(1)} disabled={at === total - 1} aria-label="Next file" use:tip={"Next file"}><Icon name="next" /></button>
+      {#if canSave}<button type="button" class="button" onclick={() => void save(current)} disabled={saving} aria-label="Download" use:tip={"Download"}><Icon name="download" /></button>{/if}
+      <button type="button" class="button" onclick={() => go(1)} disabled={at === total - 1} aria-label="Next file" use:tip={"Next file"}><Icon name="next" /></button>
     </footer>
     <p class="note" role="status">{note}</p>
     {/if}
   </div>
 {:else if docked}
-  <p class="empty">Nothing from {seat} on this branch yet. What it shows with <code>treehouse show</code> comes up here.</p>
+  <p class="th-empty">Nothing from {seat} on this branch yet. What it shows with <code>treehouse show</code> comes up here.</p>
 {/if}
 
 <style>
   header button, footer button { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; }
   .viewer { position: fixed; inset: 0; z-index: 60; display: flex; flex-direction: column; background: var(--backdrop); color: var(--text); padding-top: var(--top-clear); padding-bottom: var(--bottom-clear); }
   header { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 12px; border-bottom: 1px solid var(--line); }
+  .actions { flex: none; display: flex; gap: 6px; }
   .who { min-width: 0; display: flex; flex-direction: column; }
   .who strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 600 15px var(--font-body); }
   .who span { font: 400 13px var(--font-body); color: var(--muted); }
@@ -259,18 +268,16 @@
   img { max-width: 100cqw; max-height: 100cqh; object-fit: contain; transform: rotate(var(--turn, 0deg)); }
   .stage[data-turned="true"] img { max-width: calc(100cqh - 16px); max-height: calc(100cqw - 16px); }
   video { max-width: 100cqw; max-height: 100cqh; }
-  .card { max-width: 32rem; padding: 16px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); display: grid; gap: 8px; }
+  .card { max-width: 32rem; padding: 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); display: grid; gap: 12px; }
   .card p, .status { margin: 0; font: 400 15px/1.5 var(--font-body); color: var(--text-soft); overflow-wrap: anywhere; }
   footer { flex: none; display: flex; gap: 6px; padding: 8px 12px; border-top: 1px solid var(--line); }
-  button { min-height: 44px; padding: 0 10px; border-radius: 10px; border: 1px solid var(--control-line); background: var(--surface); color: var(--text); font: 600 14px var(--font-body); }
-  footer button { flex: 1 1 0; min-width: 44px; padding: 0 6px; }
-  button:disabled { opacity: 0.4; }
-  button:focus-visible, video:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+  footer button { flex: 1 1 0; min-width: 44px; }
+  video:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
   .viewer[data-docked="true"] { position: static; inset: auto; z-index: auto; flex: 1; min-height: 0; background: transparent; padding: 0; }
   .viewer[data-docked="true"] header, .viewer[data-docked="true"] footer { padding-left: 0; padding-right: 0; }
   .viewer[data-docked="true"] .stage { padding: 8px 0; }
   .viewer[data-docked="true"] .note { padding: 0 0 4px; min-height: 0; }
   .viewer[data-docked="true"]:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
-  .empty { margin: 0; padding-top: 12px; font: 400 15px/1.5 var(--font-body); color: var(--text-soft); }
   .note { flex: none; margin: 0; min-height: 22px; padding: 0 12px 24px; font: 400 12px var(--font-body); color: var(--muted); }
+  .viewer[data-docked="false"] { animation: swell-in 200ms var(--ease-arrive); }
 </style>

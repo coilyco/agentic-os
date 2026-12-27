@@ -1,4 +1,4 @@
-// The browser-free bed: the real app in jsdom against the mock daemon (COI-4054).
+// The browser-free bed: the real app in jsdom against the mock daemon.
 // What it can and cannot check: the aterm-client skill's app-tests reference.
 import { createRequire } from "node:module";
 import { fireEvent, screen, within } from "@testing-library/dom";
@@ -120,11 +120,17 @@ export interface Bed {
   switchSeat(seat: Seat): Promise<void>;
   /** Show the seat list, which a phone keeps behind a button. */
   openList(): Promise<void>;
+  /** Open this Mac, unless a reload already did: its row is then inside the fold. */
+  pickHost(): Promise<void>;
+  /** Start a seat, unfolded by hand, where the hosts and the roles are (COI-4933). */
+  unfold(): Promise<void>;
   /** The seats on screen in list order. */
   listed(): string[];
   /** The seat sidebar, opened. */
   sidebar(): Promise<HTMLElement>;
   closeSidebar(): Promise<void>;
+  /** The sidebar with More open, where every seat control but Find sits (COI-4717). */
+  seatMenu(): Promise<HTMLElement>;
   /** Take one of the five views from the sidebar's View picker, by its name's start. */
   pickView(name: string): Promise<void>;
   /** Reload, then open the seat again: a launch rests on the overview, not on a seat. */
@@ -172,6 +178,15 @@ export async function pressSend(): Promise<void> {
 export const screenText = () => document.querySelector(".xterm-rows")?.textContent ?? "";
 export const card = () => document.querySelector<HTMLElement>("section.card");
 
+/** Taps a waiting question's Open button (COI-5442) and returns its card. A screen dialog
+ * has no button, so its card is the one up. */
+export async function openCard(): Promise<HTMLElement> {
+  const ready = await until(() => screen.queryAllByRole<HTMLButtonElement>("button", { name: /^Open the question from/ })[0] ?? card(), "the Open button or the card");
+  if (!(ready instanceof HTMLButtonElement)) return ready;
+  fireEvent.click(ready);
+  return until(() => document.querySelector<HTMLElement>("[data-card='daemon'] section.card, aside.panel section.card"), "the opened card");
+}
+
 // The runtime's own timer, taken before a test can fake the clock.
 const realTimeout = globalThis.setTimeout.bind(globalThis);
 /** Waits real time, so the socket can speak, whatever the clock is doing. */
@@ -189,6 +204,37 @@ export async function until<T>(find: () => T | null | undefined | false, what: s
 
 const click = (element: Element) => fireEvent.click(element);
 
+// Takes back the app's listeners and intervals, which outlive an unmount.
+// .agents/skills/tooling-aterm-client/references/app-tests.md says why.
+function recordLeftovers(): () => void {
+  const added: [EventTarget, string, EventListenerOrEventListenerObject, boolean | AddEventListenerOptions | undefined][] = [];
+  const patched = [window, document].map((target) => {
+    const own = Object.hasOwn(target, "addEventListener");
+    const add: EventTarget["addEventListener"] = target.addEventListener;
+    target.addEventListener = function (this: EventTarget, type: string, listener: EventListenerOrEventListenerObject | null, options?: boolean | AddEventListenerOptions) {
+      if (listener) added.push([target, type, listener, options]);
+      return add.call(this, type, listener, options);
+    };
+    return { target, own, add };
+  });
+  const every = globalThis.setInterval;
+  const ticking: ReturnType<typeof setInterval>[] = [];
+  globalThis.setInterval = ((...args: Parameters<typeof setInterval>) => {
+    const id = every(...args);
+    ticking.push(id);
+    return id;
+  }) as typeof setInterval;
+  return () => {
+    globalThis.setInterval = every;
+    for (const id of ticking) clearInterval(id);
+    for (const { target, own, add } of patched) {
+      if (own) target.addEventListener = add;
+      else delete (target as { addEventListener?: unknown }).addEventListener;
+    }
+    for (const [target, type, listener, options] of added) target.removeEventListener(type, listener, options);
+  };
+}
+
 export async function startBed(options: MockOptions & { device?: Device } = {}): Promise<Bed> {
   const { device = "desktop", ...mockOptions } = options;
   const mock = await startMock(mockOptions);
@@ -201,11 +247,14 @@ export async function startBed(options: MockOptions & { device?: Device } = {}):
   vi.stubGlobal("indexedDB", new IDBFactory());
   localStorage.clear();
   sessionStorage.clear();
+  // This Mac's seat fold starts open, so other journeys find every seat (COI-5263).
+  localStorage.setItem("aterm.seat-folds.v1", JSON.stringify(["local"]));
   let leave: (() => Promise<void>) | undefined;
   const others: Mock[] = [];
 
   async function load(): Promise<void> {
     await leave?.();
+    const release = recordLeftovers();
     vi.resetModules();
     const { mount, unmount } = await import("svelte");
     const { default: App } = await import("../App.svelte");
@@ -213,12 +262,14 @@ export async function startBed(options: MockOptions & { device?: Device } = {}):
     const app = mount(App, { target });
     leave = async () => {
       await unmount(app);
+      release();
       target.remove();
     };
   }
 
   const seatEntry = (name: string) =>
-    screen.queryAllByRole("tab", { name: new RegExp(name) })[0] ??
+    // Another machine's rows carry names too, and `openSeat` means the attached one's.
+    screen.queryAllByRole("tab", { name: new RegExp(name) }).filter((tab) => !tab.id.startsWith("tab-remote-"))[0] ??
     [...document.querySelectorAll<HTMLElement>("[data-seat] button, button[data-seat]")].find((row) => row.textContent?.includes(name));
   const toggle = () => document.querySelector<HTMLElement>("#side-toggle")!;
 
@@ -230,11 +281,18 @@ export async function startBed(options: MockOptions & { device?: Device } = {}):
       others.push(second);
       const { host: there } = new URL(second.url);
       allowed.add(there);
-      return { mock: second, address: `ws://${there}/` };
+      const address = `ws://${there}/`;
+      // Its machine's accordion is open too, as this Mac's is (COI-5263).
+      localStorage.setItem("aterm.seat-folds.v1", JSON.stringify([...JSON.parse(localStorage.getItem("aterm.seat-folds.v1") ?? "[]"), `saved:${address}`]));
+      return { mock: second, address };
+    },
+    async pickHost() {
+      const at = await until(() => screen.queryByRole("tab", { name: /^this Mac/ }) ?? document.querySelector<HTMLElement>('[data-seat], [id^="tab-session-"]'), "the host, or its seats");
+      if (at.id === "tab-host-local") click(at);
     },
     async openSeat(seat) {
       await load();
-      click(await bed.host());
+      await bed.pickHost();
       click(await until(() => seatEntry(seat.name), `${seat.name} in the list`));
       await until(() => document.querySelector(".xterm"), "the seat's terminal");
     },
@@ -242,6 +300,18 @@ export async function startBed(options: MockOptions & { device?: Device } = {}):
       if (device !== "phone") return;
       const button = await screen.findByRole("button", { name: SEATS_BUTTON });
       if (button.getAttribute("aria-expanded") !== "true") click(button);
+    },
+    async unfold() {
+      // A phone with no seat on screen has the lists as its page, with no button to open.
+      if (!screen.queryByRole("button", { name: "Start a seat" })) await bed.openList();
+      const fold = await until(() => screen.queryByRole("button", { name: "Start a seat" }), "Start a seat");
+      // Open by default is shut first, so the open that holds is the person's own.
+      if (fold.getAttribute("aria-expanded") === "true") {
+        click(fold);
+        await until(() => fold.getAttribute("aria-expanded") === "false", "the fold to shut");
+      }
+      click(fold);
+      await until(() => document.querySelector("#start-body"), "hosts and roles");
     },
     async switchSeat(seat) {
       await bed.openList();
@@ -252,15 +322,28 @@ export async function startBed(options: MockOptions & { device?: Device } = {}):
       return tabs.length ? tabs : [...document.querySelectorAll("[data-seat]")].map((row) => row.getAttribute("data-seat")!);
     },
     async sidebar() {
-      if (toggle().getAttribute("aria-expanded") !== "true") click(toggle());
+      // A desktop opens it from the right rail, a phone from its bar.
+      const current = document.querySelector<HTMLElement>("[data-rail-current]");
+      if (current) {
+        if (current.getAttribute("aria-pressed") !== "true") click(current);
+      } else if (toggle().getAttribute("aria-expanded") !== "true") click(toggle());
       return until(() => document.querySelector<HTMLElement>("aside.panel"), "the seat sidebar");
+    },
+    async seatMenu() {
+      const panel = document.querySelector<HTMLElement>("nav.rail") ?? (await bed.sidebar());
+      const rail = within(panel).queryByRole("button", { name: /^More for / });
+      // A desktop has a More button, a phone the rows flat in the view menu.
+      const rows = () => (rail ? within(panel).queryByRole("group", { name: /^More for / }) : within(panel).queryByRole("group", { name: / actions$/ }));
+      const shown = () => rows()?.querySelector("button") ? rows() : null;
+      if (!shown()) click(rail ?? panel.querySelector<HTMLElement>("#side-switch")!);
+      return until(shown, "the seat's menu");
     },
     async closeSidebar() {
       if (device === "phone" && toggle().getAttribute("aria-expanded") === "true") click(toggle());
     },
     async pickView(name) {
-      const panel = await bed.sidebar();
-      click(await until(() => within(panel).queryByRole("button", { name: /^View: / }), "the View button"));
+      const own = await bed.seatMenu();
+      click(await until(() => within(own).queryByRole("button", { name: /^View: / }), "the View button"));
       const menu = await until(() => screen.queryByRole("menu", { name: "View" }), "the view menu");
       click(within(menu).getByRole("menuitemradio", { name: new RegExp(`^${name}\\b`) }));
       await bed.closeSidebar();
@@ -272,7 +355,7 @@ export async function startBed(options: MockOptions & { device?: Device } = {}):
     },
     load,
     reload: load,
-    host: () => until(() => screen.queryByRole("tab", { name: /this Mac/ }), "the host"),
+    host: () => until(() => screen.queryByRole("tab", { name: /^this Mac/ }), "the host"),
     entry: (seat) => seatEntry(seat.name),
     async stop() {
       // A mirror write still queued would open the next test's fresh database.
@@ -287,8 +370,16 @@ export async function startBed(options: MockOptions & { device?: Device } = {}):
 
 /** Opens a sidebar tab by the start of its name, through the switch where tabs fold. */
 export async function openSideTab(bed: Bed, name: string): Promise<void> {
-  const panel = await bed.sidebar();
   const start = new RegExp(`^${name}`);
+  const rail = document.querySelector<HTMLElement>("nav.rail");
+  if (rail) {
+    const button = await until(() => within(rail).queryByRole("button", { name: start }), `${name} on the rail`);
+    // A second press on the view that is showing closes the panel.
+    if (button.getAttribute("aria-pressed") !== "true") click(button);
+    await until(() => document.querySelector("#side-title")?.textContent?.startsWith(name), `the ${name} panel`);
+    return;
+  }
+  const panel = await bed.sidebar();
   const tab = within(panel).queryAllByRole("tab", { name: start })[0];
   if (tab) return void click(tab);
   click(panel.querySelector("#side-switch")!);

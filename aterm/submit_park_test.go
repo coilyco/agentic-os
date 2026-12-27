@@ -36,7 +36,7 @@ func TestMessageBehindAParkedOneIsHeldThenDeliveredInOrder(t *testing.T) {
 	}
 	sendWaiting(t, token, "eng-junior", "second thing", 30)
 	target.until("SUBMITTED [from eng-platform Beetle-Ox] second thing\r\n")
-	out := target.output.String()
+	out := undated(target.output.String())
 	one := strings.Index(out, "SUBMITTED [from eng-platform Beetle-Ox] first thing\r\n")
 	two := strings.Index(out, "SUBMITTED [from eng-platform Beetle-Ox] second thing\r\n")
 	if one < 0 || two < 0 || one > two {
@@ -70,7 +70,7 @@ func TestParkedMessageFailsWhenAPersonTypesIntoTheBox(t *testing.T) {
 		_ = target.c.write(frame{Type: "input", Session: "eng-junior-beetle-ox", Data: []byte("hold on")})
 	}()
 	state := sendWaiting(t, token, "eng-junior", "do the thing", 30)
-	<-typed
+	receive(t, typed, "typed input")
 	if state.State != "failed" || !strings.Contains(state.Reason, "someone typed") {
 		t.Fatalf("state = %+v, want failed because a person typed into the box", state)
 	}

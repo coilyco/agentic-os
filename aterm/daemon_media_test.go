@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"crypto/sha256"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -60,6 +61,7 @@ func newMediaRig(t *testing.T) *mediaRig {
 	d.sessions[s.name] = s
 	d.tokens[s.token] = s
 	d.mu.Unlock()
+	s.watch()
 	t.Cleanup(func() {
 		s.end()
 		select {
@@ -92,7 +94,19 @@ func (r *mediaRig) client(peer peerStanding) *conn {
 	return c
 }
 
+// watcher subscribes and drops the replay, so an item shown afterwards arrives once.
 func (r *mediaRig) watcher() *conn {
+	r.t.Helper()
+	c := r.replayWatcher()
+	// A conn's frames are handled in order, so the pong follows the whole replay.
+	if _, err := c.request(frame{Type: "ping"}); err != nil {
+		r.t.Fatalf("ping: %v", err)
+	}
+	return c
+}
+
+// replayWatcher subscribes and leaves the replay on the conn to be read.
+func (r *mediaRig) replayWatcher() *conn {
 	r.t.Helper()
 	c := r.client(peerStanding{pids: []int{os.Getpid()}})
 	if _, err := c.request(frame{Type: "subscribe", Channel: "media"}); err != nil {
@@ -372,7 +386,7 @@ func TestAnEndedSeatsFilesStayOpenableUnderItsName(t *testing.T) {
 		}
 	case <-time.After(300 * time.Millisecond):
 	}
-	late := r.watcher()
+	late := r.replayWatcher()
 	if f := nextFrame(t, late, "media"); f.Session != "scientist-evie" || f.Media.ID != reply.MediaID {
 		t.Fatalf("a late subscriber is replayed the ended seat's file under its name: %+v", f)
 	}
@@ -566,7 +580,7 @@ func TestMediaFocusReachesSubscribersForTheSeatsOwnLiveItemOnly(t *testing.T) {
 	if reply, err := focus(first.MediaID); err != nil || reply.Type != "media_focused" || reply.Delivered != 0 || reply.Session != r.seat.name {
 		t.Fatalf("no subscriber yet, so none took it: %+v, %v", reply, err)
 	}
-	w := r.watcher()
+	w := r.replayWatcher()
 	nextFrame(t, w, "media")
 	reply, err := focus(first.MediaID)
 	if err != nil || reply.Delivered != 1 || reply.MediaID != first.MediaID {
@@ -616,5 +630,42 @@ func TestWelcomeOffersMediaFocusWithMedia(t *testing.T) {
 	welcome := nextFrame(t, pipeClient(t, r.d, peerStanding{pids: []int{os.Getpid()}}), "welcome")
 	if !slices.Contains(welcome.Features, mediaFocusFeature) {
 		t.Fatalf("the welcome should offer %s: %v", mediaFocusFeature, welcome.Features)
+	}
+}
+
+// mediaDaemon admits a named peer: an empty process table puts nothing under a seat.
+func mediaDaemon(t *testing.T) *daemon {
+	return &daemon{mediaRoot: t.TempDir(), processes: func() ([]processEntry, error) { return nil, nil }}
+}
+
+func TestWatchMediaRegistersTheClientBeforeItWritesTheAck(t *testing.T) {
+	d := mediaDaemon(t)
+	release := make(chan struct{})
+	c := &conn{writeLine: func([]byte) error { <-release; return nil }}
+	done := make(chan error, 1)
+	go func() {
+		done <- d.watchMedia(&client{c: c, peerStanding: peerStanding{pids: []int{os.Getpid()}}}, frame{ID: "1", Channel: "media"})
+	}()
+	registered := func() bool {
+		d.mu.Lock()
+		defer d.mu.Unlock()
+		return d.mediaWatchers[c] != nil
+	}
+	waitFor(t, "the client to be counted while its ack is still unsent", 2*time.Second, registered)
+	close(release)
+	if err := <-done; err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestWatchMediaForgetsAClientWhoseAckFailed(t *testing.T) {
+	d := mediaDaemon(t)
+	gone := errors.New("gone")
+	c := &conn{writeLine: func([]byte) error { return gone }}
+	if err := d.watchMedia(&client{c: c, peerStanding: peerStanding{pids: []int{os.Getpid()}}}, frame{ID: "1", Channel: "media"}); !errors.Is(err, gone) {
+		t.Fatalf("a failed ack should be reported, got %v", err)
+	}
+	if d.mediaWatchers[c] != nil {
+		t.Fatal("a client that never got its ack must not be counted as a watcher")
 	}
 }

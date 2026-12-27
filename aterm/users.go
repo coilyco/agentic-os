@@ -6,7 +6,7 @@ import (
 	"time"
 )
 
-// userManagement is the one seam to everything that says who a person is (COI-3358).
+// userManagement is the one seam to everything that says who a person is.
 // The typing gate stays in the core and judges only Unlocked, so a swap cannot widen it.
 type userManagement interface {
 	// ProxiedPolicy admits a request a Serve front proxied to the loopback
@@ -34,9 +34,11 @@ type userManagement interface {
 	Frame(cl *client, message frame) error
 	// Disconnected is told when cl's connection ends.
 	Disconnected(cl *client)
+	// EndUnlock revokes what would restore cl's unlock on a redial.
+	EndUnlock(cl *client)
 	// PendingApprovals is what waits for an enrolled key, replayed to a new subscriber.
 	PendingApprovals() []approvalView
-	// HandOff leaves what a graceful stop should pass to the next daemon (COI-3991).
+	// HandOff leaves what a graceful stop should pass to the next daemon.
 	HandOff()
 
 	// ResumeEnabled and PushEnabled are the welcome's optional features.
@@ -61,7 +63,7 @@ type userHost struct {
 	// mayPing says whether a role is a coordinator, the only kind that reaches Kai by push.
 	mayPing func(role string) bool
 	// kind is the host kind, and callers names the processes behind a connection, for the
-	// Touch ID gate on a personal host (COI-4014).
+	// Touch ID gate on a personal host.
 	kind    func() hostKind
 	callers func(pids []int) string
 	// toClients offers a frame to subscribed browsers and the app, for the approval list.
@@ -109,7 +111,7 @@ type localUsers struct {
 	// presence raises Touch ID on a personal host. A test swaps it.
 	presence func(reason string) error
 	// approvals hold actions an enrolled key must sign for, and approveEnrollments sends a
-	// personal host's mint there once it holds a key (COI-4014).
+	// personal host's mint there once it holds a key.
 	approvals          *approvalStore
 	approveEnrollments bool
 }
@@ -126,6 +128,7 @@ func newLocalUsers(host userHost) *localUsers {
 func openLocalUsers(host userHost, options daemonOptions) *localUsers {
 	u := newLocalUsers(host)
 	u.name = options.Treehouse.Name
+	origins := passkeyOrigins(options.AllowOrigins)
 	var err error
 	if options.PasskeysFrom != "" {
 		from := options.PasskeysFrom
@@ -133,13 +136,13 @@ func openLocalUsers(host userHost, options daemonOptions) *localUsers {
 			from = followedSSMPath()
 			go followSSM(name, from, refreshFollowed(name, from), host.logf)
 		}
-		if u.passkeys, err = newFollowingStore(from, passkeyRPID, []string{passkeyOrigin}); err != nil {
+		if u.passkeys, err = newFollowingStore(from, passkeyRPID, origins); err != nil {
 			host.logf("cannot follow passkeys from %s, so no remote device can type: %v", options.PasskeysFrom, err)
 			u.passkeys = defaultPasskeys()
 		} else {
 			host.logf("following the passkeys published in %s, read-only", options.PasskeysFrom)
 		}
-	} else if u.passkeys, err = newPasskeyStore(passkeyStatePath(), passkeyRPID, []string{passkeyOrigin}); err != nil {
+	} else if u.passkeys, err = newPasskeyStore(passkeyStatePath(), passkeyRPID, origins); err != nil {
 		host.logf("no stored passkeys, so no remote device can type: %v", err)
 		u.passkeys = defaultPasskeys()
 	}
@@ -253,6 +256,8 @@ func (u *localUsers) Frame(cl *client, message frame) error {
 
 func (u *localUsers) Disconnected(cl *client) { u.resume.drop(cl) }
 
+func (u *localUsers) EndUnlock(cl *client) { u.resume.revoke(cl) }
+
 func (u *localUsers) ResumeEnabled() bool { return u.resume.enabled() }
 
 func (u *localUsers) PushEnabled() bool { return u.push.enabled() }
@@ -267,7 +272,14 @@ func (u *localUsers) NotifyAsk(ask choiceAsk) {
 	u.pushAsk(ask)
 }
 
-func (u *localUsers) NotifyPush(payload pushPayload) { u.pushWaiting(payload) }
+func (u *localUsers) NotifyPush(payload pushPayload) {
+	// A phone behind the broker has no subscription here.
+	if u.brokerEvent != nil {
+		u.brokerEvent(waitEvent{Kind: payload.Kind, Session: payload.Session, Role: payload.Role, Identity: payload.Identity,
+			Title: payload.Title, Body: payload.Body, Page: payload.Page})
+	}
+	u.pushWaiting(payload)
+}
 
 func (u *localUsers) WatchWaiting(done <-chan struct{}, every time.Duration) {
 	u.watchWaiting(done, every)

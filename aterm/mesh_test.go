@@ -43,6 +43,7 @@ func meshDaemon(t *testing.T, fqdn string) *meshHost {
 	boxGrace = 300 * time.Millisecond
 	d := newDaemon(func(format string, args ...any) { t.Logf(shortName(fqdn)+": "+format, args...) })
 	d.holdDir = testHoldDir(t)
+	d.launch = noLauncher
 	d.mesh.self = func() (string, error) { return fqdn, nil }
 	t.Cleanup(func() {
 		d.mesh.closeAll()
@@ -241,7 +242,10 @@ func TestMeshOpensASeatOnTheOtherHost(t *testing.T) {
 	directorToken, _ := mac.seatOn(t, "prod-director-griffin", "prod-director", "Griffin")
 	opener := pod.client(t)
 	launched := make(chan [2]string, 1)
+	// Each launch waits for its reply, since a quick one answers its outcome instead.
+	answered := make(chan struct{}, 1)
 	pod.d.launch = func(role, seat string) error {
+		<-answered
 		opener.spawn("eng-platform-moth", role, "Moth", `printf 'READY\033[?2004h\n'; cat`)
 		launched <- [2]string{role, seat}
 		return nil
@@ -251,16 +255,21 @@ func TestMeshOpensASeatOnTheOtherHost(t *testing.T) {
 	if err != nil || state.State != "launching" || state.Target != "eng-platform@pod" {
 		t.Fatalf("a remote launch answers launching: %+v, %v", state, err)
 	}
+	answered <- struct{}{}
 	if got := <-launched; got != [2]string{"eng-platform", "goose"} {
 		t.Fatalf("launched %v", got)
 	}
 	opener.until("[from prod-director Griffin@mac] start on this")
 
-	pod.d.launch = func(string, string) error { return errors.New("no such role here") }
+	pod.d.launch = func(string, string) error {
+		<-answered
+		return errors.New("no such role here")
+	}
 	state, err = mac.send(t, frame{Token: directorToken, Target: "scientist@pod", Body: "hello", Launch: true})
 	if err != nil || state.State != "launching" {
 		t.Fatalf("launch: %+v, %v", state, err)
 	}
+	answered <- struct{}{}
 	eventually(t, "the failed launch is receipted", func() bool {
 		for _, message := range mac.d.session("prod-director-griffin").inbox.all() {
 			if strings.Contains(message.Text, "failed: opening it failed: no such role here") {
@@ -269,6 +278,64 @@ func TestMeshOpensASeatOnTheOtherHost(t *testing.T) {
 		}
 		return false
 	})
+}
+
+// A hostless launch follows placement, and a named host still pins it.
+func TestMeshPlacesAHostlessLaunchByWeight(t *testing.T) {
+	mac, pod := linkedPair(t)
+	none, one := 0, 1
+	mac.d.placement, pod.d.placement = &none, &one
+	directorToken, _ := mac.seatOn(t, "prod-director-griffin", "prod-director", "Griffin")
+	opener := pod.client(t)
+	launched := make(chan string, 4)
+	pod.d.launch = func(role, _ string) error {
+		opener.spawn("eng-platform-moth", role, "Moth", `printf 'READY\033[?2004h\n'; cat`)
+		launched <- role
+		return nil
+	}
+
+	state, err := mac.send(t, frame{Token: directorToken, Target: "eng-platform", Body: "first", Launch: true})
+	if err != nil || state.Target != "eng-platform@pod" {
+		t.Fatalf("a weightless Mac places on the pod: %+v, %v", state, err)
+	}
+	if got := <-launched; got != "eng-platform" {
+		t.Fatalf("launched %q", got)
+	}
+	opener.until("[from prod-director Griffin@mac] first")
+
+	// --launch opens nothing while a linked host has a seat of the role.
+	state, err = mac.send(t, frame{Token: directorToken, Target: "eng-platform", Body: "second", Launch: true})
+	if err != nil || state.Session != "eng-platform-moth@pod" || len(launched) != 0 {
+		t.Fatalf("the live seat takes it: %+v, %v, %d new launches", state, err, len(launched))
+	}
+
+	state, err = mac.send(t, frame{Token: directorToken, Target: "game-dev@mac", Body: "bevy", New: true})
+	if err != nil || state.Target != "game-dev" || len(launched) != 0 {
+		t.Fatalf("a named host pins the launch here: %+v, %v", state, err)
+	}
+
+	pod.d.placement = &none
+	_, err = mac.send(t, frame{Token: directorToken, Target: "scientist", Body: "nowhere", New: true})
+	if err == nil || !strings.Contains(err.Error(), "every placement weight is 0") {
+		t.Fatalf("no host takes it: %v", err)
+	}
+}
+
+func TestRankPlacementFollowsTheClientsOrder(t *testing.T) {
+	ranked := rankPlacement([]hostSlot{
+		{host: "", name: "mac", weight: 0, seats: 0},
+		{host: "busy", name: "busy", weight: 1, seats: 5},
+		{host: "b", name: "b", weight: 1, seats: 2},
+		{host: "a", name: "a", weight: 1, seats: 2},
+		{host: "heavy", name: "heavy", weight: 2, seats: 9},
+	})
+	names := []string{}
+	for _, slot := range ranked {
+		names = append(names, slot.name)
+	}
+	if got := strings.Join(names, " "); got != "heavy a b busy" {
+		t.Fatalf("ranked %q", got)
+	}
 }
 
 // meshDial opens a raw mesh socket, as any process on an admitted device could.

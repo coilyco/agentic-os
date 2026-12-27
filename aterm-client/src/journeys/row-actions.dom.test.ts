@@ -1,4 +1,4 @@
-// COI-4135 and COI-4050: what acts on a row is an icon inside it that keeps its words as
+// what acts on a row is an icon inside it that keeps its words as
 // its name. A sidebar row has no button of its own, and a phone hears a Close's answer.
 import { afterEach, expect, it } from "vitest";
 import { fireEvent, screen, SEATS, startBed, until, within, type Bed } from "./bed.ts";
@@ -29,7 +29,7 @@ const SESSIONS = [
 const overview = async (options: Parameters<typeof startBed>[0]) => {
   bed = await startBed(options);
   await bed.reload();
-  fireEvent.click(await screen.findByRole("tab", { name: /this Mac/ }));
+  fireEvent.click(await screen.findByRole("tab", { name: /^this Mac/ }));
   await screen.findByRole("heading", { name: "Seats", level: 1 });
 };
 const card = (identity: string) =>
@@ -57,11 +57,11 @@ it("says a refused Close on a phone, where no sidebar list is beside the overvie
   await expect.poll(() => bed.mock.forced).toEqual(["eng-platform-push0001@push0001"]);
 });
 
-it("names a dead seat's Reopen icon by the seat, and it reopens it", async () => {
+it("lists no dead seats, whatever the daemon still reports (COI-4473)", async () => {
   await overview({ deadSeats: 1 });
-  const row = await card("Dead-1");
-  fireEvent.click(within(row).getByRole("button", { name: "Reopen Dead-1" }));
-  await expect.poll(() => bed.mock.reopens).toEqual(["eng-platform-dead-1@d0000001"]);
+  await card("Imp-Dragonfly");
+  expect(screen.queryByText("Dead-1")).toBeNull();
+  expect(screen.queryByRole("button", { name: "Reopen Dead-1" })).toBeNull();
 });
 
 it.each(["desktop", "phone"] as const)("leaves a sidebar row as only the way in, with no button on it, on a %s", async (device) => {
@@ -69,6 +69,6 @@ it.each(["desktop", "phone"] as const)("leaves a sidebar row as only the way in,
   await bed.openSeat(SEATS.imp);
   await bed.openList();
   const row = await until(() => [...document.querySelectorAll<HTMLElement>('[role="tab"]')].find((each) => each.textContent?.includes("Calm-Ox")), "Calm-Ox's row");
-  // The list a row sits in holds the seats and nothing that acts on one (COI-4421).
+  // The list a row sits in holds the seats and nothing that acts on one.
   expect(within(row.closest<HTMLElement>('[role="tablist"]')!).queryAllByRole("button")).toEqual([]);
 });

@@ -15,6 +15,8 @@ const script = vi.hoisted(() => ({
   cold: null as string | null,
   stopped: 0,
   signedOut: 0,
+  kept: false,
+  keyed: false,
 }));
 const stored = new Map<string, string>();
 const session = new Map<string, string>();
@@ -48,10 +50,17 @@ vi.mock("./accounts", async (original) => {
   const real = await original<typeof import("./accounts")>();
   class FakeAccounts {
     session: { accountId: string; name: string; accessToken: string; accessExpiresAt: number } | null = null;
+    readOnly = false;
     async handoff(code: string, verifier: string) {
       script.exchanged.push({ code, verifier });
       if (script.handoffFails) throw new real.AccountsError("code_invalid", "that sign-in code is not valid", 400);
       this.session = { accountId: "acct_1", name: "kai", accessToken: "access-1", accessExpiresAt: Date.now() + 600_000 };
+      return this.session;
+    }
+    async restore() {
+      if (!script.kept) return null;
+      this.readOnly = !script.keyed;
+      this.session = { accountId: "acct_1", name: "kai", accessToken: "access-0", accessExpiresAt: Date.now() + 600_000 };
       return this.session;
     }
     async accessToken() {
@@ -89,6 +98,7 @@ const replaceState = vi.fn();
 async function boot(search = "") {
   vi.stubGlobal("location", { search, hostname: "coilyco.dev", protocol: "https:", host: "coilyco.dev", origin: "https://coilyco.dev", pathname: "/aterm/", href: `https://coilyco.dev/aterm/${search}`, assign });
   vi.stubGlobal("history", { replaceState });
+  vi.stubEnv("BASE_URL", "/aterm/");
   vi.stubGlobal("document", { visibilityState: "visible", title: "", addEventListener() {}, removeEventListener() {} });
   vi.stubGlobal("localStorage", { getItem: (key: string) => stored.get(key) ?? null, setItem: (key: string, value: string) => void stored.set(key, value), removeItem: (key: string) => void stored.delete(key) });
   vi.stubGlobal("sessionStorage", { getItem: (key: string) => session.get(key) ?? null, setItem: (key: string, value: string) => void session.set(key, value), removeItem: (key: string) => void session.delete(key) });
@@ -105,10 +115,11 @@ beforeEach(() => {
   session.clear();
   assign.mockClear();
   replaceState.mockClear();
-  Object.assign(script, { inApp: false, browser: true, openFails: "", handoffFails: false, exchanged: [], opened: [], returned: null, closed: null, cold: null, stopped: 0, signedOut: 0 });
+  Object.assign(script, { inApp: false, browser: true, openFails: "", handoffFails: false, exchanged: [], opened: [], returned: null, closed: null, cold: null, stopped: 0, signedOut: 0, kept: false, keyed: false });
 });
 afterEach(() => {
   vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
   vi.useRealTimers();
 });
 
@@ -310,3 +321,88 @@ describe("the app, started again while the browser was open", () => {
 });
 
 void AccountsError;
+
+describe("the app with a stored sign-in (COI-4667)", () => {
+  it("is signed in at launch with no browser opened", async () => {
+    Object.assign(script, { inApp: true, kept: true });
+    const { app } = await boot();
+    expect(app.accounts).toMatchObject({ status: "signed-in", name: "kai", restored: true, error: "" });
+    expect(script.opened).toEqual([]);
+  });
+
+  it("is signed in able to type when the stored sign-in kept its key", async () => {
+    Object.assign(script, { inApp: true, kept: true, keyed: true });
+    const { app } = await boot();
+    expect(app.accounts).toMatchObject({ status: "signed-in", name: "kai", restored: false, error: "" });
+    expect(script.opened).toEqual([]);
+  });
+
+  it("signs in again for typing, and a failure keeps the session it has", async () => {
+    Object.assign(script, { inApp: true, kept: true, handoffFails: true });
+    const { app, signInThroughBrowser } = await boot();
+    await signInThroughBrowser(true);
+    expect(app.accounts.status).toBe("signed-in");
+    expect(script.opened).toHaveLength(1);
+    const state = new URL(script.opened[0]!).searchParams.get("state");
+    script.returned!(`dev.coilyco.treehouse:/signin?code=c&state=${state}`);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(script.exchanged).toHaveLength(1);
+    expect(app.accounts).toMatchObject({ status: "signed-in", restored: true, error: "that sign-in code is not valid" });
+  });
+});
+
+describe("Unlock with your account, from a locked direct connection (COI-4762)", () => {
+  async function locked(mod: Awaited<ReturnType<typeof boot>>, over: { label?: string; daemonId?: string } = {}) {
+    const direct = { id: "found:kai-server", label: over.label ?? "kai-server", ...(over.daemonId ? { daemonId: over.daemonId } : {}), address: "kai-server.example.ts.net:1", kind: "daemon" as const, status: { kind: "online" as const, sessionCount: 1 } };
+    mod.app.hosts = [direct, ...mod.app.hosts];
+    Object.assign(mod.app, { attachedHostId: direct.id, selectedSession: "frontend-eng-imp", drafts: { "frontend-eng-imp": "half a reply" }, typing: { allowed: false, reason: "passkey_required" } });
+    expect(mod.accountPathNow()).toMatchObject({ kind: "reopen", name: over.label ?? "kai-server" });
+    return mod;
+  }
+  const finish = async (mod: Awaited<ReturnType<typeof boot>>) => {
+    const state = new URL(script.opened.at(-1)!).searchParams.get("state");
+    script.returned!(`dev.coilyco.treehouse:/signin?code=${"D".repeat(43)}&state=${state}`);
+    await vi.advanceTimersByTimeAsync(0);
+    return mod;
+  };
+
+  it("signs in, then reopens the machine through the account with the seat and draft kept", async () => {
+    script.inApp = true;
+    const mod = await locked(await boot());
+    await mod.unlockThroughAccount();
+    expect(script.opened).toHaveLength(1);
+    await finish(mod);
+    expect(mod.app.attachedHostId).toBe("broker:dmn_01HZX3KA4B8N");
+    expect(mod.app).toMatchObject({ selectedSession: "frontend-eng-imp", drafts: { "frontend-eng-imp": "half a reply" } });
+    expect(stored.has("treehouse.unlock-through.v1")).toBe(false);
+  });
+
+  it("reopens a pod whose tailnet name is not the name it enrolled under, by its daemon id (COI-4827)", async () => {
+    script.inApp = true;
+    const mod = await locked(await boot(), { label: "kai-server-aterm", daemonId: "dmn_01HZX3KA4B8N" });
+    await mod.unlockThroughAccount();
+    await finish(mod);
+    expect(mod.app.attachedHostId).toBe("broker:dmn_01HZX3KA4B8N");
+    expect(mod.app).toMatchObject({ selectedSession: "frontend-eng-imp", drafts: { "frontend-eng-imp": "half a reply" } });
+  });
+
+  it("asks a stored sign-in for the passkey first, and moves only once it is given", async () => {
+    Object.assign(script, { inApp: true, kept: true });
+    const mod = await locked(await boot());
+    await mod.unlockThroughAccount();
+    await mod.refreshMachines();
+    expect(mod.app.attachedHostId).toBe("found:kai-server");
+    await finish(mod);
+    expect(mod.app.attachedHostId).toBe("broker:dmn_01HZX3KA4B8N");
+  });
+
+  it("stays where it is when the person gives up, then and at the next sign-in", async () => {
+    script.inApp = true;
+    const mod = await locked(await boot());
+    await mod.unlockThroughAccount();
+    mod.cancelSignIn();
+    await mod.signInThroughBrowser();
+    await finish(mod);
+    expect(mod.app.attachedHostId).toBe("found:kai-server");
+  });
+});

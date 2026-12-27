@@ -1,4 +1,4 @@
-// Seats pinned to the top of the list (COI-3346). Per device, keyed by session name: a
+// Seats pinned to the top of the list. Per device, keyed by session name: a
 // reused name is retired for a day, so a pin on a gone seat is inert.
 const KEY = "aterm.pins.v1";
 
@@ -26,7 +26,7 @@ export function parsePins(text: string | null): Pins {
   }
 }
 
-// Daemons this device handed its local pins to (COI-3917). After that the daemon's set
+// Daemons this device handed its local pins to. After that the daemon's set
 // is the only one read for it, so a pin removed elsewhere never comes back from here.
 const MERGED_KEY = "aterm.pins-merged.v1";
 
