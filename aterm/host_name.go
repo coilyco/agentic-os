@@ -22,7 +22,7 @@ const (
 )
 
 var errNoTreehouse = errors.New("this daemon is not enrolled with Treehouse, so it has no host name. " +
-	"Enroll it with `treehouse treehouse enroll`")
+	"Enroll it with `treectl treehouse enroll`")
 
 // checkHostName matches the contract's host_name, so a bad name fails before accounts.
 // The contract counts characters, so this counts runes and not bytes.
@@ -64,7 +64,7 @@ func (l *brokerLink) hostName(ctx context.Context, name string) (string, error) 
 // local socket may ask. A client renames through accounts, which needs no daemon at all.
 func (d *daemon) hostNameFrame(cl *client, message frame) error {
 	if cl.web || cl.remote {
-		return withExit(exitUsage, errors.New("a host is renamed from the Treehouse client's host list, or with `treehouse host name` on the host"))
+		return withExit(exitUsage, errors.New("a host is renamed from the Treehouse client's host list, or with `treectl host name` on the host"))
 	}
 	if message.HostName != "" {
 		if err := checkHostName(message.HostName); err != nil {
@@ -97,7 +97,7 @@ func newHostNameCommand() *cli.Command {
 			"only: the daemon's identity, certificate, passkeys and seat addresses do not change.",
 		Action: func(_ context.Context, cmd *cli.Command) error {
 			if cmd.Args().Len() > 1 {
-				return withExit(exitUsage, errors.New("treehouse host name takes one name or none. Quote a name with spaces"))
+				return withExit(exitUsage, errors.New("treectl host name takes one name or none. Quote a name with spaces"))
 			}
 			request := frame{Type: "host_name"}
 			if cmd.Args().Len() == 1 {

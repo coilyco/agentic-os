@@ -445,7 +445,7 @@ type pageReceipt struct {
 func (d *daemon) pageTyped(cl *client, message frame) error {
 	s := d.byToken(message.Token)
 	if s == nil {
-		return withExit(exitUsage, errors.New("treehouse page speaks for a session treehouse launched, and this token names no live one"))
+		return withExit(exitUsage, errors.New("treectl page speaks for a session treehouse launched, and this token names no live one"))
 	}
 	if err := d.requireDurable(); err != nil {
 		return err

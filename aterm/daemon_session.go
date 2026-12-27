@@ -229,7 +229,7 @@ type ptySession struct {
 	menuID     string
 	menuSeq    int
 	menuTyping bool
-	// activity is the line a seat set with `treehouse activity`, and activityAt when.
+	// activity is the line a seat set with `treectl activity`, and activityAt when.
 	// Only that frame writes it, never the screen. See daemon_activity.go.
 	activity   string
 	activityAt time.Time

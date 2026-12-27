@@ -8,7 +8,6 @@ import (
 	"fmt"
 	"net"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strconv"
 	"sync"
@@ -846,7 +845,7 @@ func startDaemon(socket string) error {
 		return err
 	}
 	defer log.Close()
-	command := exec.Command(self, append([]string{"daemon", "--socket", socket}, daemonStartArgs...)...)
+	command := selfCommand(self, append([]string{"daemon", "--socket", socket}, daemonStartArgs...)...)
 	command.Stdout = log
 	command.Stderr = log
 	command.Dir = "/"

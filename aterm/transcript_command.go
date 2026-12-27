@@ -49,7 +49,7 @@ func newTranscriptCommand() *cli.Command {
 				return writeTranscriptStores(cmd.Root().Writer, transcriptStores(readLedger(ledgerDir())))
 			}
 			if cmd.Args().Len() != 1 {
-				return withExit(exitUsage, errors.New("treehouse transcript needs one target. `treehouse agents` lists them"))
+				return withExit(exitUsage, errors.New("treehouse transcript needs one target. `treectl agents` lists them"))
 			}
 			if cmd.String("since") != "" && cmd.String("before") != "" {
 				return withExit(exitUsage, errors.New("--since and --before name opposite directions, so give one"))

@@ -94,7 +94,7 @@ func (d *daemon) readableTerminal(message frame) (*ptySession, error) {
 		if s := d.pairedTerminal(caller.name); s != nil {
 			return s, nil
 		}
-		return nil, withExit(exitUsage, fmt.Errorf("no terminal is open beside %s. `treehouse stage` opens one", caller.name))
+		return nil, withExit(exitUsage, fmt.Errorf("no terminal is open beside %s. `treectl stage` opens one", caller.name))
 	}
 	s := d.terminal(target)
 	if caller == nil {
@@ -122,7 +122,7 @@ func stageRefusal(message frame, reason string) frame {
 func (d *daemon) stage(cl *client, message frame) error {
 	sender := d.byToken(message.Token)
 	if sender == nil {
-		return withExit(exitUsage, errors.New("treehouse stage speaks for a session treehouse launched, and this token names no live one"))
+		return withExit(exitUsage, errors.New("treectl stage speaks for a session treehouse launched, and this token names no live one"))
 	}
 	sender.mu.Lock()
 	launcher := sender.launcher

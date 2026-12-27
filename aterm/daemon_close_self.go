@@ -33,7 +33,7 @@ func closeHeld(s *ptySession) error {
 	if held == "" {
 		if pending := s.view().Pending; pending > 0 {
 			held = fmt.Sprintf("%d undelivered message(s)", pending)
-			way = fmt.Sprintf(". The operator or the director can read them with `treehouse queue %[1]s`, move them with `treehouse redirect %[1]s <seat>`, or discard them with `treehouse drop %[1]s`", s.name)
+			way = fmt.Sprintf(". The operator or the director can read them with `treectl queue %[1]s`, move them with `treectl redirect %[1]s <seat>`, or discard them with `treectl drop %[1]s`", s.name)
 		}
 	}
 	if held == "" {
@@ -77,7 +77,7 @@ func closeUnpushed(s *ptySession, force bool) error {
 func (d *daemon) closeSelf(cl *client, message frame) error {
 	s := d.byToken(message.Token)
 	if s == nil {
-		return withExit(exitUsage, fmt.Errorf("treehouse close self needs a seat: no live session answers to this caller's token"))
+		return withExit(exitUsage, fmt.Errorf("treectl close self needs a seat: no live session answers to this caller's token"))
 	}
 	if err := closeHeld(s); err != nil {
 		return err

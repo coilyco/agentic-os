@@ -186,7 +186,7 @@ func checkArtifactTitle(title string) error {
 func (d *daemon) artifactAdd(cl *client, message frame) error {
 	s := d.byToken(message.Token)
 	if s == nil {
-		return withExit(exitUsage, errors.New("treehouse artifact speaks for a session treehouse launched, and this token names no live one"))
+		return withExit(exitUsage, errors.New("treectl artifact speaks for a session treehouse launched, and this token names no live one"))
 	}
 	match := artifactURL.FindStringSubmatch(message.URL)
 	if match == nil {
@@ -267,10 +267,10 @@ func (d *daemon) artifactRoomLocked(entry *artifactEntry, s *ptySession) (*artif
 	}
 	if entry.Waiting {
 		return nil, withReason(reasonTooMany, fmt.Errorf("the daemon holds %d standing artifacts and every one waits on Kai. "+
-			"`treehouse artifact remove <id>` closes one, or Kai dismisses one in the client", maxStandingArtifacts))
+			"`treectl artifact remove <id>` closes one, or Kai dismisses one in the client", maxStandingArtifacts))
 	}
 	return nil, withReason(reasonTooMany, fmt.Errorf("the daemon already holds %d standing artifacts. "+
-		"Mark the page waiting to take a slot from the oldest page that is not, or `treehouse artifact remove <id>` closes one", maxStandingArtifacts))
+		"Mark the page waiting to take a slot from the oldest page that is not, or `treectl artifact remove <id>` closes one", maxStandingArtifacts))
 }
 
 // givesWay picks a dismissed page, then for a waiting page the oldest not waiting.
@@ -328,7 +328,7 @@ func (d *daemon) notifyArtifactWaiting(s *ptySession, title string) {
 func (d *daemon) artifactChange(cl *client, message frame) error {
 	s := d.byToken(message.Token)
 	if s == nil {
-		return withExit(exitUsage, errors.New("treehouse artifact speaks for a session treehouse launched, and this token names no live one"))
+		return withExit(exitUsage, errors.New("treectl artifact speaks for a session treehouse launched, and this token names no live one"))
 	}
 	id := artifactID(message.ArtifactID)
 	d.apps.mu.Lock()
@@ -363,7 +363,7 @@ func (d *daemon) artifactChange(cl *client, message frame) error {
 func (d *daemon) artifactFocus(cl *client, message frame) error {
 	s := d.byToken(message.Token)
 	if s == nil {
-		return withExit(exitUsage, errors.New("treehouse artifact speaks for a session treehouse launched, and this token names no live one"))
+		return withExit(exitUsage, errors.New("treectl artifact speaks for a session treehouse launched, and this token names no live one"))
 	}
 	if !s.allowShow(time.Now()) {
 		return withReason(reasonTooMany, fmt.Errorf("%s focused or showed more than %d items in a minute", s.name, maxShowsPerWindow))

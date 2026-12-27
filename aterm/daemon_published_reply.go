@@ -125,7 +125,7 @@ func (d *daemon) publishedOwner(page string) (publishedPage, bool) {
 // publishedReply types the owner's words into the seat that published the page, which
 // may be on any linked host. Nothing is stored, so every miss answers the client.
 func (d *daemon) publishedReply(cl *client, message frame) error {
-	if err := d.typingRefusal(cl, "a process inside a treehouse session cannot reply as the owner, use `treehouse send`"); err != nil {
+	if err := d.typingRefusal(cl, "a process inside a treehouse session cannot reply as the owner, use `treectl send`"); err != nil {
 		if reasonFor(err) == reasonPasskeyRequired {
 			return withReason(reasonLocked, errors.New("unlock this device before it replies to a page"))
 		}

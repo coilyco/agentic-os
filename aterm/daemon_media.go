@@ -161,7 +161,7 @@ func (d *daemon) showMedia(cl *client, message frame) error {
 	}
 	s := d.byToken(message.Token)
 	if s == nil || s.kind == kindTerminal {
-		return withExit(exitUsage, errors.New("treehouse show speaks for a session treehouse launched, and this token names no live one"))
+		return withExit(exitUsage, errors.New("treectl show speaks for a session treehouse launched, and this token names no live one"))
 	}
 	name, err := mediaName(message.Title, message.Path)
 	if err != nil {
@@ -203,7 +203,7 @@ func (d *daemon) focusMedia(cl *client, message frame) error {
 	}
 	s := d.byToken(message.Token)
 	if s == nil || s.kind == kindTerminal {
-		return withExit(exitUsage, errors.New("treehouse show speaks for a session treehouse launched, and this token names no live one"))
+		return withExit(exitUsage, errors.New("treectl show speaks for a session treehouse launched, and this token names no live one"))
 	}
 	if !s.allowShow(time.Now()) {
 		return withReason(reasonTooMany, fmt.Errorf("%s showed more than %d files in a minute", s.name, maxShowsPerWindow))

@@ -128,7 +128,7 @@ func startViaLaunchd(socket string) (handled bool, err error) {
 		domain := "gui/" + strconv.Itoa(os.Getuid())
 		if err := launchctl("bootstrap", domain, plist); err != nil {
 			return true, fmt.Errorf("the launchd agent %s is not loaded and could not be loaded (%w). "+
-				"Install it with `treehouse daemon launchd > %s && launchctl bootstrap %s %s`",
+				"Install it with `treectl daemon launchd > %s && launchctl bootstrap %s %s`",
 				launchdLabel, err, shellQuote(plist), domain, shellQuote(plist))
 		}
 	}
@@ -145,11 +145,14 @@ func stableBinary() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	if onPath, err := exec.LookPath(filepath.Base(self)); err == nil {
-		a, errA := filepath.EvalSymlinks(onPath)
-		b, errB := filepath.EvalSymlinks(self)
-		if errA == nil && errB == nil && a == b {
-			return onPath, nil
+	// treectl first, so a plist never names an alias that will stop working.
+	for _, name := range []string{commandName, filepath.Base(self)} {
+		if onPath, err := exec.LookPath(name); err == nil {
+			a, errA := filepath.EvalSymlinks(onPath)
+			b, errB := filepath.EvalSymlinks(self)
+			if errA == nil && errB == nil && a == b {
+				return onPath, nil
+			}
 		}
 	}
 	return self, nil
