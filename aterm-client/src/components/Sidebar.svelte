@@ -296,6 +296,7 @@
   function about(session: Session, asking: string | null): string {
     const parts = [`${roleFor(session, app.roles).displayName} on ${session.seat}`, stateText(session, asking)];
     if (session.degraded.length) parts.push(`started without ${session.degraded.join(", ")}`);
+    if (session.notices?.length) parts.push(`${session.notices.length} ${session.notices.length === 1 ? "warning" : "warnings"} from ${session.seat}`);
     return parts.join(" // ");
   }
 
@@ -354,6 +355,7 @@
         <span class="avatar">
           <Creature role={role.slug} color={role.color} size={icons || (narrow && !sheet) ? 36 : 28} />
           {#if session.degraded.length}<span class="warn-badge" aria-hidden="true">!</span>{/if}
+          {#if session.notices?.length}<span class="notice-badge" aria-hidden="true">{session.notices.length}</span>{/if}
           {#if pinned}<span class="pin-badge" aria-hidden="true"><Icon name="pin" filled size={12} /></span>{/if}
         </span>
       {/snippet}
@@ -653,6 +655,11 @@
   .warn-badge {
     position: absolute; bottom: -4px; right: -3px; z-index: 2; width: 16px; height: 16px;
     border-radius: 8px; background: var(--warn); color: var(--ground); box-shadow: 0 0 0 2px var(--ground);
+    font: 700 11px/16px var(--font-body); text-align: center;
+  }
+  .notice-badge {
+    position: absolute; top: -4px; right: -3px; z-index: 2; min-width: 16px; height: 16px; padding: 0 3px; box-sizing: border-box;
+    border-radius: 8px; background: var(--warn-fill); color: var(--warn-text); box-shadow: 0 0 0 2px var(--ground);
     font: 700 11px/16px var(--font-body); text-align: center;
   }
   .start { min-height: 44px; padding: 6px 10px; }
