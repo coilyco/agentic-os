@@ -7,14 +7,17 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 // fakeKitty answers remote control from a tab it holds in memory, so every test
 // here exercises the real argv aterm would send without a kitty to send it to.
 type fakeKitty struct {
-	tab      kittyTab
-	calls    [][]string
-	refuses  bool
+	tab     kittyTab
+	calls   [][]string
+	refuses bool
+	// timeouts is how many `ls` calls time out before one answers, -1 for every call.
+	timeouts int
 	sessions int
 }
 
@@ -68,6 +71,12 @@ func (fake *fakeKitty) deps(t *testing.T) commandDeps {
 			case "ls":
 				if fake.refuses {
 					return nil, fmt.Errorf("Could not connect to specified socket")
+				}
+				if fake.timeouts != 0 {
+					if fake.timeouts > 0 {
+						fake.timeouts--
+					}
+					return nil, fmt.Errorf("Error: read unix ->/tmp/kitty-test: i/o timeout")
 				}
 				fake.sessions++
 				raw, err := json.Marshal([]kittyOSWindow{
@@ -301,6 +310,47 @@ func TestPanePreflightNamesRefusedRemoteControl(t *testing.T) {
 	}
 	if !strings.Contains(err.Error(), "allow_remote_control") {
 		t.Fatalf("blocker %q does not name what governs it", err)
+	}
+}
+
+// COI-47: a busy socket times out after it connects, so remote control is on.
+func TestPaneRetriesAnLsThatTimesOutAndSaysHowManyTimesWhenItStillFails(t *testing.T) {
+	lsRetryDelay = 0
+	t.Cleanup(func() { lsRetryDelay = 250 * time.Millisecond })
+
+	fake := singleSession(t, "eng-platform")
+	fake.timeouts = lsAttempts - 1
+	if out, err := runPane(t, fake.deps(t), "off"); err != nil {
+		t.Fatalf("a socket that answers on the last attempt should work: %v %s", err, out)
+	}
+
+	fake = singleSession(t, "eng-platform")
+	fake.timeouts = -1
+	_, err := runPane(t, fake.deps(t), "off")
+	if err == nil {
+		t.Fatal("a socket that never answers should fail")
+	}
+	if strings.Contains(err.Error(), "refused remote control") {
+		t.Fatalf("a timeout blamed the config: %v", err)
+	}
+	if !strings.Contains(err.Error(), fmt.Sprintf("%d attempts", lsAttempts)) || !strings.Contains(err.Error(), "saturating") {
+		t.Fatalf("a timeout should say it was retried and why: %v", err)
+	}
+	if got := len(fake.sent("ls")); got != lsAttempts {
+		t.Fatalf("ls was sent %d times, want %d", got, lsAttempts)
+	}
+}
+
+func TestPaneDoesNotRetryARefusedConnection(t *testing.T) {
+	lsRetryDelay = 0
+	t.Cleanup(func() { lsRetryDelay = 250 * time.Millisecond })
+	fake := singleSession(t, "eng-platform")
+	fake.refuses = true
+	if _, err := runPane(t, fake.deps(t), "off"); err == nil {
+		t.Fatal("a refusing kitty should fail")
+	}
+	if got := len(fake.sent("ls")); got != 1 {
+		t.Fatalf("a refusal was retried %d times", got)
 	}
 }
 
