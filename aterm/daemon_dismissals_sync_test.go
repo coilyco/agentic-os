@@ -117,3 +117,43 @@ func TestALocalDismissalKicksTheSync(t *testing.T) {
 		t.Fatal("a person's dismissal did not kick the sync")
 	}
 }
+
+func TestOnlyPagesHostIdsAreSentToTheAccount(t *testing.T) {
+	at := time.Now()
+	got := pagesHostDismissals([]pageDismissal{{PageID: artifactPage, At: at}, {PageID: syncedPage, At: at}, {PageID: "pg", At: at}})
+	if len(got) != 1 || got[0].PageID != syncedPage {
+		t.Fatalf("kept %+v", got)
+	}
+}
+
+// The loop syncs once at start, without waiting for a tick, and ends when done closes.
+func TestTheSyncLoopRunsAtStartAndStopsWhenDone(t *testing.T) {
+	d, pages := syncRig(t)
+	if _, _, err := d.dismissals.apply(decide(syncedPage, true, time.Now().Add(-time.Minute))); err != nil {
+		t.Fatal(err)
+	}
+	done, ended := make(chan struct{}), make(chan struct{})
+	go func() {
+		d.watchDismissals(done, time.Hour)
+		close(ended)
+	}()
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		pages.mu.Lock()
+		held := len(pages.dismissed)
+		pages.mu.Unlock()
+		if held == 1 {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("the loop did not sync at start")
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	close(done)
+	select {
+	case <-ended:
+	case <-time.After(5 * time.Second):
+		t.Fatal("the loop did not stop when done closed")
+	}
+}
