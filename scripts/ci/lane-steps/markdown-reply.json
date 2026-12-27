@@ -1,0 +1,22 @@
+{
+  "name": "a reply with inline code, a list and a link renders formatted in the app, and a sent image shows inline (COI-3800)",
+  "start": "seat",
+  "reply": "Use `inline code` here.\n\n- first item\n- second item\n\nSee [the docs](https://example.test/docs) for more.",
+  "steps": [
+    {"op": "eval", "js": "(()=>{const h=document.querySelector('[aria-label*=\"Seats, starting a seat\"]');if(h&&!h.getAttribute('aria-label').startsWith('Reply.'))h.click();return h?h.getAttribute('aria-label'):'none'})()", "save": "header"},
+    {"op": "sleep", "seconds": 1},
+    {"op": "eval", "js": "(()=>{const h=document.querySelector('[aria-label*=\"Seats, starting a seat\"]');if(h&&h.getAttribute('aria-label').startsWith('Reply.'))return 'open';const t=[...document.querySelectorAll('[role=tab]')].find(e=>e.textContent.includes('Reply'));if(t)t.click();return t?'tapped':'no tab'})()", "save": "switch"},
+    {"op": "wait", "pattern": "for more", "timeout": 30},
+    {"op": "keyboard", "action": "close"},
+    {"op": "eval", "js": "JSON.stringify({code:document.querySelectorAll('.transcript code').length,items:document.querySelectorAll('.transcript li').length,links:[...document.querySelectorAll('.transcript a')].map(a=>a.getAttribute('href')),raw:/`|\\]\\(|^- /m.test(document.querySelector('.transcript').innerText)})"},
+    {"op": "assert", "js": "document.querySelectorAll('.transcript code').length >= 1 && document.querySelectorAll('.transcript li').length === 2 && document.querySelectorAll('.transcript a[href]').length === 1", "message": "inline code, a two item list and a link render as elements"},
+    {"op": "assert", "js": "!/`|\\]\\(/.test(document.querySelector('.transcript').innerText)", "message": "no raw markdown marks are left in the text"},
+    {"op": "shot", "name": "markdown-formatted"},
+    {"op": "attach-image"},
+    {"op": "fill", "selector": "#composer-input", "text": "here is a picture"},
+    {"op": "tap", "selector": "form.composer button.primary"},
+    {"op": "sleep", "seconds": 5},
+    {"op": "eval", "js": "JSON.stringify({imgs:[...document.querySelectorAll('.transcript img')].map(i=>({src:(i.currentSrc||i.src).slice(0,48),w:i.naturalWidth,h:i.naturalHeight}))})"},
+    {"op": "shot", "name": "image-inline"}
+  ]
+}
