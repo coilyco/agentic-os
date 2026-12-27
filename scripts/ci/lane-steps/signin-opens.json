@@ -7,6 +7,26 @@
   ],
   "steps": [
     {
+      "op": "adb",
+      "args": [
+        "shell",
+        "input keyevent KEYCODE_BACK"
+      ]
+    },
+    {
+      "op": "sleep",
+      "seconds": 2
+    },
+    {
+      "op": "tap-text",
+      "text": "Opens",
+      "within": ".overview button.open, nav button"
+    },
+    {
+      "op": "sleep",
+      "seconds": 3
+    },
+    {
       "op": "sleep",
       "seconds": 4
     },
