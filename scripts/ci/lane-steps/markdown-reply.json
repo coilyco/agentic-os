@@ -34,7 +34,7 @@
     },
     {
       "op": "tap-text",
-      "text": "emulator-reply"
+      "text": "Reply, fixture on claude"
     },
     {
       "op": "wait",

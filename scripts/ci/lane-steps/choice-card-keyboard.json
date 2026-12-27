@@ -34,7 +34,7 @@
     },
     {
       "op": "tap-text",
-      "text": "emulator-menu"
+      "text": "Menu, fixture on claude"
     },
     {
       "op": "wait",
