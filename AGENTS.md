@@ -208,6 +208,8 @@ Between agents the rule is the **boundary**, not the messaging: no command cross
 
 **A wait that a ship or another seat depends on goes on a daemon timer**, `treehouse timer add <when> <prompt>`, never only on a harness's own scheduler, which dies with a reload or a relaunch. It comes back stamped `[from treehouse timer-<id>]`: your own note, not a peer or the human. See [seat timers](.agents/skills/tooling-aterm-client/references/seat-timers.md).
 
+**Messages and timers arrive on their own.** The daemon types a peer message or a timer into your terminal when you next idle, on every harness (claude, opencode, goose). For "when X arrives, do Y", end the turn idle and act when it lands. A sleep loop or a repeated read of the inbox only burns turns.
+
 ### Name a file to a human with an absolute path
 
 Every path an agent hands a person is absolute - a shadow, linked worktree, or container each resolve a relative path against a working directory the human was never in, so `scratchpad/notes.md` fails silently for the reader. Trigger is the recipient (as in Command delivery above): chat, handoffs, PR/issue comments, commit bodies, reports. Two carve-outs: a path **inside** a tracked file stays repo-relative (this file's own links do), and a surface with its own path rule wins (e.g. `SendFeedback` wants repo-relative or `~`-prefixed).
