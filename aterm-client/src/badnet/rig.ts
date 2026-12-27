@@ -80,7 +80,8 @@ export class Rig {
         for (let end = buffer.indexOf("\n"); end >= 0; end = buffer.indexOf("\n")) {
           const reply = JSON.parse(buffer.slice(0, end)) as Frame;
           buffer = buffer.slice(end + 1);
-          const frame = all[sent]!;
+          const frame = all[sent];
+          if (!frame) continue;
           if (frame.type !== "hello" && reply.id !== frame.id && reply.type !== "error") continue;
           if (frame.type !== "hello") replies.push(reply);
           sent++;

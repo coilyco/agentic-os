@@ -195,6 +195,10 @@ aterm-client-test *ARGS:
 aterm-client-vendor-emoji:
     @uv run aterm-client/scripts/vendor_emoji.py
 
+# Run the Treehouse bad-network lane: the real client in jsdom against a real daemon behind a lossy link, results in aterm-client/badnet-out/. Pass --conditions a,b, --budget S, --cap S, or --aterm BIN. See the aterm-client skill's bad-network reference (COI-5890).
+aterm-client-badnet *ARGS:
+    @bash scripts/aterm-client-badnet.sh "$@"
+
 # Read only: wait for a tailnet device (`--peer <its tailnet name>`) to reach this host's aterm daemon, then log its connections every second for 10 minutes, up to 3 times in 24 hours, into ~/Library/Logs/aterm-conn-watch.log. See the aterm-client skill's bad-network reference.
 aterm-conn-watch *ARGS:
     @uv run scripts/aterm_conn_watch.py "$@"

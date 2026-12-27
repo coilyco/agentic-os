@@ -58,10 +58,12 @@ function endPage(left: LeftPage): void {
 }
 
 // jsdom's own socket delivers no event, so Node's stands in. It throws an unheard error.
-const NodeSocket = createRequire(`${import.meta.dirname}/bed`)("ws").WebSocket as typeof WebSocket;
+const NodeSocket = createRequire(`${import.meta.dirname}/bed`)("ws").WebSocket as new (url: string, protocols?: string | string[], options?: { origin?: string }) => WebSocket;
 class MockOnlySocket extends NodeSocket {
   constructor(address: string | URL, protocols?: string | string[]) {
-    super(reach(String(address)), protocols);
+    // A real daemon refuses a socket with no Origin, as a browser page always sends one.
+    const url = reach(String(address));
+    super(url, protocols, { origin: new URL(url).origin.replace(/^ws/, "http") });
     this.addEventListener("error", () => {});
     page?.sockets.push(this as unknown as LeftPage["sockets"][number]);
   }
