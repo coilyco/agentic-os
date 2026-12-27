@@ -1,7 +1,12 @@
 package main
 
 import (
+	"bytes"
+	"encoding/json"
+	"os"
+	"path/filepath"
 	"testing"
+	"time"
 )
 
 // notesOn reads a host's notes as a client attaching there is handed them.
@@ -110,4 +115,78 @@ func TestAWidgetDrawsFromAPeerWhileItsHostDaemonIsStoppedAndIsRemovedThere(t *te
 	}
 	mac.sweep(t)
 	eventually(t, "the pod drops the widget its peer removed", func() bool { return len(pod.d.ownWidgetViews(nil)) == 0 })
+}
+
+func TestAFeedbackReportIsFiledFromAPeerWhenItsHostStaysDown(t *testing.T) {
+	grace, watch := feedbackTakeover, feedbackWatch
+	t.Cleanup(func() { feedbackTakeover, feedbackWatch = grace, watch })
+	feedbackTakeover = 0
+	mac, pod := linkedPair(t)
+	mac.d.feedbackDir = filepath.Join(t.TempDir(), "feedback")
+	pod.d.feedbackDir = filepath.Join(t.TempDir(), "feedback")
+	id := "20261227-031200-abc123"
+	dir := filepath.Join(pod.d.feedbackDir, id)
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	shot := append([]byte("\x89PNG\r\n\x1a\n"), []byte("screenshot bytes")...)
+	if err := os.WriteFile(filepath.Join(dir, "image-1.png"), shot, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	report := feedbackReport{ID: id, Received: "2026-12-27T03:12:00Z", Text: "the stack clips", Images: []string{"image-1.png"}}
+	if err := writeReport(dir, &report); err != nil {
+		t.Fatal(err)
+	}
+	pod.d.publishFeedback("pod", &report)
+
+	kept := filepath.Join(mac.d.feedbackDir, "..", feedbackPeersDir, "pod", id)
+	eventually(t, "the Mac keeps the pod's report and screenshot", func() bool {
+		got, err := os.ReadFile(filepath.Join(kept, "image-1.png"))
+		return err == nil && bytes.Equal(got, shot)
+	})
+
+	// The pod stays down, and a frontend-eng seat on the Mac is handed its report.
+	pod.d.mesh.closeAll()
+	eventually(t, "the Mac lost the link", func() bool { return mac.d.mesh.link("pod") == nil })
+	_, seat := mac.seatOn(t, "frontend-eng-pia", "frontend-eng", "Pia")
+	mac.d.takeOverFeedback(time.Now())
+	seat.until("Feedback " + id)
+	seat.until("the stack clips")
+	eventually(t, "the Mac marks the report taken", func() bool {
+		for _, held := range mac.d.reports() {
+			if held.Report.ID == id && held.Report.Handed != "" && held.Report.Seat == "frontend-eng-pia" {
+				return true
+			}
+		}
+		return false
+	})
+
+	// When the pod returns it learns the report was handed, and does not hand it again.
+	mac.sweep(t)
+	eventually(t, "the pod's own record says it was handed", func() bool {
+		raw, _ := os.ReadFile(filepath.Join(dir, feedbackReportFile))
+		var local feedbackReport
+		return json.Unmarshal(raw, &local) == nil && local.Handed != ""
+	})
+}
+
+func TestAPeerCannotAskForAFileOutsideAReportsScreenshots(t *testing.T) {
+	_, pod := linkedPair(t)
+	pod.d.feedbackDir = filepath.Join(t.TempDir(), "feedback")
+	if err := os.MkdirAll(pod.d.feedbackDir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(pod.d.feedbackDir, "..", "secret.png"), []byte("x"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for _, ask := range []frame{
+		{Record: "../feedback", Name: "report.json"},
+		{Record: "20261227-031200-abc123", Name: "../../secret.png"},
+		{Record: "20261227-031200-abc123", Name: "report.json"},
+		{Record: "20261227-031200-abc123", Name: "image-1.png"},
+	} {
+		if reply := pod.d.meshFeedbackServed(ask); reply.Error == "" || len(reply.Data) != 0 {
+			t.Fatalf("%+v was served: %+v", ask, reply)
+		}
+	}
 }

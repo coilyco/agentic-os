@@ -73,6 +73,8 @@ type daemon struct {
 	replica *replicas
 	// widgetSet copies this host's widgets to its peers and theirs to it.
 	widgetSet replicaSet
+	// feedbackSet copies feedback reports to peers, so a seat there can file them.
+	feedbackSet replicaSet
 	// drafts is the stash, and draftAfter how long an untouched draft waits, 0 for never.
 	drafts     draftStore
 	draftAfter time.Duration
@@ -267,6 +269,9 @@ func newDaemon(logf func(string, ...any)) *daemon {
 	d.widgetSet.name, d.widgetSet.tombstones = "widgets", maxWidgetTombstones
 	d.widgetSet.remote = d.widgetsReplicated
 	d.registerReplica(&d.widgetSet)
+	d.feedbackSet.name = "feedback"
+	d.feedbackSet.remote = d.feedbackReplicated
+	d.registerReplica(&d.feedbackSet)
 	return d
 }
 
@@ -498,7 +503,9 @@ func runDaemon(options daemonOptions, stderr io.Writer) error {
 		d.artifactDir = filepath.Join(filepath.Dir(d.ledgerDir), "artifacts")
 		d.feedbackDir = filepath.Join(filepath.Dir(d.ledgerDir), "feedback")
 		d.sweepFeedback()
+		d.loadFeedbackReplica()
 		d.handWaitingFeedback()
+		go d.watchFeedback(contextDone)
 	}
 	d.restoreArtifacts()
 	d.restorePublished()
