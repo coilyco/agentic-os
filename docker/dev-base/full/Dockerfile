@@ -11,7 +11,9 @@ FROM ${LANG_PYTHON_IMAGE} AS dev-base-lang-python-graft
 
 FROM ubuntu:24.04 AS dev-base-tool-builder
 ARG UMBRA_VERSION=0.324.0
-ARG AOS_VERSION=0.1094.0
+# aos-linux-arm64 stopped shipping after aos-v0.1079.0, so each arch has its own pin.
+ARG AOS_RELEASE_AMD64=aos-v0.1094.0
+ARG AOS_RELEASE_ARM64=aos-v0.1079.0
 # A release carries a guard tarball only when its inputs changed, so each arch has its own pin.
 ARG SEAT_GUARDS_RELEASE_AMD64=aos-v0.1011.0
 ARG SEAT_GUARDS_RELEASE_ARM64=aos-v0.1055.0
@@ -26,7 +28,9 @@ RUN set -eux; \
     rm -rf /var/lib/apt/lists/*
 RUN set -eux; \
     aos_asset="aos-linux-${TARGETARCH}"; \
-    aos_base="https://github.com/coilyco/agentic-os/releases/download/aos-v${AOS_VERSION}"; \
+    if [ "${TARGETARCH}" = arm64 ]; then aos_release="${AOS_RELEASE_ARM64}"; \
+    else aos_release="${AOS_RELEASE_AMD64}"; fi; \
+    aos_base="https://github.com/coilyco/agentic-os/releases/download/${aos_release}"; \
     curl --retry 5 --retry-all-errors --retry-delay 2 -fsSL \
       "${aos_base}/${aos_asset}" -o "/tmp/${aos_asset}"; \
     curl --retry 5 --retry-all-errors --retry-delay 2 -fsSL \
