@@ -158,3 +158,19 @@ func TestReceiptTextNamesTheMessageAndNeverItsBody(t *testing.T) {
 		t.Fatalf("receipt = %q", got)
 	}
 }
+
+func TestALaunchedSeatThatDiesTellsItsSender(t *testing.T) {
+	failed := peerMessage{ID: "m1", Target: "scientist", State: "failed", Reason: "scientist-x exited 1 before taking it: lock held"}
+	line, ok := launchFailureNotice(failed, true)
+	if !ok || !strings.Contains(line, "exited 1 before taking it: lock held") {
+		t.Fatalf("a failed launch said %q, %v", line, ok)
+	}
+	if _, ok := launchFailureNotice(failed, false); ok {
+		t.Fatal("a seat that was already running reports through the receipt only")
+	}
+	delivered := failed
+	delivered.State = "delivered"
+	if _, ok := launchFailureNotice(delivered, true); ok {
+		t.Fatal("a delivered launch needs no failure line")
+	}
+}

@@ -27,7 +27,7 @@ const (
 	nativeDeadSessionGrace     = 24 * time.Hour
 	nativeLockPoll             = 100 * time.Millisecond
 	nativeLockNotice           = 5 * time.Second
-	nativeLockWait             = 2 * time.Minute
+	nativeLockWait             = 10 * time.Minute
 	nativeLockGrace            = 5 * time.Second
 	nativeDeleteScans          = 3
 	nativeSessionIDAttempts    = 64
