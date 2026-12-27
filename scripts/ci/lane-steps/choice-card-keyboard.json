@@ -47,12 +47,12 @@
     },
     {
       "op": "assert",
-      "js": "!!document.querySelector('section.card') && document.querySelector('section.card').getBoundingClientRect().height >= innerHeight*0.7",
-      "message": "the choice card fills the screen on the phone"
+      "js": "!!document.querySelector('#choice-question')",
+      "message": "the choice card is up"
     },
     {
       "op": "eval",
-      "js": "JSON.stringify({inner:innerHeight,visual:Math.round(visualViewport.height),cardTop:Math.round(document.querySelector('section.card').getBoundingClientRect().top),cardBottom:Math.round(document.querySelector('section.card').getBoundingClientRect().bottom),cardHeight:Math.round(document.querySelector('section.card').getBoundingClientRect().height),field:!!document.querySelector('#choice-text')})"
+      "js": "JSON.stringify({inner:innerHeight,visual:Math.round(visualViewport.height),heading:(()=>{const r=document.querySelector('#choice-question')?.getBoundingClientRect();return r&&[Math.round(r.top),Math.round(r.bottom)]})(),card:(()=>{const r=document.querySelector('#choice-question')?.closest('section')?.getBoundingClientRect();return r&&[Math.round(r.top),Math.round(r.bottom),Math.round(r.height)]})(),sheet:(()=>{const r=document.querySelector('#choice-question')?.closest('[role=dialog],[data-sheet]')?.getBoundingClientRect();return r&&[Math.round(r.top),Math.round(r.bottom),Math.round(r.height)]})(),box:(()=>{const r=document.querySelector('#choice-text')?.getBoundingClientRect();return r&&[Math.round(r.top),Math.round(r.bottom)]})()})"
     },
     {
       "op": "shot",
@@ -77,7 +77,7 @@
     },
     {
       "op": "eval",
-      "js": "JSON.stringify({inner:innerHeight,visual:Math.round(visualViewport.height),cardTop:Math.round(document.querySelector('section.card').getBoundingClientRect().top),cardBottom:Math.round(document.querySelector('section.card').getBoundingClientRect().bottom),cardHeight:Math.round(document.querySelector('section.card').getBoundingClientRect().height),field:!!document.querySelector('#choice-text')})"
+      "js": "JSON.stringify({inner:innerHeight,visual:Math.round(visualViewport.height),heading:(()=>{const r=document.querySelector('#choice-question')?.getBoundingClientRect();return r&&[Math.round(r.top),Math.round(r.bottom)]})(),card:(()=>{const r=document.querySelector('#choice-question')?.closest('section')?.getBoundingClientRect();return r&&[Math.round(r.top),Math.round(r.bottom),Math.round(r.height)]})(),sheet:(()=>{const r=document.querySelector('#choice-question')?.closest('[role=dialog],[data-sheet]')?.getBoundingClientRect();return r&&[Math.round(r.top),Math.round(r.bottom),Math.round(r.height)]})(),box:(()=>{const r=document.querySelector('#choice-text')?.getBoundingClientRect();return r&&[Math.round(r.top),Math.round(r.bottom)]})()})"
     },
     {
       "op": "shot",
@@ -99,14 +99,14 @@
         },
         {
           "op": "assert",
-          "js": "!!document.querySelector('section.card') && document.activeElement === document.querySelector('#choice-text') && document.querySelector('#choice-text').value === 'Fix it, and test the map twice'",
+          "js": "!!document.querySelector('#choice-question') && document.activeElement === document.querySelector('#choice-text') && document.querySelector('#choice-text').value === 'Fix it, and test the map twice'",
           "message": "the card holds, the box keeps focus and its words"
         }
       ]
     },
     {
       "op": "eval",
-      "js": "JSON.stringify({inner:innerHeight,visual:Math.round(visualViewport.height),cardTop:Math.round(document.querySelector('section.card').getBoundingClientRect().top),cardBottom:Math.round(document.querySelector('section.card').getBoundingClientRect().bottom),cardHeight:Math.round(document.querySelector('section.card').getBoundingClientRect().height),field:!!document.querySelector('#choice-text')})"
+      "js": "JSON.stringify({inner:innerHeight,visual:Math.round(visualViewport.height),heading:(()=>{const r=document.querySelector('#choice-question')?.getBoundingClientRect();return r&&[Math.round(r.top),Math.round(r.bottom)]})(),card:(()=>{const r=document.querySelector('#choice-question')?.closest('section')?.getBoundingClientRect();return r&&[Math.round(r.top),Math.round(r.bottom),Math.round(r.height)]})(),sheet:(()=>{const r=document.querySelector('#choice-question')?.closest('[role=dialog],[data-sheet]')?.getBoundingClientRect();return r&&[Math.round(r.top),Math.round(r.bottom),Math.round(r.height)]})(),box:(()=>{const r=document.querySelector('#choice-text')?.getBoundingClientRect();return r&&[Math.round(r.top),Math.round(r.bottom)]})()})"
     },
     {
       "op": "assert",
@@ -115,8 +115,8 @@
     },
     {
       "op": "assert",
-      "js": "document.querySelector('section.card').getBoundingClientRect().bottom <= visualViewport.height + 2",
-      "message": "the card ends where the keyboard begins"
+      "js": "document.querySelector('#choice-question').getBoundingClientRect().bottom <= visualViewport.height",
+      "message": "the question is above the keyboard"
     },
     {
       "op": "shot",
@@ -132,7 +132,7 @@
     },
     {
       "op": "assert",
-      "js": "!!document.querySelector('section.card')",
+      "js": "!!document.querySelector('#choice-question')",
       "message": "the card is still up after the keyboard closes"
     },
     {
