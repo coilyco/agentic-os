@@ -1,0 +1,173 @@
+{
+  "name": "fifteen minutes of use (sends, keyboard, a reconnect) leave the header, composer and transcript where they started (COI-4361)",
+  "start": "seat",
+  "steps": [
+    {
+      "op": "sleep",
+      "seconds": 3
+    },
+    {
+      "op": "eval",
+      "js": "(()=>{const q=s=>{const e=document.querySelector(s);if(!e)return null;const r=e.getBoundingClientRect();return [Math.round(r.x),Math.round(r.y),Math.round(r.width),Math.round(r.height)]};return JSON.stringify({header:q('header'),composer:q('form.composer'),transcript:q('.transcript, .terminal, main'),vv:[Math.round(visualViewport.offsetTop),Math.round(visualViewport.height)]})})()",
+      "save": "first"
+    },
+    {
+      "op": "shot",
+      "name": "start"
+    },
+    {
+      "op": "fill",
+      "selector": "#composer-input",
+      "text": "round 1"
+    },
+    {
+      "op": "tap",
+      "selector": "form.composer button.primary"
+    },
+    {
+      "op": "sleep",
+      "seconds": 3
+    },
+    {
+      "op": "tap",
+      "selector": "#composer-input"
+    },
+    {
+      "op": "wait-keyboard",
+      "state": "shown",
+      "timeout": 15
+    },
+    {
+      "op": "keyboard",
+      "action": "close"
+    },
+    {
+      "op": "wait-keyboard",
+      "state": "hidden",
+      "timeout": 15
+    },
+    {
+      "op": "sleep",
+      "seconds": 240
+    },
+    {
+      "op": "fill",
+      "selector": "#composer-input",
+      "text": "round 2"
+    },
+    {
+      "op": "tap",
+      "selector": "form.composer button.primary"
+    },
+    {
+      "op": "sleep",
+      "seconds": 3
+    },
+    {
+      "op": "tap",
+      "selector": "#composer-input"
+    },
+    {
+      "op": "wait-keyboard",
+      "state": "shown",
+      "timeout": 15
+    },
+    {
+      "op": "keyboard",
+      "action": "close"
+    },
+    {
+      "op": "wait-keyboard",
+      "state": "hidden",
+      "timeout": 15
+    },
+    {
+      "op": "sleep",
+      "seconds": 240
+    },
+    {
+      "op": "fill",
+      "selector": "#composer-input",
+      "text": "round 3"
+    },
+    {
+      "op": "tap",
+      "selector": "form.composer button.primary"
+    },
+    {
+      "op": "sleep",
+      "seconds": 3
+    },
+    {
+      "op": "tap",
+      "selector": "#composer-input"
+    },
+    {
+      "op": "wait-keyboard",
+      "state": "shown",
+      "timeout": 15
+    },
+    {
+      "op": "keyboard",
+      "action": "close"
+    },
+    {
+      "op": "wait-keyboard",
+      "state": "hidden",
+      "timeout": 15
+    },
+    {
+      "op": "sleep",
+      "seconds": 240
+    },
+    {
+      "op": "kill-app"
+    },
+    {
+      "op": "sleep",
+      "seconds": 3
+    },
+    {
+      "op": "reopen"
+    },
+    {
+      "op": "sleep",
+      "seconds": 3
+    },
+    {
+      "op": "fill",
+      "selector": "#composer-input",
+      "text": "after reconnect"
+    },
+    {
+      "op": "tap",
+      "selector": "form.composer button.primary"
+    },
+    {
+      "op": "sleep",
+      "seconds": 3
+    },
+    {
+      "op": "sleep",
+      "seconds": 150
+    },
+    {
+      "op": "keyboard",
+      "action": "close"
+    },
+    {
+      "op": "eval",
+      "js": "(()=>{const q=s=>{const e=document.querySelector(s);if(!e)return null;const r=e.getBoundingClientRect();return [Math.round(r.x),Math.round(r.y),Math.round(r.width),Math.round(r.height)]};return JSON.stringify({header:q('header'),composer:q('form.composer'),transcript:q('.transcript, .terminal, main'),vv:[Math.round(visualViewport.offsetTop),Math.round(visualViewport.height)]})})()",
+      "save": "last"
+    },
+    {
+      "op": "shot",
+      "name": "end"
+    },
+    {
+      "op": "assert",
+      "js": "JSON.stringify(JSON.parse('$first'))===JSON.stringify(JSON.parse('$last'))",
+      "message": "header, composer and transcript boxes match between the first and last screenshot"
+    }
+  ]
+}
