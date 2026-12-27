@@ -74,13 +74,15 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--budget", default="0.50")
     ap.add_argument("--out", type=Path, required=True)
     a = ap.parse_args(argv)
+    # Sessions run in a temp cwd, so every path handed to them must be absolute.
+    a.out = a.out.resolve()
 
     cases = json.loads((HERE / "cases.json").read_text())
     tokens = json.loads((HERE / "tokens.json").read_text())
     a.out.mkdir(parents=True, exist_ok=True)
     arm_text = arms(a.aos_repo, a.ref)
     for name, text in arm_text.items():
-        (a.out / f"arm-{name}.md").write_text(text)
+        (a.out / f"arm-{name}.txt").write_text(text)
     rows = []
     for run in range(1, a.runs + 1):
         for case in cases:
@@ -88,11 +90,12 @@ def main(argv: list[str] | None = None) -> int:
                 tag = f"{case['id']}.{arm}.r{run}"
                 cmd = [a.claude, "-p", "--setting-sources", "project", "--model", a.model,
                        "--max-budget-usd", a.budget, "--output-format", "stream-json", "--verbose",
-                       "--strict-mcp-config", "--append-system-prompt-file", str(a.out / f"arm-{arm}.md")]
+                       "--strict-mcp-config", "--append-system-prompt-file", str(a.out / f"arm-{arm}.txt")]
                 cmd += ["--allowed-tools", *POINTER_TOOLS] if case["tools"] else ["--disallowed-tools", *NO_TOOLS]
                 with tempfile.TemporaryDirectory(prefix="coi74-") as cwd:
                     proc = subprocess.run(cmd, input=case["prompt"], cwd=cwd, capture_output=True, text=True, timeout=900)
                 (a.out / f"{tag}.jsonl").write_text(proc.stdout)
+                (a.out / f"{tag}.stderr.txt").write_text(proc.stderr)
                 events = [json.loads(line) for line in proc.stdout.splitlines() if line.startswith("{")]
                 row = {"tag": tag, "case": case["id"], "arm": arm, "run": run, "exit": proc.returncode}
                 row.update(check(case, events, tokens))
