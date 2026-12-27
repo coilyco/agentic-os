@@ -10,7 +10,7 @@ FROM ${LANG_DOTNET_IMAGE} AS dev-base-lang-dotnet-graft
 FROM ${LANG_PYTHON_IMAGE} AS dev-base-lang-python-graft
 
 FROM ubuntu:24.04 AS dev-base-tool-builder
-ARG UMBRA_VERSION=0.319.0
+ARG UMBRA_VERSION=0.324.0
 ARG AOS_VERSION=0.491.0
 # A release carries a guard tarball only when its inputs changed, so each arch has its own pin.
 ARG SEAT_GUARDS_RELEASE_AMD64=aos-v0.1011.0
