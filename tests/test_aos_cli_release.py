@@ -119,8 +119,10 @@ def test_packaging_covers_every_release_binary(tmp_path: Path) -> None:
     macos = formula.split("on_macos do", 1)[1].split("on_linux do", 1)[0]
     assert "depends_on arch: :arm64" in macos
     assert "on_arm" not in macos and "on_intel" not in macos
-    # Linux arm64 retired (COI-1978): the formula names no arm Linux asset.
-    assert "on_arm" not in formula and "linux-arm64" not in formula
+    # Docker on Apple Silicon runs dev-base as linux/arm64 and pulls these (COI-118).
+    linux_arm = formula.split("on_linux do", 1)[1].split("on_arm do", 1)[1]
+    for program in RELEASE_BINARIES:
+        assert artifact_name("linux/arm64", program) in linux_arm
     for program in RELEASE_BINARIES[1:]:
         assert f'resource("{program}")' in formula
 
