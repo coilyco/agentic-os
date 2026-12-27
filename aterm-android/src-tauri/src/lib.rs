@@ -26,6 +26,7 @@ pub fn run() {
   let builder = builder.invoke_handler(tauri::generate_handler![win::take_crash_report]);
   let builder = builder
     .plugin(tauri_plugin_devicekey::init())
+    .plugin(tauri_plugin_listen::init())
     .plugin(tauri_plugin_speak::init())
     .plugin(tauri_plugin_sharetarget::init())
     .plugin(tauri_plugin_savefile::init())

@@ -83,7 +83,7 @@ than editing it by hand.
 * [android-opener.md](references/android-opener.md) - why a window does nothing for window.open, and how an artifact or link opens in the device's own browser.
 * [android-emulator-lane.md](references/android-emulator-lane.md) - the CI emulator lane: dispatch a ref and a step file, get named screenshots back, no rig lock.
 * [native-notify.md](references/native-notify.md) - the Mac and Android apps' system notification for a coordinator's notify, and what a tap does.
-* [android-speak.md](references/android-speak.md) - read a reply aloud on Android with the `speak` plugin.
+* [android-speak.md](references/android-speak.md) - Android read-aloud, and [android-listen.md](references/android-listen.md) listening.
 * [save-file.md](references/save-file.md) - the `savefile` plugin: what Download does in the app, and where a file lands.
 * [android-sharetarget.md](references/android-sharetarget.md) - Android's Share sheet.
 * [attachments.md](references/attachments.md) - any file on a message.

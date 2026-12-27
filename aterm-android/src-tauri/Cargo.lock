@@ -194,6 +194,7 @@ dependencies = [
  "tauri-plugin-autostart",
  "tauri-plugin-devicekey",
  "tauri-plugin-homewidgets",
+ "tauri-plugin-listen",
  "tauri-plugin-notification",
  "tauri-plugin-opener",
  "tauri-plugin-push",
@@ -4362,6 +4363,16 @@ dependencies = [
 
 [[package]]
 name = "tauri-plugin-homewidgets"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "tauri",
+ "tauri-plugin",
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "tauri-plugin-listen"
 version = "0.1.0"
 dependencies = [
  "serde",
