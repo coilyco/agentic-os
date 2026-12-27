@@ -1,0 +1,6 @@
+COI-687 result (MEASURED, 2026-12-27T10:11:14Z, 2 calls of the 3 allowed).
+Call 1, with the image part: HTTP 400 after 12.45s. REJECTED under the pre-registered rule. The primary deploy-backend/ornith:9b and the fallback deploy-backend/ornith:35b both returned "Multimodal data provided, but model does not support multimodal requests." Full body in resp1.json.
+Call 2, text-only control: HTTP 200 after 5.72s, finish_reason length, empty content, 80 prompt and 20 completion tokens. The reasoning begins "The user is asking me to identify the single color that fills an image. However, I don't". Full body in resp2.json.
+Prediction was silently ignored. Observed rejected, so the prediction missed.
+Cost: both backends are local Ollama models behind LiteLLM, no per-token price, EXPECTED 0 USD. Usage reported 100 tokens on call 2 and none on call 1.
+No config was changed. The caller was this seat's chat-client-keys/seat-scripts key, not Echo's own key.

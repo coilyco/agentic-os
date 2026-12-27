@@ -1,0 +1,7 @@
+10:11:14Z
+http=400 t=12.450441s
+{"error":{"message":"litellm.BadRequestError: Ollama_chatException - {\"error\":\"{\\\"error\\\":{\\\"code\\\":400,\\\"message\\\":\\\"Multimodal data provided, but model does not support multimodal requests.\\\",\\\"type\\\":\\\"invalid_request_error\\\"}}\"}\n\nLiteLLM: model group 'sirens-echo/default' failed with the error above. Fallback to deploy-backend/ornith:35b also failed: litellm.BadRequestError: Ollama_chatException - {\"error\":\"{\\\"error\\\":{\\\"code\\\":400,\\\"message\\\":\\\"Multimodal data provided, but model does not support multimodal requests.\\\",\\\"type\\\":\\\"invalid_request_error\\\"}}\"}","type":"invalid_request_error","param":null,"code":"400"}}
+10:11:26Z
+http=200 t=5.719750s
+{"id":"chatcmpl-b55983c0-474f-4f9a-b582-de62c988cc96","created":1798366292,"model":"sirens-echo/default","object":"chat.completion","choices":[{"finish_reason":"length","index":0,"message":{"content":"","role":"assistant","reasoning_content":"The user is asking me to identify the single color that fills an image. However, I don't"}}],"usage":{"completion_tokens":20,"prompt_tokens":80,"total_tokens":100}}
+0
