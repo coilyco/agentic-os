@@ -13,7 +13,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/coilyco/agentic-os/aos/mcpscope"
+	"github.com/coilyco/agentic-os/aos-cli/mcpscope"
 )
 
 // widgetsFeature is how a client knows the daemon holds seat widgets (COI-4938). See

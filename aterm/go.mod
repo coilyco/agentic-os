@@ -8,7 +8,7 @@ require (
 	github.com/charmbracelet/x/ansi v0.9.3
 	github.com/charmbracelet/x/term v0.2.1
 	github.com/coder/websocket v1.8.15
-	github.com/coilyco/agentic-os/aos v0.0.0
+	github.com/coilyco/agentic-os/aos-cli v0.0.0
 	github.com/creack/pty v1.1.25-0.20260601142114-9246436fffe8
 	github.com/fxamacker/cbor/v2 v2.9.3
 	github.com/getsentry/sentry-go v0.49.0
@@ -60,4 +60,4 @@ require (
 )
 
 // The role-scope rule lives in aos-cli/mcpscope, read from this checkout.
-replace github.com/coilyco/agentic-os/aos => ../aos-cli
+replace github.com/coilyco/agentic-os/aos-cli => ../aos-cli
