@@ -1,0 +1,33 @@
+COI-5995 pre-registration. Written 2026-12-27T11:24:21Z, before any wait is computed. Deterministic, no model, no verdict.
+
+Scope
+* Window: inputs whose transcript timestamp is in [2026-12-20T00:00:00Z, 2026-12-27T00:00:00Z).
+* Sources: claude-harness raw stores listed by `treehouse transcript --stores` on each host. goose, codex and opencode stores are excluded and counted in coverage.
+* Hosts: ser8 now. kai-server (the director seats) needs the same script run there by a seat on that host. Until it does, coverage says kai-server is not covered.
+* Only stores that survive are counted. Coverage reports, per host, seats covered, and seat-hours covered (sum over stores of last entry minus first entry, clipped to the window) against 7 days x live seats.
+
+Events read from a store
+* An input is a user entry, or text after "The user sent a new message while you were working:" inside a tool result. Its time is the entry timestamp.
+* The ack for an input is the first assistant entry (text or tool_use) with a timestamp after the input's.
+* Skipped as non-inputs: tool results with no embedded message, isMeta entries, and text that begins with "<", "This session is being continued", "Base directory for this skill" or "[Request interrupted".
+
+Classes, decided by the input's opening stamp, first match wins
+1. GATE: "[from treehouse timer-" or "[from treehouse watch-". Wait = input time minus the "armed <ISO>" time inside the message. Inputs with no armed time are counted, but no wait is computed.
+2. KAI: "[from treehouse answer-", or "[from the owner", or unstamped human text (no leading "[from "). Wait = input time minus the latest earlier Kai-facing call in the same store: mcp__treehouse__ ask_choice, send_user_question, notify_kai, send_note, publish_page, host_page, ask_page or typed_page. If no such call comes earlier, the input is counted as KAI-unprompted, with no wait.
+3. SEAT: "[from <role> <Identity>" where <role> is a roster role slug, and the sender role differs from the receiving seat's role (a cross-role handoff). Wait = ack time minus the stamp's "sent HH:MMZ". The date comes from the input time, moved back one day if the result would be later than the input. Same-role peer messages are counted, but no wait is computed.
+4. OTHER: "[from aterm daemon" and anything else. Counted only.
+
+Linear join
+* The record set is every COI-<n> named in a SEAT-class input.
+* QueryIssueActivity, 10 records per call, at most 1 call every 2 minutes. For each record I report time spent in "In Review" during the window, from status_change entries.
+* That table carries no class, because every Linear actor is Kai's user (COI-6008).
+
+Report
+* Per class: n, median and p90 of the wait in minutes. p90 is nearest-rank on the sorted waits.
+* Counted-only categories, coverage, and the In Review table.
+* Script commit and output file, raw counts only.
+
+EXPECTED, written before computing, as a guess and not a probability:
+* KAI median 30 to 240 min.
+* SEAT median 1 to 15 min.
+* GATE median 15 to 90 min.
