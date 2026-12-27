@@ -17,8 +17,11 @@ func (u *localUsers) personalHost() bool {
 // but a pass. The daemon raises it, never the caller, so a caller cannot report a pass.
 func (u *localUsers) provePresence(cl *client, kind string) error {
 	what := "mint a code that lets a new device type into treehouse seats"
-	if kind == "passkey_revoke" {
+	switch kind {
+	case "passkey_revoke":
 		what = "forget every passkey and device key"
+	case "passkey_revoke_one":
+		what = "forget one passkey or device key"
 	}
 	who := "an unnamed process"
 	if u.host.callers != nil {
