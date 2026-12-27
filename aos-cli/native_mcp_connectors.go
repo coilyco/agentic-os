@@ -2,21 +2,65 @@ package main
 
 import (
 	"crypto/sha256"
+	_ "embed"
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"io"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
+
+	"github.com/goccy/go-yaml"
 )
 
-// claude.ai connectors in a spec-mode launch. The grant table is agent-compose's, and
-// the spec carries the role's rows, so aos keeps none. docs/native-harness-config.md
+// claude.ai connectors in a spec-mode launch. docs/native-harness-config.md
 
-type nativeSpecConnector struct {
-	URL  string   `json:"url"`
-	Deny []string `json:"deny"`
+// claudeAIConnector is one connector a launch stays allowed to reach, and the tool names
+// kept out of its session.
+type claudeAIConnector struct {
+	URL  string   `yaml:"url"`
+	Deny []string `yaml:"deny"`
+}
+
+// The fleet table, one data file with one loader. Every native seat gets every row.
+
+//go:embed claude_ai_connectors.yaml
+var embeddedClaudeAIConnectors []byte
+
+// claudeAIConnectorTable is what a Claude launch is granted. A test replaces it.
+var claudeAIConnectorTable = mustLoadClaudeAIConnectors(embeddedClaudeAIConnectors)
+
+func mustLoadClaudeAIConnectors(raw []byte) []claudeAIConnector {
+	rows, err := loadClaudeAIConnectors(raw)
+	if err != nil {
+		panic(fmt.Sprintf("embedded claude.ai connector table: %v", err))
+	}
+	return rows
+}
+
+// loadClaudeAIConnectors reads the table strictly: a misspelled key or a repeated url
+// would otherwise drop a grant without a sound.
+func loadClaudeAIConnectors(raw []byte) ([]claudeAIConnector, error) {
+	var doc struct {
+		Connectors []claudeAIConnector `yaml:"connectors"`
+	}
+	if err := yaml.UnmarshalWithOptions(raw, &doc, yaml.Strict()); err != nil {
+		return nil, fmt.Errorf("parse: %w", err)
+	}
+	seen := map[string]bool{}
+	for index, row := range doc.Connectors {
+		parsed, err := url.Parse(row.URL)
+		if err != nil || parsed.Scheme != "https" || parsed.Host == "" {
+			return nil, fmt.Errorf("connector %d: %q is not an https url", index+1, row.URL)
+		}
+		if seen[row.URL] {
+			return nil, fmt.Errorf("connector %d: %q is listed twice", index+1, row.URL)
+		}
+		seen[row.URL] = true
+	}
+	return doc.Connectors, nil
 }
 
 // mcpScopeLaunch is what the MCP scope hands the launch. Allow and Deny stand in for
@@ -29,8 +73,8 @@ type mcpScopeLaunch struct {
 
 // connectorsApply is false when a caller's own --settings cannot merge the allowlist.
 // The launch then stays strict, minus connectors, as agent-compose's does.
-func connectorsApply(w io.Writer, spec nativeLaunchSpec, args []string) bool {
-	if spec.Harness != "claude" || len(spec.ClaudeAIConnectors) == 0 {
+func connectorsApply(w io.Writer, spec nativeLaunchSpec, connectors []claudeAIConnector, args []string) bool {
+	if spec.Harness != "claude" || len(connectors) == 0 {
 		return false
 	}
 	if nativeSpecArgsCarry(args, "--settings") {
@@ -42,7 +86,7 @@ func connectorsApply(w io.Writer, spec nativeLaunchSpec, args []string) bool {
 
 // allowlist is the allowedMcpServers list that stands in for --strict-mcp-config:
 // each selected server by URL or exact command, then each granted connector by URL.
-func (selection mcpScopeSelection) allowlist(connectors []nativeSpecConnector, home string) []map[string]any {
+func (selection mcpScopeSelection) allowlist(connectors []claudeAIConnector, home string) []map[string]any {
 	var out []map[string]any
 	for _, name := range selection.Selected {
 		rendered := mcpScopeClaudeServer(selection.servers[name], home, selection.headerLookup())
@@ -62,7 +106,7 @@ func (selection mcpScopeSelection) allowlist(connectors []nativeSpecConnector, h
 	return out
 }
 
-func connectorDenied(connectors []nativeSpecConnector) []string {
+func connectorDenied(connectors []claudeAIConnector) []string {
 	var out []string
 	for _, connector := range connectors {
 		out = append(out, connector.Deny...)
