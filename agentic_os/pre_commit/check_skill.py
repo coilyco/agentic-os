@@ -703,5 +703,10 @@ def main(argv: list[str] | None = None, hook_id: str = HOOK_ID) -> int:
     return 0 if report_only else 1
 
 
+def main_changed() -> int:
+    """The check-skills-changed console script, which a hook entry needs as one name."""
+    return main([sys.argv[0], "--only-changed", *sys.argv[1:]])
+
+
 if __name__ == "__main__":
     sys.exit(main())

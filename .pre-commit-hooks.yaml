@@ -181,7 +181,7 @@
 - id: check-skills-changed
   name: skill conventions (changed skills only)
   description: Opt-in narrowing of check-skills for a repo that adopts it with old violations, so a commit validates only the skills it touches. Use it instead of check-skills, never beside it, because it skips the cross-skill rename check on untouched skills. A categories.yaml edit still runs the whole tree.
-  entry: check-skills --only-changed
+  entry: check-skills-changed
   language: python
   additional_dependencies: [pyyaml]
   pass_filenames: true

@@ -173,3 +173,14 @@ def test_a_retired_name_is_a_deliberate_absence(repo: Path) -> None:
     spec = CATEGORIES + "retired_skill_names: [lore-gone]\n"
 
     assert stale_refs_run(repo, "- `lore-gone` - merged into lore-here.\n", spec) == 0
+
+
+def test_the_changed_script_narrows_to_the_paths_it_is_given(
+    repo: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    write_skill(repo, "lore-old-and-big", 9000)
+    write_skill(repo, "lore-small", 500)
+    write_spec(repo, CATEGORIES)
+    monkeypatch.setattr("sys.argv", ["check-skills-changed", skill_path("lore-small")])
+
+    assert check_skill.main_changed() == 0
