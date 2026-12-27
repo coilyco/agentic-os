@@ -40,6 +40,8 @@ Keep every artifact public-safe: messages, chat, code, commits, PRs, public text
 
 Leak tolerance says what it would cost if a repository's contents escaped, never what belongs in them. Another person's identity (name, handle, their messages) does not go into a tracked file, tracker record, commit message, or agent-to-agent message just because that surface is private. A message is the strictest of these, since it cannot be edited or scrubbed afterwards. Reference the store that already holds it.
 
+**A backup names the date it ends.** A seat makes a backup, snapshot, or extra copy only when it states a retention that ends on a fixed date, and sets that expiry where the copy lives. A copy with no end date is not made. "Keep a copy first" is a choice to justify in the record, never a default step before a change. Retention numbers belong to the host's own context, not this file.
+
 ## Cross-repo contracts
 
 ### Authoring vs rollout
