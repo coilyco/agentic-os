@@ -42,8 +42,8 @@
       "timeout": 30
     },
     {
-      "op": "keyboard",
-      "action": "close"
+      "op": "sleep",
+      "seconds": 2
     },
     {
       "op": "assert",
