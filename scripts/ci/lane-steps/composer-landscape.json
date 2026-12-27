@@ -1,0 +1,25 @@
+{
+  "name": "on a phone on its side the composer stops at three rows and the transcript status line is hidden (COI-3371)",
+  "start": "seat",
+  "reply": "The seat answered, so the transcript shows.",
+  "steps": [
+    {"op": "eval", "js": "(()=>{const t=[...document.querySelectorAll('[role=tab]')].find(e=>e.textContent.includes('Reply'));if(t)t.click();return t?'tapped':'no tab'})()", "save": "switch"},
+    {"op": "wait", "pattern": "The seat answered", "timeout": 30},
+    {"op": "keyboard", "action": "close"},
+    {"op": "shot", "name": "portrait"},
+    {"op": "adb", "args": ["shell", "settings", "put", "system", "accelerometer_rotation", "0"]},
+    {"op": "adb", "args": ["shell", "settings", "put", "system", "user_rotation", "1"]},
+    {"op": "retry", "times": 10, "every": 1, "steps": [
+      {"op": "assert", "js": "innerWidth > innerHeight", "message": "the app turned to landscape"}
+    ]},
+    {"op": "sleep", "seconds": 2},
+    {"op": "fill", "selector": "#composer-input", "text": "one\ntwo\nthree\nfour\nfive\nsix\nseven\neight"},
+    {"op": "keyboard", "action": "close"},
+    {"op": "sleep", "seconds": 1},
+    {"op": "eval", "js": "(()=>{const f=document.querySelector('#composer-input');const s=getComputedStyle(f);const lh=parseFloat(s.lineHeight)||parseFloat(s.fontSize)*1.2;return JSON.stringify({w:innerWidth,h:innerHeight,fieldPx:Math.round(f.getBoundingClientRect().height),maxHeight:s.maxHeight,lineHeight:lh,rows:Math.round((f.getBoundingClientRect().height-parseFloat(s.paddingTop)-parseFloat(s.paddingBottom))/lh*10)/10})})()", "save": "field"},
+    {"op": "assert", "js": "(()=>{const f=document.querySelector('#composer-input');const s=getComputedStyle(f);const lh=parseFloat(s.lineHeight)||parseFloat(s.fontSize)*1.2;return f.getBoundingClientRect().height <= 3*lh + 3})()", "message": "the composer field is at most three line heights tall on its side"},
+    {"op": "assert", "js": "![...document.querySelectorAll('.transcript .source, p.source')].some(e=>/From the transcript/.test(e.textContent))", "message": "no routine transcript freshness line shows on its side"},
+    {"op": "shot", "name": "landscape-composer"},
+    {"op": "adb", "args": ["shell", "settings", "put", "system", "user_rotation", "0"]}
+  ]
+}
