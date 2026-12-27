@@ -45,6 +45,9 @@ type frame struct {
 	// Due is when a timer_add fires, and Timers what the timer frames answer.
 	Due    *time.Time  `json:"due,omitempty"`
 	Timers []timerView `json:"timers,omitempty"`
+	// Event is the kind a watch_add names, and Watches what the watch frames answer.
+	Event   string      `json:"event,omitempty"`
+	Watches []watchView `json:"watches,omitempty"`
 
 	// link_resolve, and in welcome the patterns a client finds refs with.
 	Refs         []string      `json:"refs,omitempty"`
@@ -76,6 +79,8 @@ type frame struct {
 	// Kind is "terminal" on a spawn for a login shell, absent for a seat, and the
 	// input type (mouse, wheel, key, text) on a browser_input. See docs/aterm-daemon.md.
 	Kind string `json:"kind,omitempty"`
+	// SeatUser is "uid:gid" on a seat spawn when the daemon runs seats as another user.
+	SeatUser string `json:"seat_user,omitempty"`
 
 	// Label is opaque client data on a terminal spawn, echoed unchanged in spawned
 	// and on each terminals entry. The daemon attaches no meaning to it.
@@ -208,6 +213,8 @@ type frame struct {
 	// Urgent and Deadline mark a send that must not wait unseen.
 	Urgent   bool       `json:"urgent,omitempty"`
 	Deadline *time.Time `json:"deadline,omitempty"`
+	// Ack is seconds the sender gives the target to answer before the sender is told.
+	Ack int `json:"ack,omitempty"`
 	// Interrupt stops the target's turn with Esc before the message is queued.
 	Interrupt bool `json:"interrupt,omitempty"`
 	// Force closes a session holding unpushed work, or clears a busy one. Kai's draft,
@@ -287,9 +294,14 @@ type frame struct {
 	// ask_choice
 	Ask *choiceAsk `json:"ask,omitempty"`
 	// Asks is a multi-question call, shown one at a time.
-	Asks   []choiceAsk   `json:"asks,omitempty"`
-	AskID  string        `json:"ask_id,omitempty"`
-	Picks  []int         `json:"picks,omitempty"`
+	Asks  []choiceAsk `json:"asks,omitempty"`
+	AskID string      `json:"ask_id,omitempty"`
+	Picks []int       `json:"picks,omitempty"`
+	// Menu is a seat's select menu on the menus channel, MenuID its id for one session,
+	// and Note the note that goes with a previewed pick (COI-5892).
+	Menu   *menu         `json:"menu,omitempty"`
+	MenuID string        `json:"menu_id,omitempty"`
+	Note   string        `json:"note,omitempty"`
 	Text   string        `json:"text,omitempty"`
 	State  string        `json:"state,omitempty"`
 	Answer *choiceAnswer `json:"answer,omitempty"`
@@ -320,9 +332,11 @@ type frame struct {
 	Credential  json.RawMessage `json:"credential,omitempty"`
 	// Device key ceremonies. The binary fields are base64url, no padding, and
 	// Attestation is an array of DER certificates, leaf first.
-	Challenge   string          `json:"challenge,omitempty"`
-	PublicKey   string          `json:"public_key,omitempty"`
-	KeyID       string          `json:"key_id,omitempty"`
+	Challenge string `json:"challenge,omitempty"`
+	PublicKey string `json:"public_key,omitempty"`
+	KeyID     string `json:"key_id,omitempty"`
+	// Passkeys is the reply to passkey_list.
+	Passkeys    []passkeyEntry  `json:"passkeys,omitempty"`
 	Signature   string          `json:"signature,omitempty"`
 	Attestation json.RawMessage `json:"attestation,omitempty"`
 	// AttestationKind names a key the Mac holds in software. Absent is the Android chain.

@@ -372,8 +372,8 @@ func TestBuildLaunchPlanMountsCWDAndRunsInternalCompose(t *testing.T) {
 	}
 }
 
-// The image puts /opt/agentic-os/shims first on PATH. A plan that
-// set PATH would replace that, so the plan leaves it to the image.
+// The container bootstrap leads PATH with /opt/agentic-os/shims. A plan that
+// set PATH would replace the image's PATH it builds on, so the plan leaves it.
 func TestBuildLaunchPlanLeavesPATHToTheImage(t *testing.T) {
 	t.Parallel()
 	plan, err := buildLaunchPlan(launchOptions{
@@ -390,7 +390,7 @@ func TestBuildLaunchPlanLeavesPATHToTheImage(t *testing.T) {
 	}
 	for _, arg := range plan.DockerArgs {
 		if arg == "PATH" || strings.HasPrefix(arg, "PATH=") {
-			t.Fatalf("launch plan sets PATH, which would drop the image's shim directory: %q", arg)
+			t.Fatalf("launch plan sets PATH, which would replace the image PATH: %q", arg)
 		}
 	}
 }

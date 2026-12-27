@@ -54,6 +54,8 @@ type daemon struct {
 	previews *previewer
 	// seatLimit caps live seats, 0 for none. seatMu holds a check and its start (COI-4110).
 	seatLimit int
+	// seatUser is who seats run as, nil to run them as the daemon. See seat_user.go.
+	seatUser  *seatUser
 	seatRoles []string
 	// keeper opens a seat for each kept role that has none, nil when the host keeps none.
 	keeper *seatKeeper
@@ -69,6 +71,10 @@ type daemon struct {
 	pins       pinStore
 	widgets    widgetStore
 	timers     timerStore
+	watches    watchStore
+	watchPoll  sync.Mutex
+	events     eventReader
+	acks       ackTable
 	dismissals dismissalStore
 	notes      noteStore
 	// replica holds the sets this daemon shares with its mesh peers (replica_mesh.go).
@@ -167,12 +173,16 @@ type daemon struct {
 	// treehouse is the broker link once the daemon holds a Treehouse certificate, which
 	// host_name reissues through. A provisioned daemon sets it late, from a goroutine.
 	treehouse atomic.Pointer[brokerLink]
-	feedback  feedbackState
+	// identityLock holds the one broker dial of this identity directory (COI-6015).
+	identityLock atomic.Pointer[os.File]
+	feedback     feedbackState
 	// shimDir holds the `open` shims a seat's PATH leads with, empty for none.
 	shimDir string
 	// openers are the clients subscribed to open_url, guarded by mu.
 	openers map[*conn]bool
-	tailnet tailnetState
+	// menuWatchers are the clients subscribed to menus, guarded by mu.
+	menuWatchers map[*conn]*client
+	tailnet      tailnetState
 	// awake holds the OS sleep assertion while a seat runs, nil in tests. keepawake.go
 	awake *keepAwake
 	// loopbackAddr is where the loopback listener bound, empty while it is not
@@ -367,6 +377,10 @@ type daemonOptions struct {
 	KeepSeats []string
 	// SeatEnv names what a seat takes from the daemon when its launcher lacks it.
 	SeatEnv []string
+	// SeatUser is "uid:gid" to run seats as, empty to run them as the daemon. SeatProof
+	// is one command run as that user at start, its output logged. See seat_user.go.
+	SeatUser  string
+	SeatProof string
 	// GuardShims leads every seat's PATH with its directory, empty for none.
 	GuardShims string
 	// SessionWarnGB is the session root size, in GiB, past which a seat is warned, 0 for
@@ -405,7 +419,19 @@ type daemonOptions struct {
 func runDaemon(options daemonOptions, stderr io.Writer) error {
 	socket, idle := options.Socket, options.Idle
 	dir := filepath.Dir(socket)
-	if err := ensureSocketDir(dir); err != nil {
+	seat, err := parseSeatUser(options.SeatUser)
+	if err == nil && seat != nil {
+		err = seatUserSupported()
+	}
+	if err != nil {
+		return err
+	}
+	if seat != nil {
+		err = ensureSeatSocketDir(dir, seat)
+	} else {
+		err = ensureSocketDir(dir)
+	}
+	if err != nil {
 		return err
 	}
 	lock, err := os.OpenFile(filepath.Join(dir, filepath.Base(socket)+".lock"), os.O_CREATE|os.O_RDWR, 0o600)
@@ -426,11 +452,21 @@ func runDaemon(options daemonOptions, stderr io.Writer) error {
 		_ = listener.Close()
 		return err
 	}
+	if seat != nil {
+		if err := shareSocket(socket, seat); err != nil {
+			_ = listener.Close()
+			return err
+		}
+	}
 	logf := func(format string, args ...any) {
 		fmt.Fprintf(stderr, "%s aterm daemon: %s\n", time.Now().UTC().Format(time.RFC3339), fmt.Sprintf(format, args...))
 	}
 	d := newDaemon(logf)
 	d.socket = socket
+	d.seatUser = seat
+	if seat != nil && options.SeatProof != "" {
+		go seat.proof(options.SeatProof, logf)
+	}
 	if options.SentryDSN != "" {
 		if d.capture, err = newSentryCapture(options.SentryDSN, hostName(), version); err != nil {
 			logf("no Sentry error capture: %v", err)
@@ -458,6 +494,9 @@ func runDaemon(options daemonOptions, stderr io.Writer) error {
 			logf("seat timers: %v", err)
 		}
 		d.loadTimerReplicas()
+		if err := d.watches.load(filepath.Join(filepath.Dir(d.ledgerDir), watchesFile)); err != nil {
+			logf("seat watches: %v", err)
+		}
 	}
 	logf("serving %s as pid %d, build %s", socket, os.Getpid(), version)
 	stop := make(chan os.Signal, 1)
@@ -491,6 +530,7 @@ func runDaemon(options daemonOptions, stderr io.Writer) error {
 		d.loadAsks(filepath.Join(filepath.Dir(d.ledgerDir), asksFile))
 	}
 	go d.watchTimers(contextDone, timerEvery)
+	go d.watchEvents(contextDone, watchEvery)
 	d.sweepDead()
 	d.refreshDead()
 	go d.watchDead(contextDone, deadSweepEvery)
@@ -753,6 +793,9 @@ type peerStanding struct {
 	// brokered is a channel the Treehouse broker opened. Only the broker link sets it.
 	brokered bool
 	pids     []int
+	// seatUID is a peer running as the daemon's seat user. It is a seat wherever its
+	// process sits, since a daemonized or entered process leaves the session tree.
+	seatUID bool
 }
 
 // client is one connection's standing: which sessions it spawned, which it is
@@ -783,6 +826,8 @@ type client struct {
 	resumeHeld bool
 	// connLogged counts the conn_log entries this connection wrote to the log.
 	connLogged int
+	// refused is the type and reason pairs this connection has logged. See logRefusal.
+	refused map[string]bool
 	// cancelsLogged counts the Escape and Ctrl-C lines this connection caused.
 	cancelsLogged int
 	// searchCancel stops this connection's transcript search still running (COI-3797).
@@ -794,7 +839,8 @@ type client struct {
 
 func (d *daemon) serve(raw net.Conn) {
 	pid, _ := peerPID(raw)
-	d.serveConn(newConn(raw), peerStanding{pids: []int{pid}})
+	uid, known := peerUID(raw)
+	d.serveConn(newConn(raw), peerStanding{pids: []int{pid}, seatUID: d.seatUser != nil && known && uid == d.seatUser.uid})
 }
 
 func (d *daemon) serveConn(c *conn, peer peerStanding) {
@@ -827,7 +873,7 @@ func (d *daemon) serveConn(c *conn, peer peerStanding) {
 		return
 	}
 	defer d.unlink(cl)
-	welcome := frame{Type: "welcome", Format: daemonFormat, DaemonID: d.daemonID(), Node: d.node, Contained: d.contained, Version: version, PID: os.Getpid(), Features: []string{transcriptFeature, transcriptSearchFeature, transcriptSearchAllFeature, sendNewFeature, sendWaitFeature, sendIdleFeature, sendAlertFeature, sendInterruptFeature, sendOutcomeFeature, closeFeature, closeSelfFeature, holdFeature, statusFeature, meshStatusFeature, clearFeature, dropFeature, queueFeature, redirectFeature, contextFeature, claimFeature, typingGuardFeature, passkeyFeature, passkeyCheckFeature, approvalFeature, sessionsDeltaFeature, pingFeature, terminalsFeature, terminalLabelFeature, openURLFeature, artifactsFeature, artifactFocusFeature, mcpAppsFeature, inboxFeature, durableMailFeature, ptySizeFeature, deviceKeyFeature, githubTokenFeature, connLogFeature, githubWorkflowsFeature, askRelayFeature, askPendingFeature, stageFeature, composeFeature, inputIDFeature, stateAgeFeature, lastReplyFeature, activityFeature, backgroundFeature, closeUnpushedFeature, reopenFeature, dismissFeature, reloadFeature, originFeature, notifyFeature, hostKindFeature, hostKeepFeature, hostNameFeature, pinsFeature, pageDismissalsFeature, notesFeature, noticesFeature, harnessFeature, placementFeature, loginFeature, sessionSizeFeature, timersFeature, widgetsFeature, seatFilesFeature, pageReadFeature, draftStashFeature, pageViewsFeature}, HostKind: string(d.hostKind()), Placement: d.placementPointer(), SeatLimit: d.seatLimit}
+	welcome := frame{Type: "welcome", Format: daemonFormat, DaemonID: d.daemonID(), Node: d.node, Contained: d.contained, Version: version, PID: os.Getpid(), Features: []string{transcriptFeature, transcriptSearchFeature, transcriptSearchAllFeature, sendNewFeature, sendWaitFeature, sendIdleFeature, sendAlertFeature, sendInterruptFeature, sendOutcomeFeature, closeFeature, closeSelfFeature, holdFeature, statusFeature, meshStatusFeature, clearFeature, dropFeature, queueFeature, redirectFeature, contextFeature, claimFeature, typingGuardFeature, passkeyFeature, passkeyCheckFeature, approvalFeature, sessionsDeltaFeature, pingFeature, terminalsFeature, terminalLabelFeature, openURLFeature, artifactsFeature, artifactFocusFeature, mcpAppsFeature, inboxFeature, durableMailFeature, ptySizeFeature, deviceKeyFeature, githubTokenFeature, connLogFeature, githubWorkflowsFeature, askRelayFeature, askPendingFeature, stageFeature, composeFeature, inputIDFeature, stateAgeFeature, lastReplyFeature, activityFeature, backgroundFeature, closeUnpushedFeature, reopenFeature, dismissFeature, reloadFeature, originFeature, notifyFeature, hostKindFeature, hostKeepFeature, hostNameFeature, pinsFeature, pageDismissalsFeature, notesFeature, noticesFeature, harnessFeature, placementFeature, loginFeature, sessionSizeFeature, timersFeature, watchesFeature, widgetsFeature, seatFilesFeature, pageReadFeature, draftStashFeature, pageViewsFeature, ackFeature, menusFeature}, HostKind: string(d.hostKind()), Placement: d.placementPointer(), SeatLimit: d.seatLimit}
 	if d.hostKind() == hostDurable {
 		welcome.Features = append(welcome.Features, pageStoreFeature, pageReplyFeature, typedPageFeature)
 	}
@@ -903,12 +949,14 @@ func (d *daemon) serveConn(c *conn, peer peerStanding) {
 		delete(d.idleClients, cl)
 		delete(d.openers, c)
 		delete(d.mediaWatchers, c)
+		delete(d.menuWatchers, c)
 		d.mu.Unlock()
 		d.unwatchViews(c)
 		d.pushSessions()
 	}()
 	run := func(message frame) {
 		if err := d.handle(cl, message); err != nil {
+			d.logRefusal(cl, message, reasonFor(err))
 			_ = c.write(frame{Type: "error", ID: message.ID, ArtifactID: message.ArtifactID, Error: err.Error(), Code: exitCodeFor(err), Reason: reasonFor(err), RetryAfter: retryAfterFor(err)})
 		}
 	}
@@ -1111,6 +1159,15 @@ func (d *daemon) handle(cl *client, message frame) error {
 	case "stage":
 		return d.stage(cl, message)
 	case "status":
+		if shell, err := d.readableTerminal(message); err != nil || shell != nil {
+			if err != nil {
+				return err
+			}
+			shell.readScreen()
+			status := shell.statusAs(message.Lines, redactScreen)
+			status.Drafted = status.Drafted || shell.draftHeld()
+			return cl.c.write(frame{Type: "status", ID: message.ID, Session: shell.name, Status: &status})
+		}
 		name, host, addressed := strings.Cut(message.Target, "@")
 		if addressed {
 			if name == "" || host == "" {
@@ -1169,6 +1226,12 @@ func (d *daemon) handle(cl *client, message frame) error {
 		return d.listTimers(cl, message)
 	case "timer_cancel":
 		return d.cancelTimer(cl, message)
+	case "watch_add":
+		return d.addWatch(cl, message)
+	case "watch_list":
+		return d.listWatches(cl, message)
+	case "watch_cancel":
+		return d.cancelWatch(cl, message)
 	case "activity":
 		return d.activity(cl, message)
 	case sessionSizeFrame:
@@ -1271,6 +1334,9 @@ func (d *daemon) handle(cl *client, message frame) error {
 		if message.Channel == "media" {
 			return d.watchMedia(cl, message)
 		}
+		if message.Channel == "menus" {
+			return d.watchMenus(cl, message)
+		}
 		if message.Channel != "sessions" {
 			return fmt.Errorf("no channel named %q", message.Channel)
 		}
@@ -1338,6 +1404,12 @@ func (d *daemon) handle(cl *client, message frame) error {
 		return d.ask(cl, message)
 	case "answer":
 		return d.answer(cl, message)
+	case "menu_answer":
+		return d.menuAnswer(cl, message)
+	case "menu_preview":
+		return d.menuPreview(cl, message)
+	case "menu_cancel":
+		return d.menuCancel(cl, message)
 	case "grant_request":
 		return d.grantRequest(cl, message)
 	case "grant_check":
@@ -1430,6 +1502,11 @@ func (d *daemon) spawn(message frame) (*ptySession, error) {
 	d.lastActive = time.Now()
 	d.mu.Unlock()
 	for _, orphan := range adopted {
+		if orphan.fresh && orphan.sender != nil {
+			s.mu.Lock()
+			s.launcher = orphan.sender.name
+			s.mu.Unlock()
+		}
 		orphan.launched = true
 		d.noteSeenOne(orphan.sender, s)
 		s.enqueue(orphan)
@@ -1609,6 +1686,18 @@ func (d *daemon) send(c *conn, message frame) error {
 	if message.Interrupt && (message.New || message.Launch || strings.Contains(message.Target, "@")) {
 		return withExit(exitUsage, errors.New("--interrupt stops a live seat on this host, so it takes no --new, --launch or name@host"))
 	}
+	if name, ref := splitRef(message.Target); ref != "" {
+		if live := d.session(name); live != nil {
+			if sessionRef(live.name, live.started) != ref {
+				return withExit(exitUsage, fmt.Errorf("%s@%s is not a session. `treehouse agents` shows its ref", name, ref))
+			}
+			message.Target = name
+			return d.sendLocal(c, message, sender)
+		}
+	}
+	if !message.New && !message.Launch && !strings.Contains(message.Target, "@") {
+		message.Target = d.coordinatorTarget(message.Target, sender)
+	}
 	if name, host, addressed := strings.Cut(message.Target, "@"); addressed {
 		if name == "" || host == "" {
 			return withExit(exitUsage, fmt.Errorf("%q should read name@host", message.Target))
@@ -1682,6 +1771,10 @@ func (d *daemon) sendLocal(c *conn, message frame, sender *ptySession) error {
 		}
 		d.noteSeenOne(sender, targets[0])
 		targets[0].enqueue(pending)
+		d.clearAcks(targets[0], "", sender.role, sender.identity)
+		if within := ackWithin(message.Ack); within > 0 {
+			d.trackAck(sender, pending.msg.ID, targets[0].name, "", targets[0].role, targets[0].identity, within, pending.stateLine)
+		}
 	case message.Launch && safeRoleSlug(message.Target):
 		pending.target = message.Target
 		pending.setState("launching", "no live session, one was asked to open")
@@ -2021,6 +2114,9 @@ func (d *daemon) clientDescendsFrom(cl *client, roots map[int]bool) bool {
 func clientUnder(cl *client, under func(pid int) bool) bool {
 	if cl.remote {
 		return false
+	}
+	if cl.seatUID {
+		return true
 	}
 	if len(cl.pids) == 0 {
 		return true

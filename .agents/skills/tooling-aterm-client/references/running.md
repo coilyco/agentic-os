@@ -34,6 +34,7 @@ MIT.
 
 * [SKILL.md](../SKILL.md) - the rules for changing the client.
 * [features.md](features.md) - what ships today.
+* [seat-user.md](seat-user.md) - running seats as another uid.
 
 `just aterm-test` runs the Go side, and fails if a test reaches into a real home folder
 ([go-test-homes.md](go-test-homes.md)). A slow test is read against

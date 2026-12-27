@@ -14,6 +14,9 @@ const (
 	exitDrift     = 7
 	exitNoClient  = 8
 	exitSeatLimit = 9
+	// exitCrossRole is `aos _launch-agent` refusing an unattended launch of another
+	// role (COI-1123), kept equal to exitCrossRoleLaunch in aos-cli.
+	exitCrossRole = 10
 )
 
 type exitError struct {

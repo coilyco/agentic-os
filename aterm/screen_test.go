@@ -254,3 +254,38 @@ func TestLeavingTheAlternateScreenKeepsWhatFitsOfTheMainBuffer(t *testing.T) {
 		t.Fatalf("first row %q, want the main buffer's own text", got)
 	}
 }
+
+// A seat reads the screen several times a tick, so the lines are kept per change.
+func TestScreenLinesFollowEveryChangeAndAreNotSharedBetweenReaders(t *testing.T) {
+	s := screenOf(4, 20, "one\r\ntwo")
+	first := s.text()
+	first[0] = "edited by a reader"
+	if got, want := s.text(), []string{"one", "two"}; !reflect.DeepEqual(got, want) {
+		t.Fatalf("a reader's edit reached the next read: got %q, want %q", got, want)
+	}
+	s.write([]byte("\r\nfour12"))
+	if got, want := s.text(), []string{"one", "two", "four12"}; !reflect.DeepEqual(got, want) {
+		t.Fatalf("after a write got %q, want %q", got, want)
+	}
+	s.resize(4, 4)
+	if got, want := s.text(), []string{"one", "two", "four"}; !reflect.DeepEqual(got, want) {
+		t.Fatalf("after a resize got %q, want %q", got, want)
+	}
+	s.write([]byte("\x1b[2J\x1b[H"))
+	if got := s.text(); len(got) != 0 {
+		t.Fatalf("after a clear got %q, want no lines", got)
+	}
+}
+
+func TestScreenTypedTextAndTextAreCachedApart(t *testing.T) {
+	s := screenOf(2, 20, "typed \x1b[2mfaint\x1b[0m")
+	if got, want := s.text(), []string{"typed faint"}; !reflect.DeepEqual(got, want) {
+		t.Fatalf("text got %q, want %q", got, want)
+	}
+	if got, want := s.typedText(), []string{"typed"}; !reflect.DeepEqual(got, want) {
+		t.Fatalf("typedText got %q, want %q", got, want)
+	}
+	if got, want := s.text(), []string{"typed faint"}; !reflect.DeepEqual(got, want) {
+		t.Fatalf("text after typedText got %q, want %q", got, want)
+	}
+}

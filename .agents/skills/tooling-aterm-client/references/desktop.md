@@ -4,7 +4,7 @@ A windowed Tauri 2 app around the same client bundle the [Android app](android.m
 
 **The identity is productName `Treehouse` and bundle id `dev.coilyco.treehouse.desktop`.** The signed CLI wrapper `Treehouse.app` that ships inside the aos formula already holds `dev.coilyco.treehouse`, and macOS privacy grants attach to that id (COI-50), so the windowed app must not take it. `tauri.conf.json` keeps `dev.coilyco.treehouse` for Android, where it is the permanent application id. `tauri.macos.conf.json` is merged over it on macOS only and sets the Mac name and id. The wrapper is untouched. The two bundles share a file name and sit in different folders, the wrapper in the Cellar and the app in `~/Applications`.
 
-**Tauri's `"targets": "all"` does build a macOS target.** `just treehouse-mac-build` produced a 6 MiB arm64 `Treehouse.app` with only the Command Line Tools, no Xcode. There is no macOS CI path, since the workflow contract admits no macOS runner label, so a Mac build is the proof.
+**Tauri's `"targets": "all"` does build a macOS target.** `just treehouse-mac-build` produced a 6 MiB arm64 `Treehouse.app` with only the Command Line Tools, no Xcode. No workflow builds the app yet. The workflow contract admits `macos-15` on a public repo only (`aos-cli-release.yml` uses it for the seat guards), so a Mac build is the proof until one does.
 
 ## What it does at launch
 
@@ -45,6 +45,6 @@ WebView2's own. No Windows menu binds it, which would take it from shell history
 
 ## Not yet
 
-* **The signing identity is COI-50's self-signed certificate** (`Coilyco Code Signing`, in SSM under `/coilysiren/codesign/`), imported once by `just treehouse-mac-sign-setup` into a keychain of its own, so an unattended build needs no AWS session. A rebuild keeps the same designated requirement, which `treehouse-mac.sh build` prints. Rotating the certificate expires every grant. With no identity the build fails, and `TREEHOUSE_SIGN_ADHOC=1` allows a throwaway ad-hoc one.
+* **The signing identity is COI-50's self-signed certificate** (`Coilyco Code Signing`, in SSM under `/coilysiren/codesign/`), imported once by `just treehouse-mac-sign-setup` into a keychain of its own, so an unattended build needs no AWS session. A rebuild keeps the same designated requirement, which `treehouse-mac.sh build` prints. Every build is signed with the hardened runtime (`--options runtime`) and fails if the flag is missing, so another process of the user cannot inject a library into it (COI-5014). Rotating the certificate expires every grant. With no identity the build fails, and `TREEHOUSE_SIGN_ADHOC=1` allows a throwaway ad-hoc one.
 * **The Cargo package is still `aterm-app`**, a code name nobody reads. The executable inside the bundle is `Treehouse` (`mainBinaryName` in `tauri.macos.conf.json`), so the process list says that (COI-3550).
 * **The Android build was not re-run** after the `cfg(desktop)` split in `lib.rs`. Its next scheduled run is the check.

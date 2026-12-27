@@ -112,6 +112,8 @@ type sendMessageInput struct {
 	Urgent  bool   `json:"urgent,omitempty" jsonschema:"alert the operator if the recipient is waiting at a permission or question card, instead of only queueing"`
 	// A string, since a seat writes 16:31Z or 15m, not only a full time.
 	Deadline string `json:"deadline,omitempty" jsonschema:"when the message stops being useful: 15m, 16:31Z, or a full time. It alerts as urgent does"`
+	Ack      string `json:"ack,omitempty" jsonschema:"tell you when the recipient has not written back within this long, such as 5m. Any message from it to you answers"`
+	Dispatch bool   `json:"dispatch,omitempty" jsonschema:"a dispatch of work, which is ack 5m when ack is absent"`
 }
 
 type readMessagesInput struct {
@@ -374,7 +376,11 @@ func newMCPServer(backend mcpBackend) *mcp.Server {
 		if err != nil {
 			return nil, nil, err
 		}
-		state, err := backend.send(input.To, input.Message, sendOptions{Urgent: input.Urgent, Deadline: deadline,
+		ack, err := parseAck(input.Ack, input.Dispatch)
+		if err != nil {
+			return nil, nil, err
+		}
+		state, err := backend.send(input.To, input.Message, sendOptions{Urgent: input.Urgent, Deadline: deadline, Ack: ack,
 			Launch: input.Launch, Fresh: input.New,
 			NotifyIdle: input.Idle, Wait: time.Duration(input.Wait) * time.Second, Seat: input.Seat})
 		if err != nil {
@@ -485,7 +491,7 @@ func newMCPServer(backend mcpBackend) *mcp.Server {
 			"return or any other control character is refused, and the terminal is always your own, " +
 			"found from your session. `note` is one line the client shows beside it. Returns staged, " +
 			"refused with the reason, or no client attached. Use it to hand Kai a command to run " +
-			"instead of pasting it into chat.",
+			"instead of pasting it into chat. A seat another seat launched is refused: it reports to its launcher.",
 	}, func(_ context.Context, _ *mcp.CallToolRequest, input stageCommandInput) (*mcp.CallToolResult, any, error) {
 		result, err := backend.stage(input.Command, input.Note)
 		if err != nil {
@@ -506,7 +512,7 @@ func newMCPServer(backend mcpBackend) *mcp.Server {
 		if err != nil {
 			return nil, nil, err
 		}
-		return textResult(fmt.Sprintf("added %s, shown to %d clients", reply.ArtifactID, reply.Delivered), false)
+		return textResult(fmt.Sprintf("added %s, shown to %d clients%s", reply.ArtifactID, reply.Delivered, displacedNote(reply.Text)), false)
 	})
 
 	mcp.AddTool(server, &mcp.Tool{

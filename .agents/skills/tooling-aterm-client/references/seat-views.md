@@ -71,6 +71,10 @@ Find on a desktop and a search button on a phone search the whole transcript on 
 * **A tap** opens the media viewer full size: this device's copy, else the host's whole file. The viewer mounts on the body, since the transcript is its own stacking context.
 * **Journey** - `sent-message`, at 1440 and 320.
 
+## Plain terminal (COI-2839)
+
+A **Plain terminal** row in a seat's More menu (the flat view menu on a phone) shows the seat's own screen with no cards over it: no dialog card, harness menu or sign-in card, and no full-screen sheet. It is per seat and stays on the device (`aterm.seat-plain.v1`). It forces the screen, and a Focus, Default or Verbose pick puts it away. The composer still holds its send while a menu is up, and a daemon `ask` still draws, since it has no screen to fall back on. Journey: `plain-terminal`.
+
 ## Where it lives
 
-`src/lib/transcript.ts` (types, decoder, `rowsFor`), `src/lib/seat-view.ts`, `src/components/ViewChoice.svelte` (the View button and its picker), `src/lib/view-choice.svelte.ts`, `src/components/Transcript.svelte`, `src/lib/pending-sends.svelte.ts`, `src/lib/transcript-cache.ts`, and the host channel `transcripts` in `daemon-host.ts`. The journey is `seat-views`, and the bed's mock answers `transcript` from `setTranscript`.
+`src/lib/transcript.ts` (types, decoder, `rowsFor`), `src/lib/seat-view.ts`, `src/components/PlainTerminal.svelte`, `src/lib/plain-terminal.svelte.ts`, `src/components/ViewChoice.svelte` (the View button and its picker), `src/lib/view-choice.svelte.ts`, `src/components/Transcript.svelte`, `src/lib/pending-sends.svelte.ts`, `src/lib/transcript-cache.ts`, and the host channel `transcripts` in `daemon-host.ts`. The journey is `seat-views`, and the bed's mock answers `transcript` from `setTranscript`.

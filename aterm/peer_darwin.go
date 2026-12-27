@@ -26,3 +26,6 @@ func peerPID(raw net.Conn) (int, error) {
 	}
 	return pid, readErr
 }
+
+// peerUID is not read here, since --seat-user is Linux only.
+func peerUID(net.Conn) (uint32, bool) { return 0, false }

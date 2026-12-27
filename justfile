@@ -211,6 +211,10 @@ web-mcp-test *ARGS:
 web-mcp-bump *ARGS:
     @python3 scripts/web_mcp_bump.py "$@"
 
+# Prove the MCP image publisher skips a tag that already exists, against a stub docker.
+mcp-image-publish-test:
+    @bash scripts/ci/mcp-image-publish-test.sh
+
 # Build both web-mcp images and check they boot under the pod's restrictions.
 web-mcp-boot:
     @bash scripts/ci/web-mcp-boot.sh
@@ -263,6 +267,10 @@ aterm-android-lock:
 # Run one Treehouse app plugin's Rust tests on this machine, for example `just aterm-android-plugin-test push`.
 aterm-android-plugin-test NAME:
     @cd "aterm-android/plugins/tauri-plugin-{{NAME}}" && cargo test
+
+# Run every Treehouse app plugin crate's Rust tests, as CI does. Needs the Tauri system libraries.
+aterm-android-plugins-test:
+    @bash scripts/ci/aterm-plugin-tests.sh
 
 # Install the JDK, Android SDK, NDK and Rust target the aterm APK build needs. Run as root, as the CI container does.
 aterm-android-toolchain:
