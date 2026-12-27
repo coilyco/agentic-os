@@ -1,9 +1,17 @@
-# Only what differs from SearXNG's defaults, less two Tor engines with no proxy here.
+# Only what differs from SearXNG's defaults. Google CSE is out, its API ends 2027-01-01.
+# Bing and Yahoo ship off and answer from the home address, DuckDuckGo does not.
 use_default_settings:
   engines:
     remove:
       - ahmia
       - torch
+      - google cse
+      - google cse images
+engines:
+  - name: bing
+    disabled: false
+  - name: yahoo
+    disabled: false
 general:
   instance_name: web-mcp
   enable_metrics: false
