@@ -51,7 +51,9 @@ assert "no entry-flag rejection" "flag provided but not defined" "$work/both" no
 assert "no --no-push-auth rejection" "no-push-auth" "$work/both" no
 if [ "$rc" != 0 ]; then echo "FAIL the launch exited $rc"; failed=1; else echo "PASS the launch exited 0"; fi
 
-staged=$(find "$HOME" -newer "$marker" -type f \( -name CLAUDE.md \) 2>/dev/null | head -20)
+home=$(sed -n 's/^aos: done *stage session home .*(\(.*\))$/\1/p' "$work/stderr" | head -n1)
+echo "session home the launch staged: ${home:-not reported}"
+staged=$(find "$HOME" /tmp/aos -newer "$marker" -type f -name CLAUDE.md 2>/dev/null | head -20)
 echo "--- staged instruction files since the launch"; echo "$staged"
 hit=""
 for file in $staged; do
