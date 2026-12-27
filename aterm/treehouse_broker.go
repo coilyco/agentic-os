@@ -88,6 +88,8 @@ type brokerMsg struct {
 	Tool        string          `json:"tool,omitempty"`
 	To          string          `json:"to,omitempty"`
 	Message     string          `json:"message,omitempty"`
+	Offset      int             `json:"offset,omitempty"`
+	Limit       int             `json:"limit,omitempty"`
 }
 
 // brokerLink is the daemon's standing connection to the broker.
@@ -204,6 +206,9 @@ func (l *brokerLink) session(ctx context.Context) (ready bool, err error) {
 		l.mu.Unlock()
 	}()
 	l.sendHost(sctx)
+	if l.remote != nil && len(l.remote.seats) > 0 && slices.Contains(ok.Features, mcpEventFeature) {
+		go l.remote.watch(sctx, session.send)
+	}
 	beat := time.Duration(max(ok.HeartbeatS, 5)) * time.Second
 	go session.heartbeat(sctx, beat)
 	go session.renewLoop(sctx)
