@@ -1,5 +1,7 @@
 import { AccountsClient, AccountsError, type PasskeyInfo } from "./accounts";
 import { nextUnseen } from "./activity";
+import { newSendId } from "./compose";
+import { limitOver } from "./usage-limit";
 import { BrokerClient, type BrokerDaemon } from "./broker";
 import { PageStoreRefused } from "./page-bridge";
 import { hostNameProblem } from "./host-name";
@@ -180,6 +182,8 @@ export const app = $state({
   noticeRefusal: {} as Record<string, string>,
   /** Each seat's last reload and its result in words, by session (COI-3787). */
   reloads: {} as Record<string, { state: ReloadState; text: string }>,
+  /** The words after a seat's last one-tap resume, by session (COI-4042). */
+  resumes: {} as Record<string, string>,
   // Settings replaces the main panel until a seat, host or role is picked (COI-3521).
   settingsOpen: false,
   configurationOpen: false,
@@ -1362,6 +1366,28 @@ export function closeAnyway(): void {
 export function reloadable(session: Session): boolean {
   if (!app.connection?.reloadSeat || !app.connection.canReload || !app.typing.allowed || reconnecting()) return false;
   return session.tui === "idle" && !!session.ref && app.reloads[session.id]?.state !== "reloading";
+}
+
+/** Offer a resume: a daemon that composes, a typing connection, a limit that is over. */
+export function resumable(session: Session, now: number): boolean {
+  if (!app.connection?.compose || !app.connection.canCompose || !app.typing.allowed || reconnecting()) return false;
+  return !!session.limit && limitOver(session.limit, now);
+}
+
+/** Sends "continue" through compose, so a draft or a held screen holds it. */
+export function resumeSeatNow(session: Session): void {
+  if (!app.connection?.compose) return;
+  app.resumes[session.id] = `Sent "continue" to ${session.identity}. It waits if someone is typing.`;
+  app.connection.compose(session.id, "continue", [], newSendId());
+}
+
+/** Offer the resume-by-itself switch: a daemon that keeps it, a typing connection. */
+export function autoResumable(): boolean {
+  return !!app.connection?.setAutoResume && !!app.connection.canAutoResume && app.typing.allowed && !reconnecting();
+}
+
+export function toggleAutoResume(session: Session): void {
+  app.connection?.setAutoResume?.(session.id, !session.autoResume);
 }
 
 /** Restarts the seat on its conversation, by its ref and never its name. */

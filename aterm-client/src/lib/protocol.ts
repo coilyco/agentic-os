@@ -124,6 +124,8 @@ export interface Session {
   context?: ContextReading;
   /** Its last turn stopped on its plan's usage limit. Absent while it can run. */
   limit?: UsageLimit;
+  /** The person's switch: resume itself once its limit is over. Off by default. */
+  autoResume?: boolean;
   /** First line of its last finished reply. Absent until read or from an old daemon. */
   lastReply?: string;
   harness?: HarnessSettings;
@@ -696,6 +698,10 @@ export interface HostConnection {
   dismissNotice?(session: string, notice: string): void;
   /** Restarts an idle seat on its own conversation, so it reads its connectors again. */
   reloadSeat?(session: string, ref: string): void;
+  /** The daemon answers `auto_resume`, COI-4042. */
+  readonly canAutoResume?: boolean;
+  /** Switches a seat's resume-by-itself once its usage limit is over. */
+  setAutoResume?(session: string, on: boolean): void;
   attach(sessionId: string, rows: number, cols: number): void;
   /** Asks again for a seat's screen when its replay never drew. No new reference. */
   replay(sessionId: string): void;

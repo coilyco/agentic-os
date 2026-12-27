@@ -7,6 +7,7 @@
   import PinSeat from "./PinSeat.svelte";
   import PlainTerminal from "./PlainTerminal.svelte";
   import ReloadSeat from "./ReloadSeat.svelte";
+  import ResumeSeat from "./ResumeSeat.svelte";
   import SeatInfo from "./SeatInfo.svelte";
   import SeatTimers from "./SeatTimers.svelte";
   import ViewChoice from "./ViewChoice.svelte";
@@ -90,6 +91,7 @@
   <PinSeat {session} />
   <DuplicateSeat {session} />
   <ReloadSeat {session} />
+  <ResumeSeat {session} />
   <FeedbackEntry onopen={() => { hide(); onleave(); }} />
   <SeatInfo {session} />
   <SeatTimers {session} />

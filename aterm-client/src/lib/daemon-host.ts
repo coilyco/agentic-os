@@ -147,6 +147,7 @@ interface SessionView {
   timers?: { id?: string; due?: string; note?: string }[];
   /** Set while its last turn stopped on its plan's usage limit (RFC 3339 reset). */
   limit?: { until?: string; over?: boolean };
+  auto_resume?: boolean;
   last_reply?: string;
   /** When that reply ended (RFC 3339). */
   last_reply_at?: string;
@@ -416,6 +417,7 @@ const APPROVAL_FEATURE = "approval";
 /** The daemon runs the AWS and gcloud logins and answers `logins` (COI-4701). */
 const OPERATOR_LOGIN_FEATURE = "operator-login";
 const PING_FEATURE = "ping";
+const AUTO_RESUME_FEATURE = "auto-resume";
 /** The daemon holds a staged screenshot ten minutes. The client trusts it for nine. */
 const FEEDBACK_TOKEN_MS = 9 * 60 * 1000;
 /** `welcome.features` names this when the daemon answers `image_upload` (COI-3239). */
@@ -561,6 +563,7 @@ export function toSession(view: SessionView, busy = false, quiet?: number, recei
     ...(view.harness ? { harness: toHarness(view.harness) } : {}),
     ...(view.timers ? { timers: toTimers(view.timers) } : {}),
     ...(view.limit ? { limit: toUsageLimit(view.limit) } : {}),
+    ...(view.auto_resume === true ? { autoResume: true } : {}),
     ...(view.last_reply ? { lastReply: view.last_reply } : {}),
     ...(view.last_reply && Number.isFinite(Date.parse(view.last_reply_at ?? "")) ? { lastReplyAt: Date.parse(view.last_reply_at ?? "") } : {}),
     ...(activity ? { activity } : {}),
@@ -1691,6 +1694,14 @@ export class DaemonHost implements HostConnection {
 
   get canReload(): boolean {
     return this.features.has("reload");
+  }
+
+  get canAutoResume(): boolean {
+    return this.features.has(AUTO_RESUME_FEATURE);
+  }
+
+  setAutoResume(session: string, on: boolean): void {
+    this.request({ type: "auto_resume", session, auto_resume: on });
   }
 
   launch(role: string, seat: string): void {

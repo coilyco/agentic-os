@@ -143,6 +143,10 @@ type ptySession struct {
 	alert queueAlert
 	// limitDone is what the daemon did about a usage-limit menu, see usage_limit_answer.go.
 	limitDone limitAnswered
+	// autoResume is the seat's opt-in to a "continue" once its limit is over, and resumedFor
+	// the limit reset it last fired for, so one limit event sends one (COI-4042).
+	autoResume bool
+	resumedFor time.Time
 	// promptSeen is when the seat's promptMarks text first showed, and promptTail
 	// keeps a mark split across two chunks.
 	promptSeen time.Time
@@ -1629,6 +1633,7 @@ func (s *ptySession) view() sessionView {
 		Degraded:     append([]string(nil), s.degraded...),
 		Context:      s.context,
 		Limit:        s.limitNow(now, state, lines),
+		AutoResume:   s.autoResume,
 		LastReply:    s.lastReply,
 		LastReplyAt:  repliedAt,
 		Ref:          sessionRef(s.name, s.started),
