@@ -95,15 +95,18 @@ def dwell(ids_path, raw, out):
         total, start = 0.0, None
         if ch and ch[0][1] == "In Review":
             start = w0
+        def span(a, b):
+            return max(0.0, (min(b, w1) - max(a, w0)).total_seconds() / 60)
+
         for at, frm, to in ch:
             t = ts(at)
             if frm == "In Review" and start is not None:
-                total += (t - start).total_seconds() / 60
+                total += span(start, t)
                 start = None
             if to == "In Review":
                 start = t
         if start is not None:
-            total += (w1 - start).total_seconds() / 60
+            total += span(start, w1)
         per[i] = round(total, 2)
     pos = sorted(v for v in per.values() if v > 0)
 

@@ -1,0 +1,1 @@
+COI-1929 page from the 11:20Z harness call (limit 15, no dateRange). Every status change falls after the window end, and the first one leaves In Review, so under C3 the record is In Review for the whole window: expected 10080.0 min.

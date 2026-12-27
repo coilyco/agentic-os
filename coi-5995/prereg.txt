@@ -108,3 +108,12 @@ originally pre-registered, so the after-table compares against all of them."
 * C2 (the pull mechanics), C3 (the dwell rule) and amendment 3a (the pull path) still apply, on records-all.txt.
 * Schedule: start 2026-12-28 06:00Z, at 1 call per 2 min, by script, unattended, once the mcporter allowlist
   is live. Nothing is pulled before then. Expected: 96 calls plus any extra pages, about 3.2 h.
+
+Amendment 3b, 2026-12-27T13:02:24Z, before any real pull. calm-griffin, 13:01Z: the allowlist landed on kserv
+(infra #878), but ser8's mcporter only picks it up at the 2026-12-28 11:15Z converge. So if the 05:50Z
+probe is still refused, use the 3a fallback (b) and start on time with harness calls at the same pace.
+Do not wait for 11:15Z. The fallback extractor is extract_harness.py. It reads raw tool_result text from the seat's
+transcript by tool_use id. Tested on the 11:20Z COI-1929 call (fixture-linear/).
+That test turned up a C3 arithmetic bug, fixed here before any real dwell was computed: intervals were not
+clipped to the window, so changes after the window end added time past it. The rule text is unchanged, and
+each interval is now clipped to [window start, window end]. The fixture gives 10080.0 min as expected.
