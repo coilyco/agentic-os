@@ -5,8 +5,8 @@ wrap aosguard ops kubectl {
     exec kubectl
     // Wrap-level so a later grant cannot forget it, and an absent selector fails
     // a non-deny guard closed, which is what makes the flag mandatory.
-    only pass when context is kai-server ser8 "gke_coilyco_us-west1-a_coilyco" {
-        describe "the cluster this call runs against; required, and one of kai-server, ser8, or gke_coilyco_us-west1-a_coilyco (the GKE cluster, under the context name gcloud get-credentials writes)"
+    only pass when context is kai-server ser8 {
+        describe "the cluster this call runs against; required, and one of kai-server or ser8"
     }
     // reads - cluster and workload inspection
     can run get {
@@ -86,25 +86,6 @@ wrap aosguard ops kubectl {
         deny-flag "--server" aliases="-s"
         deny-when cluster matches "*"
         describe "preview an apply: server-side dry-run diff of a manifest vs live state; -f <file> or -k <kustomize dir>"
-    }
-    // COI-4257: mint only the bounded seat reader on the GKE cluster.
-    // Long flags let the guard check every occurrence; -n is not exposed.
-    can run "create token" {
-        when arg0 matches seat-readonly
-        deny-when arg1 matches "*"
-        when namespace matches seat-access
-        when duration matches "2160h"
-        when output matches json
-        when context matches "gke_coilyco_us-west1-a_coilyco"
-        allow-flag --namespace
-        allow-flag --duration
-        allow-flag --output
-        allow-flag --context
-        value-flag --namespace
-        value-flag --duration
-        value-flag --output
-        value-flag --context
-        describe "mint a 90-day TokenRequest only for seat-access/seat-readonly on GKE; JSON output contains the live credential"
     }
     // deploy surface - the friendly write verbs, all audit-logged
     can run apply {
