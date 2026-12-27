@@ -173,6 +173,9 @@ func TestMCPListsEveryToolWithTypedSchemas(t *testing.T) {
 		if tool.Description == "" {
 			t.Errorf("%s has no description", tool.Name)
 		}
+		if tool.Name == "close_session" && !strings.Contains(tool.Description, "ends its turn idle") {
+			t.Errorf("close_session does not tell a waiting seat to end its turn idle: %s", tool.Description)
+		}
 		schema, _ := json.Marshal(tool.InputSchema)
 		var decoded struct {
 			Required             []string       `json:"required"`

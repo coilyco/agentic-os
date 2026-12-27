@@ -449,7 +449,9 @@ func newMCPServer(backend mcpBackend) *mcp.Server {
 		Name: "close_session",
 		Description: "End a live agent session and drop it from the daemon, which closing its window does not. " +
 			"`to` resolves as in send_message, and a target matching several sessions refuses. Set self, with no " +
-			"`to`, to end your own session: the reply comes first and the session ends half a second later. A " +
+			"`to`, to end your own session: the reply comes first and the session ends half a second later. Do that " +
+			"only when your work is finished and nothing is due to reach you. A seat waiting on a message or " +
+			"timer ends its turn idle instead, since a closed seat takes neither. A " +
 			"named `to` never reaches your own session. The operator's unsent draft, their typing and undelivered messages " +
 			"hold any session open, and force overrides only unpushed work. Names are reused, so list_agents first: " +
 			"a name you did not list, or one reassigned since, is refused. `name@ref` with the ref from list_agents is exact. " +
