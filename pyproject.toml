@@ -188,9 +188,11 @@ agentic_os = [
 
 # The Treehouse controls take the core kit scale (COI-5575). The pinned copy was
 # generated from website main at 6c64e3f1e279. Regenerate with
-# buildKitManifest on a newer commit, then move the pin. Switch `manifest` to the
-# live /kit.json once COI-5418 is deployed there.
+# buildKitManifest on a newer commit, then move the pin and `source-sha`. The
+# kit-drift workflow compares the pin with `source`, which pre-commit never reads.
 [tool.agentic-os.kit-tokens]
 manifest = "aterm-client/src/brand/kit-manifest.json"
+source = "https://www.coilysiren.me/kit.json"
+source-sha = "6c64e3f1e279"
 pin = "1b6c2951849c3329"
 files = ["aterm-client/src/brand/controls.css"]
