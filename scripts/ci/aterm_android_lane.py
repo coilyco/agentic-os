@@ -298,8 +298,9 @@ class Lane(J.Journey):
 
     def op_pick_image(self, spec: dict) -> None:
         """Open Add image and pick through Android's picker: `mode` thumb (Photo Picker), browse
-        (the Photo Picker's file browser), or docs (the file browser opened straight, for any type)."""
-        self.open_picker()
+        (the Photo Picker's file browser), or docs (the file browser opened straight, for any type).
+        `open: false` leaves the opening to the page, as a native command does."""
+        self.open_picker(spec.get("open", True))
         mode = spec.get("mode", "thumb")
         if mode != "docs":
             self.pick_image(mode)
@@ -322,6 +323,9 @@ class Lane(J.Journey):
     def op_logcat(self, spec: dict) -> None:
         lines = [line for line in adb("logcat", "-d", "-t", "10000", check=False).splitlines() if re.search(spec["pattern"], line, re.IGNORECASE)]
         (self.out / f"logcat-{spec['name']}.txt").write_text("\n".join(lines[-400:]))
+        # `lacks` is text that must not be in the whole log, such as a picture's bytes.
+        if "lacks" in spec and re.search(spec["lacks"], adb("logcat", "-d", check=False)):
+            raise Fail(f"logcat holds {spec['lacks']!r}")
 
 
 def main() -> int:
