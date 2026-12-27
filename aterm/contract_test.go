@@ -109,6 +109,17 @@ func TestLiveRosterDiscardsNoField(t *testing.T) {
 	}
 }
 
+// roles.json is a name list. A role it names that agent-compose does not know, or has
+// archived, is a role nobody can launch, so the file has drifted from the catalogue.
+func TestLiveRoleRegistryNamesOnlyCataloguedLiveRoles(t *testing.T) {
+	_, _, roster := liveRoster(t)
+	for _, role := range roster.Items {
+		if role.Purpose == "" && len(role.Seats) == 0 {
+			t.Errorf("roles.json lists %s, which the live catalogue does not carry as a live role", role.Slug)
+		}
+	}
+}
+
 func TestLiveRosterEveryLaunchableSeatResolvesToAPlan(t *testing.T) {
 	deps, agentCompose, roster := liveRoster(t)
 	launchable := 0

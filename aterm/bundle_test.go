@@ -420,7 +420,11 @@ func TestEveryLaunchableRoleHasArtAndNoArtIsOrphaned(t *testing.T) {
 	if err != nil {
 		t.Fatalf("read the roster: %v", err)
 	}
-	roster, err := parseRoster(raw)
+	registry, err := loadRoleRegistry()
+	if err != nil {
+		t.Fatalf("read the role list: %v", err)
+	}
+	roster, err := parseRoster(raw, registry)
 	if err != nil {
 		t.Fatalf("parse the roster: %v", err)
 	}

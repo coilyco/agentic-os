@@ -328,6 +328,8 @@ func mcpScopeNames(servers map[string]mcpScopeServer) []string {
 	return names
 }
 
+// Full catalogue, archived roles included: seat_profile entries name archived roles
+// too, and aterm's live-only roles.json would refuse them. docs/aterm.md.
 func agentComposeRoleSlugs(ctx context.Context) ([]string, error) {
 	out, err := exec.CommandContext(ctx, "agent-compose", "catalog", "roles", "--json").Output()
 	if err != nil {

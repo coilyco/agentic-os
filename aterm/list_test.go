@@ -9,7 +9,7 @@ import (
 
 func rosterFixture(t *testing.T) rosterDocument {
 	t.Helper()
-	document, err := parseRoster(fixture(t, "roster.json"))
+	document, err := parseCatalogueRoster(t, fixture(t, "roster.json"))
 	if err != nil {
 		t.Fatalf("parse the roster fixture: %v", err)
 	}
@@ -98,7 +98,7 @@ func TestListRosterRelaysPinnedByDefaultAndLeavesItOutWhenAbsent(t *testing.T) {
 	raw := `{"format":"` + catalogFormat + `","items":[
 		{"slug":"coordinator","display_name":"C","pinned_by_default":true,"seats":[{"key":"k","harness":"claude"}]},
 		{"slug":"other","display_name":"O","seats":[{"key":"k","harness":"claude"}]}]}`
-	document, err := parseRoster([]byte(raw))
+	document, err := parseCatalogueRoster(t, []byte(raw))
 	if err != nil {
 		t.Fatalf("parse: %v", err)
 	}
