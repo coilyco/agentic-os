@@ -16,7 +16,7 @@ import sys
 from pathlib import Path
 from typing import NoReturn
 
-from agentic_os.config import get_str_option, is_enabled
+from agentic_os.config import get_str_option, is_enabled, skip_notice
 from agentic_os.generators.generate_repo_pointer_skill import (
     ANY_BANNER,
     DEFAULT_ORG,
@@ -99,8 +99,7 @@ def find_skills_dir(root: Path) -> Path | None:
 
 def main() -> int:
     if not is_enabled(HOOK_ID):
-        print(f"{HOOK_ID}: disabled by repo config")
-        return 0
+        return skip_notice(HOOK_ID)
 
     root = Path.cwd()
     skills_dir = find_skills_dir(root)

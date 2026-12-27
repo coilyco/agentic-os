@@ -14,7 +14,7 @@ import sys
 from pathlib import Path
 
 from agentic_os.frontmatter import split_frontmatter
-from agentic_os.config import get_int_option, is_enabled, is_excluded, load_excludes
+from agentic_os.config import get_int_option, is_enabled, is_excluded, load_excludes, skip_notice
 from agentic_os.pre_commit.tree import is_repo_content
 
 REPO_ROOT = Path.cwd()
@@ -89,8 +89,7 @@ def find_violations(root: Path) -> list[str]:
 
 def main() -> int:
     if not is_enabled(HOOK_ID):
-        print(f"{HOOK_ID}: disabled by repo config")
-        return 0
+        return skip_notice(HOOK_ID)
     violations = find_violations(REPO_ROOT)
     if not violations:
         print("agent-compose-dedup check: OK")

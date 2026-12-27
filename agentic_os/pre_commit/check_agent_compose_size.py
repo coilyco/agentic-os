@@ -19,6 +19,7 @@ from agentic_os.config import (
     is_enabled,
     is_excluded,
     load_excludes,
+    skip_notice,
 )
 from agentic_os.pre_commit.tree import is_repo_content
 from agentic_os.pre_commit.caps import CAP_IS_DELIBERATE
@@ -136,8 +137,7 @@ def composed_violations(root: Path) -> list[str]:
 
 def main() -> int:
     if not is_enabled(HOOK_ID):
-        print(f"{HOOK_ID}: disabled by repo config")
-        return 0
+        return skip_notice(HOOK_ID)
     violations = find_violations(REPO_ROOT) + composed_violations(REPO_ROOT)
     if not violations:
         print("agent-compose-size check: OK")
