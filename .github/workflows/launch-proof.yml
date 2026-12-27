@@ -9,7 +9,7 @@ on:
         description: The dev-base image to launch
         default: ghcr.io/coilyco/agentic-os:draft-dcc9eb3a02a9bd8d926f3a4fa912ab6c8505a98e
       platform:
-        description: The image platform, passed to docker as its default
+        description: The image platform, docker default. arm64 needs binfmt on this amd64 host (COI-6032)
         default: linux/amd64
         type: choice
         options: [linux/amd64, linux/arm64]
