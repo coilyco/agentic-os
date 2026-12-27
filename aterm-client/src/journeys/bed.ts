@@ -213,11 +213,14 @@ export async function openCard(): Promise<HTMLElement> {
   return until(() => document.querySelector<HTMLElement>("[data-card='daemon'] section.card, aside.panel section.card"), "the opened card");
 }
 
+// How long a wait lasts unless it says. A bad link lane lengthens it (COI-5890).
+let patience = 5000;
+
 /** Waits real time, so the socket can speak, whatever the clock is doing. */
 export const pause = (ms: number) => new Promise<void>((resolve) => realTimeout(resolve, ms));
 
 /** Waits until `find` returns something, and returns it. */
-export async function until<T>(find: () => T | null | undefined | false, what: string, timeout = 5000): Promise<T> {
+export async function until<T>(find: () => T | null | undefined | false, what: string, timeout = patience): Promise<T> {
   for (let spent = 0; ; spent += 20) {
     const found = find();
     if (found) return found;
@@ -262,9 +265,19 @@ function recordLeftovers(): () => void {
 export async function startBed(options: MockOptions & { device?: Device } = {}): Promise<Bed> {
   const { device = "desktop", ...mockOptions } = options;
   const mock = await startMock(mockOptions);
-  const { host } = new URL(mock.url);
+  return buildBed(mock.url, mock, device);
+}
+
+/** The same app against a daemon already listening at `url`, with no mock (COI-5890). */
+export async function startBedAt(url: string, device: Device = "desktop", waitMs = patience): Promise<Omit<Bed, "mock" | "another">> {
+  patience = waitMs;
+  return buildBed(url, undefined, device);
+}
+
+async function buildBed(url: string, mock: Mock | undefined, device: Device): Promise<Bed> {
+  const { host } = new URL(url);
   allowed.add(host);
-  jsdom.reconfigure({ url: `${mock.url}/` });
+  jsdom.reconfigure({ url: `${url}/` });
   vi.stubEnv("VITE_ATERM_DAEMON_WS", `ws://${host}/`);
   stubBrowser(device);
   // A device of its own: drafts and sent pictures live here, and outlast a reload.
@@ -301,7 +314,7 @@ export async function startBed(options: MockOptions & { device?: Device } = {}):
   const toggle = () => document.querySelector<HTMLElement>("#side-toggle")!;
 
   const bed: Bed = {
-    mock,
+    mock: mock as Mock,
     device,
     async another(more) {
       const second = await startMock({ ...more });
@@ -389,7 +402,8 @@ export async function startBed(options: MockOptions & { device?: Device } = {}):
       await (await import("../lib/draft-words")).mirrorIdle();
       await leave?.();
       leave = undefined;
-      await Promise.all([mock, ...others.splice(0)].map((each) => each.stop()));
+      patience = 5000;
+      await Promise.all([mock, ...others.splice(0)].flatMap((each) => (each ? [each.stop()] : [])));
     },
   };
   return bed;
