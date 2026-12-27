@@ -13,17 +13,24 @@
       "seconds": 1
     },
     {
-      "op": "tap-text",
-      "text": "more"
-    },
-    {
-      "op": "sleep",
-      "seconds": 1
-    },
-    {
-      "op": "eval",
-      "js": "(()=>{const t=[...document.querySelectorAll('[role=tab]')].find(e=>/reply/i.test(e.textContent));if(t)t.click();return t?'tapped':'no tab'})()",
-      "save": "switch"
+      "op": "retry",
+      "times": 5,
+      "every": 1,
+      "steps": [
+        {
+          "op": "eval",
+          "js": "(()=>{const b=[...document.querySelectorAll('button')].find(e=>/\\d+\\s+more/.test(e.textContent));if(b)b.click();return b?'folded':'no fold'})()"
+        },
+        {
+          "op": "sleep",
+          "seconds": 1
+        },
+        {
+          "op": "eval",
+          "js": "(()=>{const t=[...document.querySelectorAll('[role=tab]')].find(e=>/reply/i.test(e.textContent));if(t)t.click();return t?'tapped':'no tab: '+[...document.querySelectorAll('[role=tab]')].map(e=>e.textContent.trim().slice(0,24)).join(' | ')})()",
+          "expect": "^tapped$"
+        }
+      ]
     },
     {
       "op": "wait",
