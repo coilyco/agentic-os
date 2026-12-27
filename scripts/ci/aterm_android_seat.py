@@ -168,7 +168,7 @@ def cards_seat(args: argparse.Namespace) -> int:
     script = f'"{args.bin}" show "{args.text}" --title "A picture to see" || true; while :; do "{args.bin}" ask --header Fixture "Pick one" "red::the first option" green blue || true; sleep 2; done'
     send, _ = talk(args.socket)
     env = [f"ATERM_DAEMON_SOCKET={args.socket}"]
-    reply = send({"type": "spawn", "session": args.seat, "role": ROLE, "identity": "Cards", "argv": ["/bin/sh", "-c", script], "env": env, "cwd": "/", "rows": 24, "cols": 80})
+    reply = send({"type": "spawn", "session": args.seat, "role": ROLE, "identity": "Cards", "argv": ["/bin/sh", "-c", script], "env": env, "cwd": str(Path(args.text).parent), "rows": 24, "cols": 80})
     if reply.get("type") != "spawned":
         raise SystemExit(f"spawn refused: {reply}")
     print(f"cards seat {reply.get('session')} running as pid {reply.get('pid')}")

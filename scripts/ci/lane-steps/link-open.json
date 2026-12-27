@@ -97,8 +97,30 @@
       "timeout": 30
     },
     {
-      "op": "tap",
-      "selector": ".transcript a[href='https://example.org/bare-url']"
+      "op": "eval",
+      "js": "(()=>{const a=document.querySelector(\"a[href='https://example.org/bare-url']\");a.scrollIntoView({block:'center'});const r=a.getClientRects()[0],d=window.devicePixelRatio;window.__x=Math.round((r.x+r.width/2)*d);window.__y=Math.round((r.y+r.height/2)*d);return window.__x+' '+window.__y})()",
+      "save": "bare",
+      "expect": "^\\d+ \\d+$"
+    },
+    {
+      "op": "eval",
+      "js": "String(window.__x)",
+      "save": "bx"
+    },
+    {
+      "op": "eval",
+      "js": "String(window.__y)",
+      "save": "by"
+    },
+    {
+      "op": "adb",
+      "args": [
+        "shell",
+        "input",
+        "tap",
+        "$bx",
+        "$by"
+      ]
     },
     {
       "op": "sleep",
