@@ -45,6 +45,9 @@ type frame struct {
 	// Due is when a timer_add fires, and Timers what the timer frames answer.
 	Due    *time.Time  `json:"due,omitempty"`
 	Timers []timerView `json:"timers,omitempty"`
+	// Event is the kind a watch_add names, and Watches what the watch frames answer.
+	Event   string      `json:"event,omitempty"`
+	Watches []watchView `json:"watches,omitempty"`
 
 	// link_resolve, and in welcome the patterns a client finds refs with.
 	Refs         []string      `json:"refs,omitempty"`
