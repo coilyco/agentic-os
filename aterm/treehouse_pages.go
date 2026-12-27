@@ -344,7 +344,7 @@ func (d *daemon) leaksToken(files []pageFile) bool {
 func (d *daemon) pagePublish(cl *client, message frame) error {
 	s := d.byToken(message.Token)
 	if s == nil {
-		return withExit(exitUsage, errors.New("treehouse page speaks for a session treehouse launched, and this token names no live one"))
+		return withExit(exitUsage, errors.New("treectl page speaks for a session treehouse launched, and this token names no live one"))
 	}
 	if d.pages == nil {
 		return withReason(reasonNoPages, errors.New("this daemon has no Treehouse pages host. Start it with --treehouse-pages"))
@@ -364,6 +364,9 @@ func (d *daemon) pagePublish(cl *client, message frame) error {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
+	if err := message.PublicAsk.validate(); err != nil {
+		return err
+	}
 	item, err := d.pages.publish(ctx, message.Title, message.PageID, files)
 	if err != nil {
 		return err
@@ -375,7 +378,11 @@ func (d *daemon) pagePublish(cl *client, message frame) error {
 	if message.PageID == "" && d.mayPing(s.role) {
 		d.pingPage(s, message.Title, item.Page)
 	}
-	return cl.c.write(frame{Type: "page_published", ID: message.ID, Page: &item})
+	note := ""
+	if message.PublicAsk != nil {
+		note = d.askPublic(s, item.Page, message.Title, files, message.PublicAsk)
+	}
+	return cl.c.write(frame{Type: "page_published", ID: message.ID, Page: &item, Text: note})
 }
 
 // linked gives a page the address that opens it, when this deployment names a client.
@@ -401,7 +408,7 @@ var pageIDPattern = regexp.MustCompile(`^pg_[a-z2-7]{20}$`)
 func (d *daemon) pageCall(cl *client, message frame) error {
 	s := d.byToken(message.Token)
 	if s == nil {
-		return withExit(exitUsage, errors.New("treehouse page speaks for a session treehouse launched, and this token names no live one"))
+		return withExit(exitUsage, errors.New("treectl page speaks for a session treehouse launched, and this token names no live one"))
 	}
 	if message.Type == "page_remove" {
 		return d.pageRemove(cl, s, message)

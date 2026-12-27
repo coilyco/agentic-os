@@ -239,7 +239,7 @@ if [ -n "$native_aos" ]; then
         cp "$repo_root/aterm/testdata/agent-compose" .
         cp "$repo_root/aterm/testdata/aos" .
         cp "$repo_root/aterm/testdata/roster.json" .
-        cp "$repo_root/aterm/testdata/prod-director-codex-overlay.json" .
+        cp "$repo_root/aterm/testdata/prod-director-claude-overlay.json" .
         chmod 0755 agent-compose aos
         # The roster is a live read, so a released aterm that cannot parse it
         # refuses every launch. Listing it exercises that path without a window.
@@ -252,7 +252,7 @@ if [ -n "$native_aos" ]; then
             --agent-compose-bin "$smoke_dir/agent-compose" \
             --aos-bin "$smoke_dir/aos" \
             --dry-run --json \
-            prod-director codex -- --resume > launch.json
+            prod-director claude -- --resume > launch.json
         # A role that left the roster must be refused, and the refusal has to
         # name the roster rather than fail for some unrelated reason.
         stale_status=0
@@ -269,11 +269,11 @@ if [ -n "$native_aos" ]; then
         AGENT_COMPOSE_BIN="$smoke_dir/agent-compose" \
             "$native_treehouse" --working-directory "$smoke_dir" \
             --aos-bin "$smoke_dir/aos" \
-            --dry-run prod-director codex | grep -F "expression" >/dev/null
+            --dry-run prod-director claude | grep -F "expression" >/dev/null
         missing_status=0
         "$native_treehouse" --working-directory "$smoke_dir" \
             --agent-compose-bin "$smoke_dir/definitely-not-here" \
-            --dry-run prod-director codex >/dev/null 2>&1 || missing_status=$?
+            --dry-run prod-director claude >/dev/null 2>&1 || missing_status=$?
         if [ "$missing_status" -ne 4 ]; then
             echo "a missing dependency should exit 4, got $missing_status" >&2
             exit 1
@@ -288,10 +288,12 @@ assert plan["format"] == "aterm.launch.v1", plan["format"]
 assert plan["working_directory"] == sys.argv[2]
 assert plan["executable"] == "kitty"
 assert plan["identity"]["role"] == "prod-director"
-assert plan["identity"]["seat"] == "codex"
+assert plan["identity"]["seat"] == "claude"
 # The stub AOS reports no shadow, so the window runs Agent Compose directly.
 assert plan["shadowed"] is False
-assert plan["child"][-4:] == ["launch", "prod-director", "codex", "--resume"], plan["child"]
+# Claude seats carry a --name between the seat and the forwarded arguments.
+assert plan["child"][1:4] == ["launch", "prod-director", "claude"], plan["child"]
+assert plan["child"][-1] == "--resume", plan["child"]
 # The terminal runs the session stage, which keeps a failing launch on screen.
 # kitty takes the program as trailing arguments, so the stage is the tail.
 stage = plan["arguments"].index(sys.argv[3])

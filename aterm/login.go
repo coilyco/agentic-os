@@ -32,7 +32,7 @@ func newLoginCommand() *cli.Command {
 		Action: func(ctx context.Context, cmd *cli.Command) error {
 			provider := cmd.Args().First()
 			if _, ok := loginProviders[provider]; cmd.Args().Len() != 1 || !ok {
-				return withExit(exitUsage, errors.New("treehouse login needs one of aws or gcloud"))
+				return withExit(exitUsage, errors.New("treectl login needs one of aws or gcloud"))
 			}
 			c, err := dialDaemon(false)
 			if err != nil {

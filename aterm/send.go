@@ -7,7 +7,6 @@ import (
 	"io"
 	"math"
 	"os"
-	"os/exec"
 	"slices"
 	"strconv"
 	"strings"
@@ -456,7 +455,7 @@ func newSendCommand() *cli.Command {
 				return err
 			}
 			if len(args) < 2 {
-				return withExit(exitUsage, fmt.Errorf("treehouse send needs a target and a message. `treehouse agents` lists targets"))
+				return withExit(exitUsage, fmt.Errorf("treectl send needs a target and a message. `treectl agents` lists targets"))
 			}
 			body := strings.Join(args[1:], " ")
 			if body == "-" {
@@ -558,7 +557,7 @@ func sendMessage(target, body string, opts sendOptions) (peerMessage, error) {
 	token := strings.TrimSpace(os.Getenv(sessionTokenEnv))
 	if token == "" {
 		return peerMessage{}, withExit(exitUsage, fmt.Errorf(
-			"%s is unset: treehouse send speaks for a session treehouse launched, so run it from inside one", sessionTokenEnv))
+			"%s is unset: treectl send speaks for a session treehouse launched, so run it from inside one", sessionTokenEnv))
 	}
 	c, err := dialDaemon(false)
 	if err != nil {
@@ -687,7 +686,7 @@ func launchRole(role, seat string) error {
 }
 
 // reopenSeat resumes a closed seat's conversation through this binary, the
-// launch `treehouse resume --headless` makes, in bypass for claude.
+// launch `treectl resume --headless` makes, in bypass for claude.
 func reopenSeat(entry ledgerEntry) error {
 	args, err := resumeArgs(entry, readLedger(ledgerDir()), true, false)
 	if err != nil {
@@ -704,11 +703,11 @@ func runSelf(args []string) error {
 	if err != nil {
 		return err
 	}
-	command := exec.Command(self, args...)
+	command := selfCommand(self, args...)
 	// The daemon and a shadow seat both launch from an environment whose home
 	// is not the projects root's, so the child starts on the canonical one.
 	if environ := canonicalEnviron(os.Environ(), readCanonicalLaunch()); environ != nil {
-		command.Env = environ
+		command.Env = append(environ, selfCallEnv+"=1")
 	}
 	output, err := command.CombinedOutput()
 	if err != nil {
@@ -740,7 +739,7 @@ func describeMessage(state peerMessage) string {
 func newAgentsCommand() *cli.Command {
 	return &cli.Command{
 		Name:  "agents",
-		Usage: "list the live sessions the daemon holds, the targets `treehouse send` takes",
+		Usage: "list the live sessions the daemon holds, the targets `treectl send` takes",
 		Flags: []cli.Flag{&cli.BoolFlag{Name: "json", Usage: "machine-readable, as " + agentsFormat}},
 		Action: func(_ context.Context, cmd *cli.Command) error {
 			views, features, err := listLive()
@@ -917,7 +916,7 @@ func askChoice(ctx context.Context, asks []choiceAsk) (choiceAnswer, error) {
 	token := strings.TrimSpace(os.Getenv(sessionTokenEnv))
 	if token == "" {
 		return choiceAnswer{}, withExit(exitUsage, fmt.Errorf(
-			"%s is unset: treehouse ask speaks for a session treehouse launched, so run it from inside one", sessionTokenEnv))
+			"%s is unset: treectl ask speaks for a session treehouse launched, so run it from inside one", sessionTokenEnv))
 	}
 	c, err := dialDaemon(false)
 	if err != nil {
@@ -1016,7 +1015,7 @@ func newAskCommand() *cli.Command {
 			}
 			args := cmd.Args().Slice()
 			if len(args) < 1 {
-				return withExit(exitUsage, fmt.Errorf("treehouse ask needs a question"))
+				return withExit(exitUsage, fmt.Errorf("treectl ask needs a question"))
 			}
 			ask := choiceAsk{Question: args[0], Header: cmd.String("header"), AllowOther: cmd.Bool("other"), Multi: cmd.Bool("multi")}
 			for _, raw := range args[1:] {

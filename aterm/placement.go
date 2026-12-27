@@ -52,12 +52,19 @@ func (d *daemon) placementPointer() *int {
 type hostSlot struct {
 	host, name    string
 	weight, seats int
+	// roles is the only roles the host runs, empty for any (COI-4764).
+	roles []string
 }
 
-// rankPlacement orders the hosts that take a hostless seat as the client does: higher
-// weight, then fewest running seats, then name. A weight of 0 takes none.
-func rankPlacement(slots []hostSlot) []hostSlot {
-	ranked := slices.DeleteFunc(slices.Clone(slots), func(s hostSlot) bool { return s.weight <= 0 })
+// admits is whether the host runs seats of role.
+func (s hostSlot) admits(role string) bool {
+	return len(s.roles) == 0 || slices.Contains(s.roles, role)
+}
+
+// rankPlacement orders the hosts that take a hostless seat of role: higher weight, then
+// fewest seats, then name. A weight of 0 or a role list without the role takes none.
+func rankPlacement(slots []hostSlot, role string) []hostSlot {
+	ranked := slices.DeleteFunc(slices.Clone(slots), func(s hostSlot) bool { return s.weight <= 0 || !s.admits(role) })
 	slices.SortFunc(ranked, func(a, b hostSlot) int {
 		return cmp.Or(cmp.Compare(b.weight, a.weight), cmp.Compare(a.seats, b.seats), strings.Compare(a.name, b.name))
 	})
@@ -67,7 +74,7 @@ func rankPlacement(slots []hostSlot) []hostSlot {
 // hostSlots is this host and every linked one that answers.
 func (d *daemon) hostSlots() []hostSlot {
 	d.mu.Lock()
-	local := hostSlot{seats: len(d.sessions)}
+	local := hostSlot{seats: len(d.sessions), roles: d.seatRoles}
 	d.mu.Unlock()
 	local.weight = d.placementWeight()
 	if d.mesh.self != nil {
@@ -80,7 +87,7 @@ func (d *daemon) hostSlots() []hostSlot {
 	}
 	slots := []hostSlot{local}
 	for _, peer := range d.meshPeers() {
-		slots = append(slots, hostSlot{host: peer.host, name: peer.host, weight: peer.weight, seats: len(peer.seats)})
+		slots = append(slots, hostSlot{host: peer.host, name: peer.host, weight: peer.weight, seats: len(peer.seats), roles: peer.roles})
 	}
 	return slots
 }
@@ -106,18 +113,12 @@ func (d *daemon) sendPlaced(c *conn, message frame, sender *ptySession) (bool, e
 			return true, err
 		}
 	}
-	ahead := rankPlacement(d.hostSlots())
-	// A host that does not run the role takes no turn. A peer's refusal moves on by itself.
-	refusal := seatRoleError(role, d.seatRoles)
-	if refusal != nil {
-		ahead = slices.DeleteFunc(ahead, func(s hostSlot) bool { return s.host == "" })
-	}
-	if len(ahead) == 0 && refusal != nil {
-		return true, refusal
-	}
+	slots := d.hostSlots()
+	// A host that lists its roles without this one takes no turn. A peer that does not
+	// say still refuses by itself, and the send moves on.
+	ahead := rankPlacement(slots, role)
 	if len(ahead) == 0 {
-		return true, withExit(exitOffRoster, fmt.Errorf(
-			"no host takes a seat started with no host, since every placement weight is 0. Name one: %s@host", role))
+		return true, noPlacement(role, slots)
 	}
 	here := false
 	if at := slices.IndexFunc(ahead, func(s hostSlot) bool { return s.host == "" }); at >= 0 {
@@ -160,4 +161,22 @@ func (d *daemon) sendFirst(c *conn, message frame, sender *ptySession, ahead []h
 		err = withExit(exitOffRoster, fmt.Errorf("no linked host could be reached to open %s", message.Target))
 	}
 	_ = c.write(frame{Type: "error", ID: message.ID, Error: err.Error(), Code: exitCodeFor(err)})
+}
+
+// noPlacement says why no host takes a hostless seat of role.
+func noPlacement(role string, slots []hostSlot) error {
+	var refusing []string
+	for _, slot := range slots {
+		if slot.weight > 0 && !slot.admits(role) {
+			name := cmp.Or(slot.name, "this host")
+			refusing = append(refusing, name+" runs "+strings.Join(slot.roles, ", ")+" only")
+		}
+	}
+	if len(refusing) == 0 {
+		return withExit(exitOffRoster, fmt.Errorf(
+			"no host takes a seat started with no host, since every placement weight is 0. Name one: %s@host", role))
+	}
+	return withExit(exitOffRoster, fmt.Errorf(
+		"no host that takes a seat started with no host runs %s seats (%s). Name one: %s@host",
+		role, strings.Join(refusing, "; "), role))
 }

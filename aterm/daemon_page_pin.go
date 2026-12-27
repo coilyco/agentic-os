@@ -11,7 +11,7 @@ import (
 func (d *daemon) pagePin(cl *client, message frame) error {
 	s := d.byToken(message.Token)
 	if s == nil {
-		return withExit(exitUsage, errors.New("treehouse page speaks for a session treehouse launched, and this token names no live one"))
+		return withExit(exitUsage, errors.New("treectl page speaks for a session treehouse launched, and this token names no live one"))
 	}
 	if d.pages == nil {
 		return withReason(reasonNoPages, errors.New("this daemon has no Treehouse pages host. Start it with --treehouse-pages"))

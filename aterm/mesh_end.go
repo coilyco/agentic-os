@@ -65,7 +65,7 @@ func (d *daemon) relayEnd(cl *client, message *frame, relay string) (bool, error
 		}
 		if ref == "" {
 			return true, withExit(exitUsage, fmt.Errorf("%s@%s was not in a listing you took, and names are reused. "+
-				"Run `treehouse agents` first, or use %s@<ref>@%s", name, link.host, name, link.host))
+				"Run `treectl agents` first, or use %s@<ref>@%s", name, link.host, name, link.host))
 		}
 	}
 	request.Target = name
@@ -138,7 +138,7 @@ func (d *daemon) meshEnd(link *meshLink, message frame) frame {
 		return refuse(err)
 	}
 	if ref != "" && ref != sessionRef(s.name, s.started) {
-		return refuse(withExit(exitUsage, fmt.Errorf("%s is a different session now than the one you listed. Run `treehouse agents`", s.name)))
+		return refuse(withExit(exitUsage, fmt.Errorf("%s is a different session now than the one you listed. Run `treectl agents`", s.name)))
 	}
 	if message.Type == meshDrop {
 		return frame{Session: s.name, Text: d.dropPending(s, by, message.Operator)}

@@ -527,7 +527,7 @@ func (d *daemon) cancelWatch(cl *client, message frame) error {
 	watches := d.watches.snapshot()
 	index := slices.IndexFunc(watches, func(w eventWatch) bool { return w.ID == message.Target })
 	if index < 0 {
-		return withExit(exitUsage, fmt.Errorf("no watch %q is registered. `treehouse watch list` shows them", message.Target))
+		return withExit(exitUsage, fmt.Errorf("no watch %q is registered. `treectl watch list` shows them", message.Target))
 	}
 	w := watches[index]
 	if caller != nil && !w.owner().follows(caller) && !clearRoles[caller.role] {

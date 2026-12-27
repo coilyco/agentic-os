@@ -30,7 +30,7 @@ def test_clean_repo_passes(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> N
     _write(
         tmp_path,
         "README.md",
-        "See [umbra](https://github.com/coilyco-flight-deck/umbra).\n",
+        "See [umbra](https://github.com/coilyco/umbra).\n",
     )
     assert _run(monkeypatch, tmp_path) == 0
 
@@ -41,7 +41,7 @@ def test_retired_repository_name_is_caught_with_its_replacement(
     _write(
         tmp_path,
         "README.md",
-        "See [cli-guard](https://github.com/coilyco-flight-deck/cli-guard).\n",
+        "See [cli-guard](https://github.com/coilyco/cli-guard).\n",
     )
     assert _run(monkeypatch, tmp_path) == 1
     err = _err(capsys)
@@ -92,7 +92,7 @@ def test_canonical_host_is_off_until_the_repo_declares_one(
     _write(
         tmp_path,
         "README.md",
-        "[umbra](https://forgejo.coilysiren.me/coilyco-flight-deck/umbra)\n",
+        "[umbra](https://forgejo.coilysiren.me/coilyco/umbra)\n",
     )
     assert _run(monkeypatch, tmp_path) == 0
 
@@ -108,7 +108,7 @@ def test_canonical_host_fires_once_declared(
     _write(
         tmp_path,
         "README.md",
-        "[umbra](https://forgejo.coilysiren.me/coilyco-flight-deck/umbra)\n",
+        "[umbra](https://forgejo.coilysiren.me/coilyco/umbra)\n",
     )
     assert _run(monkeypatch, tmp_path) == 1
     err = _err(capsys)
@@ -141,7 +141,7 @@ def test_unknown_label_on_a_repo_link_is_not_a_mismatch(
     _write(
         tmp_path,
         "README.md",
-        "[tap](https://github.com/coilyco-flight-deck/homebrew-tap)\n",
+        "[tap](https://github.com/coilyco/homebrew-tap)\n",
     )
     assert _run(monkeypatch, tmp_path) == 0
 
@@ -152,8 +152,8 @@ def test_deep_link_label_is_not_a_mismatch(
     _write(
         tmp_path,
         "README.md",
-        "[umbra](https://github.com/coilyco-flight-deck/umbra)\n"
-        "[docs](https://github.com/coilyco-flight-deck/umbra/blob/main/README.md)\n",
+        "[umbra](https://github.com/coilyco/umbra)\n"
+        "[docs](https://github.com/coilyco/umbra/blob/main/README.md)\n",
     )
     assert _run(monkeypatch, tmp_path) == 0
 

@@ -149,7 +149,7 @@ func readProcTable(root string) (map[int]procEntry, error) {
 // stopTargets refuses the whole request when any pid is not this seat's to stop.
 func stopTargets(own []procEntry, args []string) ([]int, error) {
 	if len(args) == 0 {
-		return nil, errors.New("name the pids to stop, as `treehouse procs` listed them")
+		return nil, errors.New("name the pids to stop, as `treectl procs` listed them")
 	}
 	pids := make([]int, 0, len(args))
 	for _, arg := range args {

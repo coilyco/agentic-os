@@ -1,6 +1,10 @@
 package main
 
-import "regexp"
+import (
+	"path/filepath"
+	"regexp"
+	"slices"
+)
 
 // claudeAdapter is every reader and driver word aterm holds for claude.
 type claudeAdapter struct{}
@@ -51,3 +55,56 @@ func (claudeAdapter) boxHolds(lines []string, text string) (readable, holds bool
 
 func (claudeAdapter) exitCommand() string  { return "/exit" }
 func (claudeAdapter) clearCommand() string { return "/clear" }
+
+// claudeBuiltins are the commands Claude Code lists at code.claude.com/docs/en/commands.
+// Its own /help is the other source, and neither is readable from outside the process.
+var claudeBuiltins = []slashCommand{
+	{Name: "add-dir", Summary: "Add a working directory"},
+	{Name: "clear", Summary: "Start a new conversation"},
+	{Name: "compact", Summary: "Summarize the conversation to free context"},
+	{Name: "config", Summary: "Open settings"},
+	{Name: "context", Summary: "Show context usage"},
+	{Name: "copy", Summary: "Copy the last reply"},
+	{Name: "cost", Summary: "Show session cost"},
+	{Name: "diff", Summary: "Review the working tree changes"},
+	{Name: "doctor", Summary: "Check the setup"},
+	{Name: "exit", Summary: "Exit"},
+	{Name: "export", Summary: "Export the conversation as text"},
+	{Name: "feedback", Summary: "Send product feedback"},
+	{Name: "help", Summary: "Show help"},
+	{Name: "hooks", Summary: "View hook configuration"},
+	{Name: "ide", Summary: "Manage IDE integrations"},
+	{Name: "init", Summary: "Start a CLAUDE.md"},
+	{Name: "login", Summary: "Sign in"},
+	{Name: "logout", Summary: "Sign out"},
+	{Name: "mcp", Summary: "Manage MCP servers"},
+	{Name: "memory", Summary: "Edit memory files"},
+	{Name: "model", Summary: "Switch the model"},
+	{Name: "permissions", Summary: "Manage tool permission rules"},
+	{Name: "plugin", Summary: "Manage plugins"},
+	{Name: "rename", Summary: "Rename the session"},
+	{Name: "resume", Summary: "Resume a conversation"},
+	{Name: "rewind", Summary: "Rewind the conversation or code"},
+	{Name: "skills", Summary: "List skills"},
+	{Name: "status", Summary: "Show version, model and account"},
+	{Name: "statusline", Summary: "Configure the status line"},
+	{Name: "tasks", Summary: "View background work"},
+	{Name: "theme", Summary: "Change the color theme"},
+	{Name: "usage", Summary: "Show usage and limits"},
+}
+
+func (claudeAdapter) slashCommands() []slashCommand { return slices.Clone(claudeBuiltins) }
+
+// slashDirs reads the user's config dir and the project's .claude, the two places a
+// skill or command file loads from at launch.
+func (claudeAdapter) slashDirs(configDir, cwd string) (skills, commands []string) {
+	roots := []string{configDir}
+	if cwd != "" {
+		roots = append(roots, filepath.Join(cwd, ".claude"))
+	}
+	for _, root := range roots {
+		skills = append(skills, filepath.Join(root, "skills"))
+		commands = append(commands, filepath.Join(root, "commands"))
+	}
+	return skills, commands
+}

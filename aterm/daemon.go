@@ -78,7 +78,10 @@ type daemon struct {
 	events     eventReader
 	acks       ackTable
 	dismissals dismissalStore
-	notes      noteStore
+	// dismissKick and dismissSyncDown serve daemon_dismissals_sync.go.
+	dismissKick     chan struct{}
+	dismissSyncDown bool
+	notes           noteStore
 	// replica holds the sets this daemon shares with its mesh peers (replica_mesh.go).
 	replica *replicas
 	// widgetSet copies this host's widgets to its peers and theirs to it.
@@ -163,6 +166,8 @@ type daemon struct {
 	// published is the seat that published each page, by page id, guarded by publishedMu.
 	publishedMu sync.Mutex
 	published   map[string]publishedPage
+	// shareWatch tells a seat how its public link requests ended (COI-5733).
+	shareWatch shareWatcher
 	// views counts each page opened by a person here, by page id, guarded by viewsMu.
 	viewsMu    sync.Mutex
 	viewCounts map[string]pageViews
@@ -199,7 +204,7 @@ type daemon struct {
 	mesh *meshNet
 	// capture sends panics to Sentry, nil without a DSN. Set before goroutines start.
 	capture *sentryCapture
-	// ledgerDir holds a record per session for `treehouse resume`. Empty keeps none.
+	// ledgerDir holds a record per session for `treectl resume`. Empty keeps none.
 	ledgerDir string
 	// ledgerMu keeps a record's write and its end stamp in one order, however
 	// fast the child exits.
@@ -311,7 +316,7 @@ func newDaemon(logf func(string, ...any)) *daemon {
 // roles.json, and a test sets it because the daemon builds its own deps.
 var daemonRoleTable func() (roles.Document, error)
 
-// launchableRoster is `treehouse --list --json` for a client that cannot shell
+// launchableRoster is `treectl --list --json` for a client that cannot shell
 // out. It is read per request, since the read is fast and roles turn over.
 func launchableRoster(ctx context.Context) (listedRoster, error) {
 	deps := systemDeps()
@@ -563,6 +568,10 @@ func runDaemon(options daemonOptions, stderr io.Writer) error {
 		d.loadWidgetsReplica()
 		if err := d.dismissals.load(filepath.Join(filepath.Dir(d.ledgerDir), pageDismissalsFile)); err != nil {
 			logf("no page starts dismissed: %v", err)
+		}
+		if d.pages != nil {
+			d.dismissKick = make(chan struct{}, 1)
+			go d.watchDismissals(contextDone, dismissalsSyncEvery)
 		}
 		d.loadNotes(logf)
 		if err := d.drafts.load(filepath.Join(filepath.Dir(d.ledgerDir), draftsFile)); err != nil {
@@ -884,7 +893,7 @@ func (d *daemon) serveConn(c *conn, peer peerStanding) {
 		return
 	}
 	defer d.unlink(cl)
-	welcome := frame{Type: "welcome", Format: daemonFormat, DaemonID: d.daemonID(), Node: d.node, Contained: d.contained, Version: version, PID: os.Getpid(), Features: []string{transcriptFeature, transcriptSearchFeature, transcriptSearchAllFeature, sendNewFeature, sendWaitFeature, sendIdleFeature, sendAlertFeature, sendInterruptFeature, sendOutcomeFeature, closeFeature, closeSelfFeature, holdFeature, statusFeature, meshStatusFeature, clearFeature, dropFeature, queueFeature, redirectFeature, contextFeature, claimFeature, typingGuardFeature, passkeyFeature, passkeyCheckFeature, approvalFeature, sessionsDeltaFeature, pingFeature, terminalsFeature, terminalLabelFeature, openURLFeature, artifactsFeature, artifactFocusFeature, mcpAppsFeature, inboxFeature, durableMailFeature, ptySizeFeature, deviceKeyFeature, githubTokenFeature, connLogFeature, githubWorkflowsFeature, askRelayFeature, askPendingFeature, stageFeature, composeFeature, inputIDFeature, stateAgeFeature, lastReplyFeature, activityFeature, backgroundFeature, closeUnpushedFeature, reopenFeature, dismissFeature, reloadFeature, originFeature, notifyFeature, hostKindFeature, hostKeepFeature, hostNameFeature, hostResolveFeature, pinsFeature, pageDismissalsFeature, notesFeature, noticesFeature, harnessFeature, placementFeature, loginFeature, sessionSizeFeature, timersFeature, watchesFeature, widgetsFeature, seatFilesFeature, pageReadFeature, draftStashFeature, pageViewsFeature, ackFeature, menusFeature, secretFormFeature}, HostKind: string(d.hostKind()), Placement: d.placementPointer(), SeatLimit: d.seatLimit}
+	welcome := frame{Type: "welcome", Format: daemonFormat, DaemonID: d.daemonID(), Node: d.node, Contained: d.contained, Version: version, PID: os.Getpid(), Features: []string{transcriptFeature, transcriptSearchFeature, transcriptSearchAllFeature, sendNewFeature, sendWaitFeature, sendIdleFeature, sendAlertFeature, sendInterruptFeature, sendOutcomeFeature, closeFeature, closeSelfFeature, holdFeature, statusFeature, meshStatusFeature, clearFeature, dropFeature, queueFeature, redirectFeature, contextFeature, claimFeature, typingGuardFeature, passkeyFeature, passkeyCheckFeature, approvalFeature, sessionsDeltaFeature, pingFeature, terminalsFeature, terminalLabelFeature, openURLFeature, artifactsFeature, artifactFocusFeature, mcpAppsFeature, inboxFeature, durableMailFeature, ptySizeFeature, deviceKeyFeature, githubTokenFeature, connLogFeature, githubWorkflowsFeature, askRelayFeature, askPendingFeature, stageFeature, composeFeature, inputIDFeature, stateAgeFeature, lastReplyFeature, activityFeature, backgroundFeature, closeUnpushedFeature, reopenFeature, dismissFeature, reloadFeature, originFeature, notifyFeature, hostKindFeature, hostKeepFeature, hostNameFeature, hostResolveFeature, pinsFeature, pageDismissalsFeature, notesFeature, noticesFeature, harnessFeature, placementFeature, loginFeature, sessionSizeFeature, timersFeature, watchesFeature, widgetsFeature, seatFilesFeature, pageReadFeature, draftStashFeature, pageViewsFeature, ackFeature, menusFeature, secretFormFeature, seatHintsFeature}, HostKind: string(d.hostKind()), Placement: d.placementPointer(), SeatLimit: d.seatLimit, SeatRoles: d.seatRoles}
 	if d.hostKind() == hostDurable {
 		welcome.Features = append(welcome.Features, pageStoreFeature, pageReplyFeature, typedPageFeature)
 	}
@@ -1084,7 +1093,7 @@ func (d *daemon) handle(cl *client, message frame) error {
 			return fmt.Errorf("not attached to %q", message.Session)
 		}
 		if !cl.owned[s.name] {
-			if err := d.typingRefusal(cl, "a process inside a treehouse session cannot type into one, use `treehouse send`"); err != nil {
+			if err := d.typingRefusal(cl, "a process inside a treehouse session cannot type into one, use `treectl send`"); err != nil {
 				return err
 			}
 		}
@@ -1130,6 +1139,8 @@ func (d *daemon) handle(cl *client, message frame) error {
 		return d.pagePublish(cl, message)
 	case "page_list", "page_remove":
 		return d.pageCall(cl, message)
+	case "page_unshare":
+		return d.pageUnshare(cl, message)
 	case "page_pin", "page_unpin":
 		return d.pagePin(cl, message)
 	case "page_view":
@@ -1210,6 +1221,8 @@ func (d *daemon) handle(cl *client, message frame) error {
 		return d.resolveLinks(cl, message)
 	case "discord_channels":
 		return d.discordChannels(cl, message)
+	case "seat_hints":
+		return d.seatHints(cl, message)
 	case "link_preview":
 		return d.previewLink(cl, message)
 	case "transcript_search":
@@ -1275,7 +1288,7 @@ func (d *daemon) handle(cl *client, message frame) error {
 		return cl.c.write(reply)
 	case "launch":
 		if cl.web {
-			if err := d.typingRefusal(cl, "a process inside a treehouse session cannot launch a seat as the operator, use `treehouse send --launch`"); err != nil {
+			if err := d.typingRefusal(cl, "a process inside a treehouse session cannot launch a seat as the operator, use `treectl send --launch`"); err != nil {
 				return err
 			}
 		}
@@ -1697,7 +1710,7 @@ func (d *daemon) send(c *conn, message frame) error {
 	sender := d.byToken(message.Token)
 	if sender == nil {
 		return withExit(exitUsage, errors.New(
-			"treehouse send speaks for a session treehouse launched, and this token names no live one"))
+			"treectl send speaks for a session treehouse launched, and this token names no live one"))
 	}
 	if strings.TrimSpace(message.Body) == "" {
 		return withExit(exitUsage, errors.New("the message is empty"))
@@ -1711,7 +1724,7 @@ func (d *daemon) send(c *conn, message frame) error {
 	if name, ref := splitRef(message.Target); ref != "" {
 		if live := d.session(name); live != nil {
 			if sessionRef(live.name, live.started) != ref {
-				return withExit(exitUsage, fmt.Errorf("%s@%s is not a session. `treehouse agents` shows its ref", name, ref))
+				return withExit(exitUsage, fmt.Errorf("%s@%s is not a session. `treectl agents` shows its ref", name, ref))
 			}
 			message.Target = name
 			return d.sendLocal(c, message, sender)

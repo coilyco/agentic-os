@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The daemon half of the Android emulator journey: a stub seat and the host-side assertions.
 
-The emulated app sends an image to a real `aterm daemon` on the runner. This
+The emulated app sends an image to a real `treehouse daemon` on the runner. This
 script starts the stub seat that daemon serves, and afterwards reads what the
 daemon did: the file it wrote beside its socket and the path the app typed into
 the seat. `upload` plays the client, so the same assertion has a positive
@@ -68,7 +68,7 @@ def start(args: argparse.Namespace) -> int:
     )
     keep = f'printf %s "$ATERM_SESSION_TOKEN" > "{args.log}.token"'
     script = f'{keep}; ({watcher}) & while IFS= read -r line; do printf "%s\\n" "$line" >> "{args.log}"; done'
-    # `aterm open` finds a daemon on its own socket only through this variable.
+    # `treehouse open` finds a daemon on its own socket only through this variable.
     env = [f"ATERM_DAEMON_SOCKET={args.socket}"]
     reply = send({"type": "spawn", "session": args.seat, "role": ROLE, "argv": ["/bin/sh", "-c", script], "env": env, "rows": 24, "cols": 80})
     if reply.get("type") != "spawned":

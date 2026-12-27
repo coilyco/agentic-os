@@ -45,7 +45,7 @@ func (d *daemon) pageReply(cl *client, message frame) error {
 	if !d.keepsPage(message.ArtifactID) {
 		return d.publishedReply(cl, message)
 	}
-	if err := d.typingRefusal(cl, "a process inside a treehouse session cannot reply as the owner, use `treehouse send`"); err != nil {
+	if err := d.typingRefusal(cl, "a process inside a treehouse session cannot reply as the owner, use `treectl send`"); err != nil {
 		if reasonFor(err) == reasonPasskeyRequired {
 			return withReason(reasonLocked, errors.New("unlock this device before it replies to a page"))
 		}

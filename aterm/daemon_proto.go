@@ -8,7 +8,6 @@ import (
 	"fmt"
 	"net"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strconv"
 	"sync"
@@ -55,6 +54,8 @@ type frame struct {
 	LinkPatterns []linkPattern `json:"link_patterns,omitempty"`
 	// discord_channels answers. It points, so an empty list is still sent.
 	Channels *[]discordChannel `json:"channels,omitempty"`
+	// seat_hints answers with the slash commands the composer completes.
+	Hints *seatHints `json:"hints,omitempty"`
 	// link_preview answers. The request names one address in url.
 	Preview *linkPreview `json:"preview,omitempty"`
 
@@ -110,6 +111,8 @@ type frame struct {
 	FileBudgetBytes int64 `json:"file_budget_bytes,omitempty"`
 	// HTML is a page_publish sent inline, for a seat that cannot write the file (COI-4677).
 	HTML string `json:"html,omitempty"`
+	// PublicAsk rides a page_publish that also asks for a public link (COI-5733).
+	PublicAsk *publicAsk `json:"public,omitempty"`
 	// Full asks an image_thumb for the bytes as uploaded rather than a thumbnail.
 	Full bool `json:"full,omitempty"`
 	// feedback: Image and Images are screenshot tokens, Screen the client's display text
@@ -423,7 +426,7 @@ type frame struct {
 	Told bool `json:"told,omitempty"`
 	// SeatLimit caps live seats, on a welcome and a list reply, 0 for none (COI-4110).
 	SeatLimit int `json:"seat_limit,omitempty"`
-	// SeatRoles names the only roles this host runs, on a list reply (COI-4764).
+	// SeatRoles names the only roles this host runs, on a welcome and a list (COI-4764).
 	SeatRoles []string `json:"seat_roles,omitempty"`
 	// Kept answers host_keep, one entry per role this host keeps (COI-5052).
 	Kept []keptSeat `json:"kept,omitempty"`
@@ -842,7 +845,7 @@ func startDaemon(socket string) error {
 		return err
 	}
 	defer log.Close()
-	command := exec.Command(self, append([]string{"daemon", "--socket", socket}, daemonStartArgs...)...)
+	command := selfCommand(self, append([]string{"daemon", "--socket", socket}, daemonStartArgs...)...)
 	command.Stdout = log
 	command.Stderr = log
 	command.Dir = "/"

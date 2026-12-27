@@ -14,6 +14,8 @@ var (
 	codexHeld = []screenSignature{
 		signature(screenPermission, `(?i)would you like to (run|make|allow)`),
 		signature(screenPermission, `(?i)yes, proceed`),
+		// The brew update menu codex draws before its prompt (COI-2361).
+		signature(screenChoice, `(?i)update available\b`, `(?i)skip until next version`),
 	}
 	codexBusy = regexp.MustCompile(`(?i)esc to interrupt`)
 	codexIdle = regexp.MustCompile(`(?m)^\s*› .*(\n.*){0,3}\n\s*\? for shortcuts`)

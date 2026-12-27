@@ -53,15 +53,15 @@ class Fixture:
 
 def flip(period: int) -> str:
     """Asks for `period` seconds, then withdraws the ask and rests as long. Killing the asker leaves the card up (COI-5008)."""
-    return f'while :; do aterm ask --header Fixture "Flip {period}" one two & asker=$!; sleep {period}; aterm ask --withdraw all; kill $asker 2>/dev/null; wait $asker 2>/dev/null; sleep {period}; done'
+    return f'while :; do treehouse ask --header Fixture "Flip {period}" one two & asker=$!; sleep {period}; treehouse ask --withdraw all; kill $asker 2>/dev/null; wait $asker 2>/dev/null; sleep {period}; done'
 
 
 # Three togglers at unrelated periods, so the roster reorders on its own.
 SEATS = {
-    "fixture-cards": Fixture("Cards", 'while :; do aterm ask --header Fixture "Pick one" "red::the first option" green blue || true; sleep 2; done'),
+    "fixture-cards": Fixture("Cards", 'while :; do treehouse ask --header Fixture "Pick one" "red::the first option" green blue || true; sleep 2; done'),
     "fixture-quiet": Fixture("Quiet", 'n=0; while :; do n=$((n+1)); echo "fixture heartbeat $n"; sleep 5; done'),
     "fixture-reply": Fixture("Reply", 'n=0; while :; do n=$((n+1)); echo "fixture reply seat $n"; sleep 5; done', REPLY),
-    "fixture-free": Fixture("Free text", '(n=0; while :; do n=$((n+1)); echo "output while the card is open $n"; sleep 1; done) & while :; do aterm ask --other --header Fixture "Say it in your own words" "yes::the first" no || true; sleep 2; done'),
+    "fixture-free": Fixture("Free text", '(n=0; while :; do n=$((n+1)); echo "output while the card is open $n"; sleep 1; done) & while :; do treehouse ask --other --header Fixture "Say it in your own words" "yes::the first" no || true; sleep 2; done'),
     "fixture-flip-a": Fixture("Flip A", flip(7)),
     "fixture-flip-b": Fixture("Flip B", flip(11)),
     "fixture-flip-c": Fixture("Flip C", flip(13)),

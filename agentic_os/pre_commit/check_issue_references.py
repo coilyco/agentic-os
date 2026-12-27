@@ -22,12 +22,12 @@ BLOCKQUOTE_RE = re.compile(r"^\s*>\s?")
 RULES = [
     (
         "bare-issue-ref",
-        re.compile(r"(?<![\w/.-])#\d+\b"),
+        re.compile(r"(?<![\w/.-])#(?!0|\d{6}\b|\d{8}\b)\d+\b"),
         "replace bare issue refs with durable docs or stable links",
     ),
     (
         "scoped-issue-ref",
-        re.compile(r"(?<![\w.-])[\w.-]+/[\w.-]+#\d+\b"),
+        re.compile(r"(?<![\w.-])(?<!teable:)[\w.-]+/[\w.-]+#\d+\b"),
         "replace scoped issue refs with durable docs or stable links",
     ),
     (

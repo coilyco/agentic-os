@@ -40,15 +40,15 @@ func newQueueCommand() *cli.Command {
 		ShellComplete: completeSessionName,
 		Usage:         "read a session's undelivered messages, for the operator and the director",
 		ArgsUsage:     "<role|identity|seat|session>",
-		Description: "Targets resolve as `treehouse close`'s do. Each message prints with its id, sender, age and\n" +
+		Description: "Targets resolve as `treectl close`'s do. Each message prints with its id, sender, age and\n" +
 			"body, so a seat held open by a card it never answered can be emptied without losing them.\n" +
 			"A timer or answer the seat armed for itself prints marked `own`. Messages Kai composed print\n" +
-			"without their text unless her own client asks. `treehouse redirect` moves them to a live\n" +
-			"seat of the same role, and `treehouse drop` discards what is left. Only this host's seats.",
+			"without their text unless her own client asks. `treectl redirect` moves them to a live\n" +
+			"seat of the same role, and `treectl drop` discards what is left. Only this host's seats.",
 		Flags: []cli.Flag{&cli.BoolFlag{Name: "json", Usage: "print the messages as JSON"}},
 		Action: func(_ context.Context, cmd *cli.Command) error {
 			if cmd.Args().Len() != 1 {
-				return withExit(exitUsage, errors.New("treehouse queue needs one target. `treehouse agents` lists them"))
+				return withExit(exitUsage, errors.New("treehouse queue needs one target. `treectl agents` lists them"))
 			}
 			name, queued, err := queueTarget(cmd.Args().First())
 			if err != nil {
@@ -74,11 +74,11 @@ func newRedirectCommand() *cli.Command {
 		ShellComplete: completeSessionName,
 		Usage:         "move a session's undelivered messages to a live seat of its role, for the operator and the director",
 		ArgsUsage:     "<from> <to>",
-		Description: "Both resolve as `treehouse close`'s do, and must be two seats of one role. Each\n" +
+		Description: "Both resolve as `treectl close`'s do, and must be two seats of one role. Each\n" +
 			"message not yet being typed goes to the end of <to>'s queue under a daemon line that names the\n" +
 			"seat it was sent to and who moved it, and its sender is told. A timer or answer the seat armed\n" +
-			"for itself stays, and so does anything Kai composed, so read them with `treehouse queue` and\n" +
-			"then `treehouse drop` the rest, which `treehouse close` waits on.\n" +
+			"for itself stays, and so does anything Kai composed, so read them with `treectl queue` and\n" +
+			"then `treectl drop` the rest, which `treectl close` waits on.\n" +
 			"<to> may be `name@host` for a seat of the same role on a linked host, which a stuck seat's host\n" +
 			"may not have. Each message is then sent there under the original sender's stamp, and the\n" +
 			"sender's receipts come back over the mesh. <from> stays a seat on this host.",
@@ -231,7 +231,7 @@ func (d *daemon) redirectSession(cl *client, message frame) error {
 	if rest, host := splitHost(message.Target); host != "" {
 		if !d.isSelfHost(host) {
 			return withExit(exitUsage, fmt.Errorf("%s is on %s, and a redirect runs on the host that holds the seat. "+
-				"From a director there, `treehouse redirect %s <seat>@<this host>` moves its messages here", rest, host, rest))
+				"From a director there, `treectl redirect %s <seat>@<this host>` moves its messages here", rest, host, rest))
 		}
 		message.Target = rest
 	}
@@ -313,7 +313,7 @@ func (d *daemon) redirectPending(from, to *ptySession, by string) string {
 		for _, m := range left {
 			ids = append(ids, m.ID)
 		}
-		text += fmt.Sprintf(". %d stayed (%s), which `treehouse drop %s` discards", len(left), strings.Join(ids, ", "), from.name)
+		text += fmt.Sprintf(". %d stayed (%s), which `treectl drop %s` discards", len(left), strings.Join(ids, ", "), from.name)
 	}
 	return text
 }

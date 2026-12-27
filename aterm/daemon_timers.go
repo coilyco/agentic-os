@@ -548,7 +548,7 @@ func (d *daemon) cancelTimer(cl *client, message frame) error {
 	timers := d.timers.snapshot()
 	index := slices.IndexFunc(timers, func(t seatTimer) bool { return t.ID == message.Target })
 	if index < 0 {
-		return withExit(exitUsage, fmt.Errorf("no timer %q is pending. `treehouse timer list` shows them", message.Target))
+		return withExit(exitUsage, fmt.Errorf("no timer %q is pending. `treectl timer list` shows them", message.Target))
 	}
 	t := timers[index]
 	if caller != nil && !t.follows(caller) && !clearRoles[caller.role] {
@@ -596,6 +596,6 @@ func (d *daemon) timersLeft(s *ptySession) string {
 	if len(left) == 0 {
 		return ""
 	}
-	return fmt.Sprintf(". It left %d armed timer(s) for its conversation, which `treehouse timer cancel <id>` cancels: %s",
+	return fmt.Sprintf(". It left %d armed timer(s) for its conversation, which `treectl timer cancel <id>` cancels: %s",
 		len(left), strings.Join(left, "; "))
 }
