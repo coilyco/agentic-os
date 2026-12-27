@@ -1,0 +1,78 @@
+{
+  "name": "the listen plugin hears a phrase on the debug Vosk recognizer, in a microphone foreground service (COI-6043)",
+  "start": "seat",
+  "steps": [
+    {
+      "op": "adb",
+      "args": ["shell", "pm", "grant", "dev.coilyco.treehouse", "android.permission.RECORD_AUDIO"]
+    },
+    {
+      "op": "adb",
+      "args": ["shell", "pm", "grant", "dev.coilyco.treehouse", "android.permission.POST_NOTIFICATIONS"]
+    },
+    {
+      "op": "recognizer",
+      "service": "vosk",
+      "input": "file",
+      "variant": 3
+    },
+    {
+      "op": "eval",
+      "js": "window.__TAURI__.core.invoke('plugin:listen|available').then(v=>JSON.stringify(v)).catch(e=>'REJECTED '+JSON.stringify(e))",
+      "expect": "\"available\":true"
+    },
+    {
+      "op": "eval",
+      "js": "window.__TAURI__.core.invoke('plugin:listen|start',{}).then(v=>'started').catch(e=>'REJECTED '+JSON.stringify(e))",
+      "expect": "^started$"
+    },
+    {
+      "op": "retry",
+      "times": 6,
+      "every": 10,
+      "steps": [
+        {
+          "op": "eval",
+          "js": "window.__TAURI__.core.invoke('plugin:listen|poll',{after:0}).then(v=>JSON.stringify(v)).catch(e=>'REJECTED '+JSON.stringify(e))",
+          "save": "heard",
+          "expect": "\"listening\":true.*this is a"
+        }
+      ]
+    },
+    {
+      "op": "adb",
+      "args": ["shell", "dumpsys notification --noredact | grep -A12 -m1 'pkg=dev.coilyco.treehouse.*id=3466' | grep -E 'title|text|Stop listening'"]
+    },
+    {
+      "op": "adb",
+      "args": ["shell", "dumpsys activity services dev.coilyco.treehouse | grep -E 'ListenService|isForeground|foregroundServiceType' | head -6"]
+    },
+    {
+      "op": "shot",
+      "name": "listening"
+    },
+    {
+      "op": "eval",
+      "js": "window.__TAURI__.core.invoke('plugin:listen|stop').then(v=>'stopped').catch(e=>'REJECTED '+JSON.stringify(e))",
+      "expect": "^stopped$"
+    },
+    {
+      "op": "sleep",
+      "seconds": 2
+    },
+    {
+      "op": "eval",
+      "js": "window.__TAURI__.core.invoke('plugin:listen|poll',{after:0}).then(v=>JSON.stringify(v)).catch(e=>'REJECTED '+JSON.stringify(e))",
+      "expect": "\"listening\":false"
+    },
+    {
+      "op": "recognizer",
+      "service": "system"
+    },
+    {
+      "op": "logcat",
+      "name": "listen",
+      "pattern": "ListenService|VoskDictation|FATAL|AndroidRuntime"
+    }
+  ]
+}

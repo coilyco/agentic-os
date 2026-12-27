@@ -10,6 +10,7 @@ A second way for a Frontend seat to prove something in the real Treehouse app, w
 
 * `ref` - the git ref to prove. Its debug x86_64 APK is built there, and the step file is read from it, so a PR branch carries its own proof. Default `main`.
 * `steps` - the step file, a path inside `ref`, or the lane's own copy when `ref` is too old to have one. Default `scripts/ci/lane-steps/smoke.json`.
+* `audio` - true sets up a virtual microphone and the debug Vosk recognizer's model, for steps with a `recognizer` op. The `aterm-android-listen` workflow sets it for [listen](android-listen.md).
 * `apk_run` - a run id holding an `aterm-android-debug-x86_64-<id>` artifact, to skip the 7 minute build. Empty builds from `ref`.
 * `image` - a system image: Android 14, 15 or 16, `google_apis`, or `google_apis_playstore` for 14 and 15. **Default is Android 15**, because Android 14 predates edge-to-edge and cannot show a keyboard that covers the page (COI-3575).
 
