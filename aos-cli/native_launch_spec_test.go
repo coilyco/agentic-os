@@ -34,7 +34,6 @@ func fakeSpecComposer(t *testing.T, spec nativeLaunchSpec) {
 	script := "#!/bin/sh\n" +
 		"if [ \"$1\" = launch ] && [ \"$2\" = --spec-out ]; then cp '" + filepath.Join(bin, "spec.json") + "' \"$3\"; exit 0; fi\n" +
 		"if [ \"$1\" = catalog ] && [ \"$2\" = snapshot ]; then cat '" + snapshot + "'; exit 0; fi\n" +
-		"if [ \"$1\" = catalog ] && [ \"$2\" = roles ]; then echo '{\"items\":[{\"slug\":\"eng-platform\"},{\"slug\":\"scientist\"}]}'; exit 0; fi\n" +
 		"exit 9\n"
 	if err := os.WriteFile(filepath.Join(bin, "agent-compose"), []byte(script), 0o755); err != nil {
 		t.Fatal(err)
@@ -302,6 +301,23 @@ func TestSpecLaunchRefusesAnUnknownSeatProfile(t *testing.T) {
 	writeMCPInventory(t, `{"mcpServers":{"x":{"command":"x","x-aos":{"seat_profile":"ghost"}}}}`)
 	if _, err := resolveSpecLaunch(context.Background(), []string{"agent-compose", "launch", "platform", "codex"}); err == nil {
 		t.Fatal("a profile naming no roster role must refuse the launch")
+	}
+}
+
+// psych and reporter are archived, so they are in no roles.json and an inventory that
+// still scopes a server to one is refused with the way out named.
+func TestSpecLaunchRefusesASeatProfileOfAnArchivedRole(t *testing.T) {
+	spec := specFixture(t, "codex")
+	fakeSpecComposer(t, spec)
+	writeMCPInventory(t, `{"mcpServers":{"pw_psych":{"command":"x","x-aos":{"seat_profile":"psych"}}}}`)
+	_, err := resolveSpecLaunch(context.Background(), []string{"agent-compose", "launch", "platform", "codex"})
+	if err == nil {
+		t.Fatal("a profile naming an archived role must refuse the launch")
+	}
+	for _, want := range []string{`"pw_psych"`, `"psych"`, "not a live role", "x-aos.seat_profile"} {
+		if !strings.Contains(err.Error(), want) {
+			t.Errorf("error %q lacks %q", err, want)
+		}
 	}
 }
 

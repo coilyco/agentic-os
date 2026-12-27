@@ -9,13 +9,13 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"regexp"
 	"sort"
 	"strings"
 
 	"github.com/coilyco/agentic-os/aos-cli/mcpscope"
+	"github.com/coilyco/agentic-os/aos-cli/roles"
 	"github.com/goccy/go-yaml"
 )
 
@@ -96,9 +96,9 @@ func (selection mcpScopeSelection) headerOmissions() []string {
 
 var errNoMCPInventory = errors.New("no MCP inventory")
 
-// loadMCPScopeInventory refuses a seat_profile that names no roster role, so a
-// renamed role cannot silently lose its browser. Retired aliases are not resolved here.
-func loadMCPScopeInventory(path string, roles []string) (map[string]mcpScopeServer, error) {
+// loadMCPScopeInventory refuses a seat_profile naming no live role, so a renamed or
+// archived role cannot silently lose its browser. Aliases are not resolved.
+func loadMCPScopeInventory(path string, live []string) (map[string]mcpScopeServer, error) {
 	raw, err := os.ReadFile(path)
 	if errors.Is(err, os.ErrNotExist) {
 		return nil, errNoMCPInventory
@@ -113,7 +113,7 @@ func loadMCPScopeInventory(path string, roles []string) (map[string]mcpScopeServ
 		return nil, fmt.Errorf("parse MCP inventory %s: %w", path, err)
 	}
 	known := map[string]bool{}
-	for _, role := range roles {
+	for _, role := range live {
 		known[role] = true
 	}
 	for _, name := range mcpScopeNames(top.Servers) {
@@ -121,7 +121,7 @@ func loadMCPScopeInventory(path string, roles []string) (map[string]mcpScopeServ
 			return nil, err
 		}
 		if profile := top.Servers[name].AOS.SeatProfile; profile != "" && !known[profile] {
-			return nil, fmt.Errorf("MCP server %q is the browser profile of %q, which is not a roster role", name, profile)
+			return nil, fmt.Errorf("MCP server %q is the browser profile of %q, which is not a live role (archived or unknown). Point its x-aos.seat_profile at a live role or remove it", name, profile)
 		}
 	}
 	return top.Servers, nil
@@ -328,26 +328,14 @@ func mcpScopeNames(servers map[string]mcpScopeServer) []string {
 	return names
 }
 
-// Full catalogue, archived roles included: seat_profile entries name archived roles
-// too, and aterm's live-only roles.json would refuse them. docs/aterm.md.
-func agentComposeRoleSlugs(ctx context.Context) ([]string, error) {
-	out, err := exec.CommandContext(ctx, "agent-compose", "catalog", "roles", "--json").Output()
+// liveRoleSlugs is roles.json, so an archived role is not one a seat_profile may name.
+// The fix for an inventory that still does is in its own source.
+func liveRoleSlugs() ([]string, error) {
+	document, err := roles.Load()
 	if err != nil {
-		return nil, fmt.Errorf("agent-compose catalog roles: %w", err)
+		return nil, err
 	}
-	var catalog struct {
-		Items []struct {
-			Slug string `json:"slug"`
-		} `json:"items"`
-	}
-	if err := json.Unmarshal(out, &catalog); err != nil {
-		return nil, fmt.Errorf("parse role catalog: %w", err)
-	}
-	roles := make([]string, 0, len(catalog.Items))
-	for _, item := range catalog.Items {
-		roles = append(roles, item.Slug)
-	}
-	return roles, nil
+	return document.Slugs(), nil
 }
 
 // nativeSpecMCPScope narrows the inventory at <home>/.mcporter/mcporter.json to
@@ -370,11 +358,11 @@ func nativeSpecMCPScope(ctx context.Context, spec nativeLaunchSpec, role, invent
 	default:
 		return mcpScopeLaunch{}, nil
 	}
-	roles, err := agentComposeRoleSlugs(ctx)
+	live, err := liveRoleSlugs()
 	if err != nil {
 		return mcpScopeLaunch{}, err
 	}
-	servers, err := loadMCPScopeInventory(filepath.Join(inventoryHome, ".mcporter", "mcporter.json"), roles)
+	servers, err := loadMCPScopeInventory(filepath.Join(inventoryHome, ".mcporter", "mcporter.json"), live)
 	if errors.Is(err, errNoMCPInventory) {
 		return mcpScopeLaunch{}, fmt.Errorf("mcp-scope refused the launch: %w; pass --mcp-config to launch with a scope of your own", err)
 	}

@@ -229,6 +229,16 @@ export interface Note {
   at: number;
 }
 
+/** A seat's request for a secret, which the daemon stores and never shows the seat. */
+export interface SecretAsk {
+  id: string;
+  session: string;
+  from: string;
+  path: string;
+  note: string;
+  at: number;
+}
+
 /** An unsent draft the daemon stashed out of a seat's box (COI-5489). */
 export interface StashedDraft {
   id: string;
@@ -333,6 +343,9 @@ export type HostEvent =
   // The daemon's whole set of notes, newest first.
   | { type: "notes"; notes: Note[] }
   | { type: "note_refused"; text: string }
+  | { type: "secret_ask"; ask: SecretAsk }
+  | { type: "secret_settled"; id: string }
+  | { type: "secret_refused"; id: string; text: string }
   // The daemon's whole stash, newest first.
   | { type: "drafts"; drafts: StashedDraft[] }
   | { type: "draft_refused"; text: string }
@@ -650,6 +663,9 @@ export interface HostConnection {
   mergeDismissals?(decisions: PageDecision[]): void;
   /** Puts one note away on the daemon, for every device (COI-5213). */
   dismissNote?(noteId: string): void;
+  /** Types a secret into a form, which the daemon stores and never echoes (COI-5710). */
+  answerSecret?(askId: string, value: string): void;
+  cancelSecret?(askId: string): void;
   /** Types a stashed draft back into its seat's box, unsent (`draft-stash`). */
   restoreDraft?(draftId: string): void;
   discardDraft?(draftId: string): void;

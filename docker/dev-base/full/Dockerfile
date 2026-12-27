@@ -11,9 +11,7 @@ FROM ${LANG_PYTHON_IMAGE} AS dev-base-lang-python-graft
 
 FROM ubuntu:24.04 AS dev-base-tool-builder
 ARG UMBRA_VERSION=0.324.0
-ARG AOS_VERSION=0.1094.0
-# aos-linux-arm64 stopped shipping after aos-v0.1079.0, so arm64 has its own pin.
-ARG AOS_VERSION_ARM64=0.1079.0
+ARG AOS_VERSION=0.1103.0
 # A release carries a guard tarball only when its inputs changed, so each arch has its own pin.
 ARG SEAT_GUARDS_RELEASE_AMD64=aos-v0.1011.0
 ARG SEAT_GUARDS_RELEASE_ARM64=aos-v0.1055.0
@@ -29,8 +27,6 @@ RUN set -eux; \
 RUN set -eux; \
     aos_asset="aos-linux-${TARGETARCH}"; \
     aos_base="https://github.com/coilyco/agentic-os/releases/download/aos-v${AOS_VERSION}"; \
-    if [ "${TARGETARCH}" = arm64 ]; then \
-      aos_base="https://github.com/coilyco/agentic-os/releases/download/aos-v${AOS_VERSION_ARM64}"; fi; \
     curl --retry 5 --retry-all-errors --retry-delay 2 -fsSL \
       "${aos_base}/${aos_asset}" -o "/tmp/${aos_asset}"; \
     curl --retry 5 --retry-all-errors --retry-delay 2 -fsSL \
@@ -54,7 +50,7 @@ COPY --from=aosguard-spec . /tmp/aosguard-spec
 COPY --from=aosguard-python . /tmp/aosguard-python/agentic_os
 COPY --from=fs-shims . /tmp/fs-shims
 # The git/rm/find/mv script guards and the released Go kube and ssh guard, into one dir
-# the final stage puts first on PATH. There is no gh guard: seats run the real gh (COI-3072).
+# a seat leads its PATH with. There is no gh guard: seats run the real gh (COI-3072).
 RUN set -eux; \
     mkdir -p /opt/agentic-os/shims; \
     sh /tmp/fs-shims/install.sh /opt/agentic-os/shims; \
@@ -85,7 +81,8 @@ RUN set -eux; \
 FROM ${BASE_IMAGE} AS dev-base-full
 ARG AGENT_COMPOSE_VERSION=2.225.0
 ARG CLAUDE_VERSION=2.1.346
-ARG MCPORTER_VERSION=0.12.3
+# Newest mcporter with engines.node admitting Node 22 (0.10.0 and later want >=24).
+ARG MCPORTER_VERSION=0.9.0
 ARG CODEX_VERSION=0.146.0
 ARG GOOSE_VERSION=1.63.0
 ARG OPENCODE_VERSION=1.18.12
@@ -196,12 +193,13 @@ RUN node --version && go version && dotnet --list-sdks && cargo --version && \
       cargo "+${pin}" fmt --version && \
       rustup target list --installed --toolchain "${pin}" | grep -qx wasm32-unknown-unknown; \
     done
-# Last on purpose: every RUN above needs the real git, rm and mv. ENV reaches
-# every process started from the image, not only interactive shells.
-ENV PATH=/opt/agentic-os/shims:${PATH}
-ENV CLAUDE_ENV_FILE=/opt/agentic-os/shims/claude-env.sh
+# The image PATH stays plain, so a docker run and a CI job get the real git, rm, find,
+# mv and aws. A seat leads its PATH with the shim directory (COI-5450).
 RUN set -eux; \
-    for t in git rm find mv kubectl helm ssh scp sftp; do test "$(command -v "$t")" = "/opt/agentic-os/shims/$t"; done; \
+    for t in git rm find mv aws; do case "$(command -v "$t")" in /opt/agentic-os/shims/*) exit 1;; esac; done; \
+    test -z "${CLAUDE_ENV_FILE:-}"; \
+    export PATH="/opt/agentic-os/shims:${PATH}"; \
+    for t in git rm find mv aws kubectl helm ssh scp sftp; do test "$(command -v "$t")" = "/opt/agentic-os/shims/$t"; done; \
     scratch="$(mktemp -d)"; cd "${scratch}"; \
     git init -q .; git config user.email a@b.invalid; git config user.name t; \
     echo x > f; git add f; \

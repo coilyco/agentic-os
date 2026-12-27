@@ -257,7 +257,8 @@ def main(argv):
             sys.stderr.write(
                 f"{tool}: refused by umbra fs guard, {path!r} is outside the session shadow "
                 "and the scratchpad (COI-2724). Work on a copy inside the shadow, or hand "
-                "the operation to Kai.\n"
+                "the operation to Kai. This is a PATH shim for rm, mv and find, not a floor: "
+                "cp, touch, tee and redirection are not checked.\n"
             )
             span("fs", "outside-shadow", tool)
             return 2

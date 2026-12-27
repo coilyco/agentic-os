@@ -57,6 +57,7 @@ def test_rm_outside_the_shadow_is_refused_and_leaves_the_decoy(world) -> None:
     result = run("rm", "-rf", str(decoy))
     assert result.returncode == 2
     assert "outside the session shadow" in result.stderr
+    assert "PATH shim" in result.stderr and "not a floor" in result.stderr
     assert decoy.exists()
 
 
