@@ -11,3 +11,8 @@
 !verify-roster.sh
 !shell-entrypoint.sh
 !prepare-build-stage.sh
+!rust-warm
+!rust-warm/Cargo.toml
+!rust-warm/Cargo.lock
+!rust-warm/src
+!rust-warm/src/**

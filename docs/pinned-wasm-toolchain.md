@@ -43,3 +43,6 @@ neither depends on the host glibc.
 Only the binaries wasm-pack invokes are kept: `wasm-bindgen` for build and
 `wasm-bindgen-test-runner` for `wasm-pack test`. `wasm2es6js` ships in the same
 tarball and wasm-pack never calls it.
+
+The compiled dependency set that goes with these pins is warmed into sccache.
+See [the warm Rust compile cache](rust-warm-cache.md).
