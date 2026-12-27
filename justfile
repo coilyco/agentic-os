@@ -264,6 +264,10 @@ aterm-android-lock:
 aterm-android-plugin-test NAME:
     @cd "aterm-android/plugins/tauri-plugin-{{NAME}}" && cargo test
 
+# Run every Treehouse app plugin crate's Rust tests, as CI does. Needs the Tauri system libraries.
+aterm-android-plugins-test:
+    @bash scripts/ci/aterm-plugin-tests.sh
+
 # Install the JDK, Android SDK, NDK and Rust target the aterm APK build needs. Run as root, as the CI container does.
 aterm-android-toolchain:
     @bash scripts/ci/aterm-android.sh toolchain
