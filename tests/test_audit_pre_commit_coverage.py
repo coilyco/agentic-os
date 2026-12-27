@@ -55,7 +55,7 @@ def test_referenced_hook_ids_still_counts_the_upstream_ref() -> None:
     audit = _load_script()
     config = """
 repos:
-  - repo: https://forgejo.coilysiren.me/coilyco-flight-deck/agentic-os
+  - repo: https://github.com/coilyco/agentic-os
     rev: aos-precommit-v0.92.0
     hooks:
       - id: code-comments

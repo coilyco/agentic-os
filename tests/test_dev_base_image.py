@@ -99,7 +99,7 @@ def test_the_retired_ward_binary_is_not_reinstalled() -> None:
     text = FULL_DOCKERFILE.read_text(encoding="utf-8")
 
     assert "/usr/local/bin/ward" not in text
-    assert "coilyco-flight-deck/ward" not in text
+    assert "coilyco/ward" not in text
 
 
 def test_common_verification_covers_the_composed_runtime_surface() -> None:
