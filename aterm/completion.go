@@ -26,11 +26,7 @@ func completeInvocation(ctx context.Context, deps commandDeps, cmd *cli.Command)
 	}
 	// Completion runs on a keystroke, so every failure here is silence. A shell
 	// that prints an error mid-word is worse than one offering nothing.
-	agentCompose, err := requireBinary(deps.lookPath, cmd.String("agent-compose-bin"))
-	if err != nil {
-		return
-	}
-	roster, err := loadRoster(ctx, deps, agentCompose)
+	roster, err := loadRoster(deps)
 	if err != nil {
 		return
 	}

@@ -38,7 +38,7 @@ import { Recheck } from "./recheck";
 import type { View } from "./mcp-apps";
 import type { SharedBrowser } from "./screencast";
 import { parseHostInput, startingHosts, storeSavedHosts } from "./saved-hosts";
-import type { Ask, AskOutcome, DeadSeat, Host, HostConnection, HostNode, LaunchState, Link, Note, Notify, PageDecision, PageViewCount, PeerMessage, ReloadState, ReplyReceipt, SeatArtifact, Session, StashedDraft } from "./protocol";
+import type { Ask, AskOutcome, DeadSeat, Host, HostConnection, HostNode, LaunchState, Link, Note, Notify, PageDecision, PageViewCount, PeerMessage, ReloadState, ReplyReceipt, SeatArtifact, SecretAsk, Session, StashedDraft } from "./protocol";
 import { seatsNeedingKai, type NeedsKai } from "./needs-kai";
 import type { StagedLine } from "./staged";
 import { closedWords, fullyIdle } from "./idle-close";
@@ -207,6 +207,9 @@ export const app = $state({
   notes: {} as Record<string, Note[]>,
   /** Why the last note dismissal did not land, in words. Cleared by the next try. */
   noteNotice: "",
+  /** The attached daemon's secret forms by id, and why a try was refused (COI-5710). */
+  secrets: {} as Record<string, SecretAsk>,
+  secretNotice: {} as Record<string, string>,
   /** Each daemon's stashed drafts, and why the last change to them was refused. */
   stash: {} as Record<string, StashedDraft[]>,
   stashNotice: "",
@@ -853,6 +856,8 @@ function hideLockedView(): void {
   sessionsIn = false;
   app.messages = [];
   app.asks = {};
+  app.secrets = {};
+  app.secretNotice = {};
   app.askOpen = {};
   app.askAt = {};
   app.artifacts = {};
@@ -890,6 +895,8 @@ function resetAttached(): void {
   sessionsIn = false;
   app.messages = [];
   app.asks = {};
+  app.secrets = {};
+  app.secretNotice = {};
   app.askOpen = {};
   app.askAt = {};
   app.artifacts = {};
@@ -1078,6 +1085,11 @@ function attach(host: Host, connection: HostConnection): void {
       app.noteNotice = "";
     }
     else if (event.type === "note_refused") app.noteNotice = event.text;
+    else if (event.type === "secret_ask") app.secrets[event.ask.id] = event.ask;
+    else if (event.type === "secret_settled") {
+      delete app.secrets[event.id];
+      delete app.secretNotice[event.id];
+    } else if (event.type === "secret_refused") app.secretNotice[event.id] = event.text;
     else if (event.type === "drafts") {
       app.stash[host.id] = event.drafts;
       app.stashNotice = "";
@@ -1200,6 +1212,10 @@ function attach(host: Host, connection: HostConnection): void {
       app.resume = null;
       // The new connection re-sends pending asks. The old ones belong to a dead daemon.
       app.asks = {};
+      app.secrets = {};
+      app.secretNotice = {};
+  app.secrets = {};
+  app.secretNotice = {};
       app.askOpen = {};
       app.askAt = {};
   app.askOpen = {};
@@ -2382,10 +2398,26 @@ export function attachedNotes(): Note[] {
   return (app.attachedHostId && app.notes[app.attachedHostId]) || [];
 }
 
+/** Hands a typed secret to the daemon. Nothing here keeps it past the card's field. */
+export function answerSecret(id: string, value: string): void {
+  delete app.secretNotice[id];
+  app.connection?.answerSecret?.(id, value);
+}
+
+export function cancelSecret(id: string): void {
+  delete app.secretNotice[id];
+  app.connection?.cancelSecret?.(id);
+}
+
 /** Puts one note away on the attached daemon, for every device. */
 export function dismissNote(id: string): void {
   app.noteNotice = "";
   app.connection?.dismissNote?.(id);
+}
+
+/** The attached daemon's secret forms, newest first. */
+export function attachedSecrets(): SecretAsk[] {
+  return Object.values(app.secrets).sort((a, b) => b.at - a.at);
 }
 
 /** The attached daemon's stashed drafts, newest first. Only it can act on them. */

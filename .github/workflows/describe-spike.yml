@@ -28,5 +28,5 @@ jobs:
         with:
           name: treehouse-describe-spike
           path: treehouse-describe-spike.apk
-          retention-days: 90
+          retention-days: 14
           if-no-files-found: error
