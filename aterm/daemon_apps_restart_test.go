@@ -9,6 +9,7 @@ import (
 	"strings"
 	"syscall"
 	"testing"
+	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
@@ -143,6 +144,8 @@ func TestViewsSurviveADaemonRestart(t *testing.T) {
 		t.Fatal(err)
 	}
 	after.frameOfType("view_closed")
+	// The holder applies view_drop on its own goroutine, after the daemon answers.
+	time.Sleep(300 * time.Millisecond)
 	rig.killDaemon(syscall.SIGKILL)
 	rig.startDaemon()
 	last := dialTest(t)
