@@ -1,9 +1,11 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
+	"io"
 	"maps"
 	"net"
 	"net/http"
@@ -75,6 +77,7 @@ type gatewayServer struct {
 	mu      sync.Mutex
 	up      *upstream
 	handler http.Handler
+	relay   *relay
 
 	// toolMu guards the tool cache alone, apart from mu, which is held across an
 	// upstream close that waits for the handlers that drop this cache.
@@ -83,24 +86,26 @@ type gatewayServer struct {
 	toolsLoaded bool
 }
 
-func (g *gatewayServer) ensure(_ context.Context) (*upstream, http.Handler, error) {
+// ensure returns the live upstream, starting it when needed. elicits says the
+// harness asking has declared elicitation, which only a start can pass on.
+func (g *gatewayServer) ensure(_ context.Context, elicits bool) (*upstream, http.Handler, *relay, error) {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	if g.up != nil && g.up.alive() {
-		return g.up, g.handler, nil
+		return g.up, g.handler, g.relay, nil
 	}
 	if g.up != nil {
 		g.up.close()
 		g.up = nil
 	}
-	r := &relay{logf: g.d.logf, toolsChanged: g.dropTools}
+	r := &relay{logf: g.d.logf, toolsChanged: g.dropTools, elicits: elicits}
 	up, err := openUpstream(g.spec, g.d.logf, r)
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
-	g.up, g.handler = up, g.proxyHandler(up, r)
+	g.up, g.handler, g.relay = up, g.proxyHandler(up, r), r
 	g.dropTools()
-	return g.up, g.handler, nil
+	return g.up, g.handler, g.relay, nil
 }
 
 func (g *gatewayServer) close() {
@@ -244,6 +249,9 @@ func (g *gatewayServer) callTool(ctx context.Context, cs *mcp.ClientSession, r *
 	if meta.ResourceURI != "" {
 		view = g.openView(ctx, cs, call.Name, meta.ResourceURI, call.Arguments)
 	}
+	if session != nil {
+		defer r.enter(session)()
+	}
 	callMeta := call.Meta
 	if token := call.GetProgressToken(); token != nil && session != nil {
 		upstreamToken, release := r.routeProgress(ctx, session, token)
@@ -347,7 +355,7 @@ func resourceUI(meta mcp.Meta) (*viewCSP, bool) {
 // fromView is a view's call back to its server: tools/call for a tool whose
 // visibility lists "app", or resources/read. It returns a view_result's JSON.
 func (g *gatewayServer) fromView(ctx context.Context, method string, params json.RawMessage) (json.RawMessage, error) {
-	up, _, err := g.ensure(ctx)
+	up, _, _, err := g.ensure(ctx, false)
 	if err != nil {
 		return nil, err
 	}
@@ -401,10 +409,43 @@ func (d *daemon) serveGateway(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "treehouse gateway: no such server for this session", http.StatusNotFound)
 		return
 	}
-	_, handler, err := g.ensure(r.Context())
+	_, handler, relay, err := g.ensure(r.Context(), harnessElicits(r))
 	if err != nil {
 		http.Error(w, "treehouse gateway: could not reach the server: "+err.Error(), http.StatusBadGateway)
 		return
 	}
+	if id := r.Header.Get("Mcp-Session-Id"); r.Method == http.MethodGet && id != "" {
+		var done func()
+		w, done = relay.watchStream(w, id)
+		defer done()
+	}
 	handler.ServeHTTP(w, r)
+}
+
+// harnessElicits reads the elicitation capability off a first request: an initialize,
+// or a discover carrying it under `_meta`. The body is put back whole for the SDK.
+func harnessElicits(r *http.Request) bool {
+	if r.Method != http.MethodPost || r.Header.Get("Mcp-Session-Id") != "" {
+		return false
+	}
+	head, _ := io.ReadAll(io.LimitReader(r.Body, 1<<20))
+	r.Body = struct {
+		io.Reader
+		io.Closer
+	}{io.MultiReader(bytes.NewReader(head), r.Body), r.Body}
+	type capabilities struct {
+		Elicitation *json.RawMessage `json:"elicitation"`
+	}
+	var message struct {
+		Params struct {
+			Capabilities capabilities `json:"capabilities"`
+			Meta         struct {
+				Capabilities capabilities `json:"io.modelcontextprotocol/clientCapabilities"`
+			} `json:"_meta"`
+		} `json:"params"`
+	}
+	if json.Unmarshal(head, &message) != nil {
+		return false
+	}
+	return message.Params.Capabilities.Elicitation != nil || message.Params.Meta.Capabilities.Elicitation != nil
 }
