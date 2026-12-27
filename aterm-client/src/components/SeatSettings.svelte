@@ -5,6 +5,7 @@
   import FeedbackEntry from "./FeedbackEntry.svelte";
   import Icon from "./Icon.svelte";
   import PinSeat from "./PinSeat.svelte";
+  import PlainTerminal from "./PlainTerminal.svelte";
   import ReloadSeat from "./ReloadSeat.svelte";
   import SeatInfo from "./SeatInfo.svelte";
   import SeatTimers from "./SeatTimers.svelte";
@@ -85,6 +86,7 @@
 
 {#snippet rows()}
   <ViewChoice labelled onpicked={picked} />
+  <PlainTerminal onpicked={picked} />
   <PinSeat {session} />
   <DuplicateSeat {session} />
   <ReloadSeat {session} />

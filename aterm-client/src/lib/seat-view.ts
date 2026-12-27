@@ -99,3 +99,28 @@ export function choiceOf(view: SeatView, screen: boolean, wrapping: boolean): Vi
   if (screen || view.raw) return wrapping ? "raw-wrapped" : "raw-unwrapped";
   return view.level;
 }
+
+const PLAIN_KEY = "aterm.seat-plain.v1";
+
+/** The seat shows its own screen with no cards over it, on this device (COI-2839). */
+export function loadPlain(session: string): boolean {
+  return readPlain().includes(session);
+}
+
+export function storePlain(session: string, on: boolean): void {
+  const rest = readPlain().filter((name) => name !== session);
+  try {
+    localStorage.setItem(PLAIN_KEY, JSON.stringify((on ? [...rest, session] : rest).slice(-KEEP)));
+  } catch {
+    // Storage can be off (a private window). The choice holds until reload.
+  }
+}
+
+function readPlain(): string[] {
+  try {
+    const stored: unknown = JSON.parse(localStorage.getItem(PLAIN_KEY) ?? "[]");
+    return Array.isArray(stored) ? stored.filter((name): name is string => typeof name === "string") : [];
+  } catch {
+    return [];
+  }
+}
