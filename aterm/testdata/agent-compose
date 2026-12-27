@@ -1,14 +1,11 @@
 #!/bin/sh
 # Stub Agent Compose for aterm tests and the release smoke check. It answers the
-# two read-only queries aterm makes, and makes `launch` a visible no-op.
+# overlay read aterm makes, and makes `launch` a visible no-op.
 set -eu
 
 fixture_dir=$(CDPATH= cd -- "$(dirname "$0")" && pwd)
 
 case "${1:-}" in
-    catalog)
-        cat "$fixture_dir/roster.json"
-        ;;
     overlay)
         role=""
         seat=""

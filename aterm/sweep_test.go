@@ -4,6 +4,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/coilyco/agentic-os/aos-cli/roles"
 )
 
 func TestSweepListsOpenRecordsWhoseOwnerSeatIsGone(t *testing.T) {
@@ -26,7 +28,7 @@ func TestSweepListsOpenRecordsWhoseOwnerSeatIsGone(t *testing.T) {
 		{ID: "COI-8", State: "In Progress", Title: "ended on another host", Texts: []string{"Dispatch from dev-advocate-calm-panda@kai-server"}},
 		{ID: "COI-9", State: "In Progress", Title: "not a seat shape", Texts: []string{"prod-director-notes-for-review-today"}},
 	}
-	got := orphanedRecords(records, known, []registryRole{{Slug: "dev-advocate"}, {Slug: "prod-director"}}, live)
+	got := orphanedRecords(records, known, []roles.Role{{Slug: "dev-advocate"}, {Slug: "prod-director"}}, live)
 	var ids []string
 	for _, o := range got {
 		ids = append(ids, o.ID+"="+o.Owner)

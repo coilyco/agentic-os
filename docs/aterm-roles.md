@@ -1,5 +1,11 @@
 # Role list
 
-Only the name registry moved off the catalogue. `aterm/roles.json` holds slug, display name and color. Each role's seats (harness, name, pronouns, tier), identity name, purpose and `pinned_by_default` still come from `agent-compose catalog roles --json`, because they feed the picker, `--list`, seat naming and the daemon, and the launch profiles disagree with the catalogue for `sysadmin-access` and `prod-manager`. The catalogue's `personalities` and `archived` are no longer carried, and `aos-cli/native_mcp_scope.go` still reads the full catalogue because the host MCP inventory names archived roles in `seat_profile`. These go when launch leaves agent-compose.
+`aos-cli/roles/roles.json` is the one list of live roles, read by `aos-cli/roles` (`roles.Load`) and by nothing else. It holds the document-level `identity_adjectives` and, per role, the slug, display name, color, purpose, identity (name, pronouns), `pinned_by_default` and every seat (key, harness, name, pronouns, tier). A seat keeps its harness whether or not `agent-compose launch` can start it, and the launcher filters to the native ones.
+
+- **Readers** - the picker, `--list`, the named-launch seat check, seat naming, bundles, the daemon's pin flag and the `seat_profile` check in `aos-cli/native_mcp_scope.go` all load it through that package. No aos process runs `agent-compose catalog roles`.
+- **Why it lives in aos-cli** - aterm imports aos-cli, so aos-cli cannot import aterm, and `go:embed` cannot reach outside its package directory.
+- **Why one file** - the fields are read together per role, and a second file would need a join that can only fail.
+- **Seeded once** - from `agent-compose catalog roles --json` on 2026-12-27, live roles only. Edit the file from here on. Where the catalogue and `.agents/harness-launch-profiles.yaml` disagreed (`sysadmin-access`, `prod-manager`), the catalogue's seats were kept, because seats launch on them.
+- **Archived roles** - `analyst`, `psych` and `reporter` are not listed. A `seat_profile` naming one is refused, so the host MCP inventory has to drop it in its own source.
 
 See [aterm](aterm.md).
