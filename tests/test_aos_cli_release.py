@@ -119,6 +119,8 @@ def test_packaging_covers_every_release_binary(tmp_path: Path) -> None:
     macos = formula.split("on_macos do", 1)[1].split("on_linux do", 1)[0]
     assert "depends_on arch: :arm64" in macos
     assert "on_arm" not in macos and "on_intel" not in macos
+    # Linux arm64 retired (COI-1978): the formula names no arm Linux asset.
+    assert "on_arm" not in formula and "linux-arm64" not in formula
     for program in RELEASE_BINARIES[1:]:
         assert f'resource("{program}")' in formula
 
