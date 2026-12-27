@@ -10,6 +10,8 @@ import { ImageReadRefused } from "./sent-images";
 import { MOCK_FILES } from "./fixtures/mock-media";
 import { mediaRefusal } from "./media";
 import type { PreviewChannel } from "./link-preview";
+import { demoLinear, mockLinearChannel } from "../testing/mock-linear";
+import type { LinearChannel } from "./linear";
 import type { Ask, ContextReading, DeadSeat, DiscordChannel, HostConnection, FeedbackChannel, HostEvent, FileChannel, ImageChannel, LinkedSeat, MachineKindChannel, MediaChannel, PeerMessage, Session, TerminalChannel, TranscriptChannel } from "./protocol";
 import type { TranscriptItem } from "./transcript";
 import type { MachineKind } from "./machine-kind";
@@ -400,6 +402,12 @@ export class MockHost implements HostConnection {
   }
 
   readonly operatorLogins = mockLogins(typeof location === "undefined" ? "" : location.search, (event) => this.emit(event));
+
+  /** Opt in with `?linear`, so no other mock screen or golden changes. */
+  readonly linear: LinearChannel | undefined = (() => {
+    const demo = demoLinear(typeof location === "undefined" ? "" : location.search);
+    return demo ? mockLinearChannel(demo) : undefined;
+  })();
 
   /** One page with a picture, so a card has something to draw. */
   readonly previews: PreviewChannel = {
