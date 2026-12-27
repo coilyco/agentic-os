@@ -82,8 +82,8 @@ func (d *daemon) pairedTerminal(seat string) *ptySession {
 	return paired[0]
 }
 
-// readableTerminal is the terminal a status names: `terminal` for the one beside the
-// calling seat, or its name. Nil with no error means the target is no terminal.
+// readableTerminal is the terminal beside the calling seat that a status names, as
+// `terminal` or by name. Nil with no error means the target is no terminal.
 func (d *daemon) readableTerminal(message frame) (*ptySession, error) {
 	caller := d.byToken(message.Token)
 	target := strings.TrimSpace(message.Target)
@@ -97,7 +97,10 @@ func (d *daemon) readableTerminal(message frame) (*ptySession, error) {
 		return nil, withExit(exitUsage, fmt.Errorf("no terminal is open beside %s. `treehouse stage` opens one", caller.name))
 	}
 	s := d.terminal(target)
-	if s != nil && caller != nil && d.pairedTerminal(caller.name) != s {
+	if caller == nil {
+		return nil, nil
+	}
+	if s != nil && d.pairedTerminal(caller.name) != s {
 		return nil, withExit(exitUsage, fmt.Errorf("%s is not beside %s, and a seat reads only the terminal beside it", s.name, caller.name))
 	}
 	return s, nil
