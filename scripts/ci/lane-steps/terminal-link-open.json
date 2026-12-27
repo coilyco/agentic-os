@@ -1,0 +1,217 @@
+{
+  "name": "a link in terminal output opens in the system browser, wrapped or not, and the card says so when it cannot (COI-3520)",
+  "start": "seat",
+  "steps": [
+    {
+      "op": "fill",
+      "selector": "#composer-input",
+      "text": "docs https://example.com/terminal-link and the long one https://example.org/a/very/long/path/that/wraps/across/more/than/one/wraps/across.html"
+    },
+    {
+      "op": "tap",
+      "selector": "form.composer button.primary"
+    },
+    {
+      "op": "wait",
+      "pattern": "terminal-link",
+      "timeout": 30
+    },
+    {
+      "op": "keyboard",
+      "action": "close"
+    },
+    {
+      "op": "shot",
+      "name": "echoed-links"
+    },
+    {
+      "op": "eval",
+      "js": "(()=>{const rows=[...document.querySelectorAll('.xterm-rows > div')];const find=(n)=>{for(const row of rows){const w=document.createTreeWalker(row,NodeFilter.SHOW_TEXT);let t;while((t=w.nextNode())){const i=t.data.indexOf(n);if(i>=0){const r=document.createRange();r.setStart(t,i+2);r.setEnd(t,i+Math.min(n.length,6));const b=r.getBoundingClientRect();return b}}}return null};const b=find(\"example.com/terminal-link\");if(!b)return 'none';const d=window.devicePixelRatio;window.__x=Math.round((b.x+b.width/2)*d);window.__y=Math.round((b.y+b.height/2)*d);return window.__x+' '+window.__y})()",
+      "save": "short",
+      "expect": "^\\d+ \\d+$"
+    },
+    {
+      "op": "eval",
+      "js": "String(window.__x)",
+      "save": "shortx"
+    },
+    {
+      "op": "eval",
+      "js": "String(window.__y)",
+      "save": "shorty"
+    },
+    {
+      "op": "adb",
+      "args": [
+        "shell",
+        "input",
+        "tap",
+        "$shortx",
+        "$shorty"
+      ]
+    },
+    {
+      "op": "sleep",
+      "seconds": 4
+    },
+    {
+      "op": "adb",
+      "args": [
+        "shell",
+        "dumpsys window | grep -m1 mCurrentFocus"
+      ]
+    },
+    {
+      "op": "ui-dump",
+      "name": "after-short-link"
+    },
+    {
+      "op": "shot",
+      "name": "short-link-opened"
+    },
+    {
+      "op": "adb",
+      "args": [
+        "shell",
+        "input",
+        "keyevent",
+        "4"
+      ]
+    },
+    {
+      "op": "sleep",
+      "seconds": 2
+    },
+    {
+      "op": "launch"
+    },
+    {
+      "op": "sleep",
+      "seconds": 3
+    },
+    {
+      "op": "eval",
+      "js": "(()=>{const rows=[...document.querySelectorAll('.xterm-rows > div')];const find=(n)=>{for(const row of rows){const w=document.createTreeWalker(row,NodeFilter.SHOW_TEXT);let t;while((t=w.nextNode())){const i=t.data.indexOf(n);if(i>=0){const r=document.createRange();r.setStart(t,i+2);r.setEnd(t,i+Math.min(n.length,6));const b=r.getBoundingClientRect();return b}}}return null};const b=find(\"wraps/across\");if(!b)return 'none';const d=window.devicePixelRatio;window.__x=Math.round((b.x+b.width/2)*d);window.__y=Math.round((b.y+b.height/2)*d);return window.__x+' '+window.__y})()",
+      "save": "wrapped",
+      "expect": "^\\d+ \\d+$"
+    },
+    {
+      "op": "eval",
+      "js": "String(window.__x)",
+      "save": "wrappedx"
+    },
+    {
+      "op": "eval",
+      "js": "String(window.__y)",
+      "save": "wrappedy"
+    },
+    {
+      "op": "adb",
+      "args": [
+        "shell",
+        "input",
+        "tap",
+        "$wrappedx",
+        "$wrappedy"
+      ]
+    },
+    {
+      "op": "sleep",
+      "seconds": 4
+    },
+    {
+      "op": "adb",
+      "args": [
+        "shell",
+        "dumpsys window | grep -m1 mCurrentFocus"
+      ]
+    },
+    {
+      "op": "ui-dump",
+      "name": "after-wrapped-link"
+    },
+    {
+      "op": "shot",
+      "name": "wrapped-link-opened"
+    },
+    {
+      "op": "adb",
+      "args": [
+        "shell",
+        "input",
+        "keyevent",
+        "4"
+      ]
+    },
+    {
+      "op": "sleep",
+      "seconds": 2
+    },
+    {
+      "op": "launch"
+    },
+    {
+      "op": "sleep",
+      "seconds": 3
+    },
+    {
+      "op": "adb",
+      "args": [
+        "shell",
+        "pm",
+        "disable-user",
+        "--user",
+        "0",
+        "com.android.chrome"
+      ]
+    },
+    {
+      "op": "eval",
+      "js": "(()=>{const rows=[...document.querySelectorAll('.xterm-rows > div')];const find=(n)=>{for(const row of rows){const w=document.createTreeWalker(row,NodeFilter.SHOW_TEXT);let t;while((t=w.nextNode())){const i=t.data.indexOf(n);if(i>=0){const r=document.createRange();r.setStart(t,i+2);r.setEnd(t,i+Math.min(n.length,6));const b=r.getBoundingClientRect();return b}}}return null};const b=find(\"example.com/terminal-link\");if(!b)return 'none';const d=window.devicePixelRatio;window.__x=Math.round((b.x+b.width/2)*d);window.__y=Math.round((b.y+b.height/2)*d);return window.__x+' '+window.__y})()",
+      "save": "again",
+      "expect": "^\\d+ \\d+$"
+    },
+    {
+      "op": "eval",
+      "js": "String(window.__x)",
+      "save": "againx"
+    },
+    {
+      "op": "eval",
+      "js": "String(window.__y)",
+      "save": "againy"
+    },
+    {
+      "op": "adb",
+      "args": [
+        "shell",
+        "input",
+        "tap",
+        "$againx",
+        "$againy"
+      ]
+    },
+    {
+      "op": "sleep",
+      "seconds": 3
+    },
+    {
+      "op": "wait",
+      "pattern": "did not open in the browser",
+      "timeout": 20
+    },
+    {
+      "op": "shot",
+      "name": "cannot-open"
+    },
+    {
+      "op": "adb",
+      "args": [
+        "shell",
+        "pm",
+        "enable",
+        "com.android.chrome"
+      ]
+    }
+  ]
+}
