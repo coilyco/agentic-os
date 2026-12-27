@@ -1,0 +1,32 @@
+# dev-base keeps a plain PATH, and a seat shell leads with the guards (COI-5450).
+# Dispatch only, since the job pulls the full image.
+name: dev-base-shims-proof
+
+on:
+  workflow_dispatch:
+    inputs:
+      image:
+        description: The dev-base image to check
+        default: ghcr.io/coilyco/agentic-os:release
+
+permissions:
+  contents: read
+  packages: read
+
+jobs:
+  shims:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      IMAGE: ${{ inputs.image }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Log in to ghcr with the job token
+        env:
+          TOKEN: ${{ github.token }}
+          ACTOR: ${{ github.actor }}
+        run: printf '%s' "$TOKEN" | docker login ghcr.io -u "$ACTOR" --password-stdin
+      - name: A plain run holds the real tools
+        run: bash scripts/ci/dev-base-shims-proof.sh plain
+      - name: A seat shell leads with the guards
+        run: bash scripts/ci/dev-base-shims-proof.sh seat
