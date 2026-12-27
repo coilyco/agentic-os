@@ -126,6 +126,7 @@ type daemon struct {
 	seen    map[string]map[string]string
 	retired map[string]time.Time
 	asks    map[string]*pendingAsk
+	secrets secretBook
 	// asksPath is where pending questions are kept, empty for in memory only.
 	asksMu    sync.Mutex
 	asksPath  string
@@ -870,7 +871,7 @@ func (d *daemon) serveConn(c *conn, peer peerStanding) {
 		return
 	}
 	defer d.unlink(cl)
-	welcome := frame{Type: "welcome", Format: daemonFormat, DaemonID: d.daemonID(), Node: d.node, Contained: d.contained, Version: version, PID: os.Getpid(), Features: []string{transcriptFeature, transcriptSearchFeature, transcriptSearchAllFeature, sendNewFeature, sendWaitFeature, sendIdleFeature, sendAlertFeature, sendInterruptFeature, sendOutcomeFeature, closeFeature, closeSelfFeature, holdFeature, statusFeature, meshStatusFeature, clearFeature, dropFeature, queueFeature, redirectFeature, contextFeature, claimFeature, typingGuardFeature, passkeyFeature, passkeyCheckFeature, approvalFeature, sessionsDeltaFeature, pingFeature, terminalsFeature, terminalLabelFeature, openURLFeature, artifactsFeature, artifactFocusFeature, mcpAppsFeature, inboxFeature, durableMailFeature, ptySizeFeature, deviceKeyFeature, githubTokenFeature, connLogFeature, githubWorkflowsFeature, askRelayFeature, askPendingFeature, stageFeature, composeFeature, inputIDFeature, stateAgeFeature, lastReplyFeature, activityFeature, backgroundFeature, closeUnpushedFeature, reopenFeature, dismissFeature, reloadFeature, originFeature, notifyFeature, hostKindFeature, hostKeepFeature, hostNameFeature, pinsFeature, pageDismissalsFeature, notesFeature, noticesFeature, harnessFeature, placementFeature, loginFeature, sessionSizeFeature, timersFeature, watchesFeature, widgetsFeature, seatFilesFeature, pageReadFeature, draftStashFeature, pageViewsFeature, ackFeature, menusFeature}, HostKind: string(d.hostKind()), Placement: d.placementPointer(), SeatLimit: d.seatLimit}
+	welcome := frame{Type: "welcome", Format: daemonFormat, DaemonID: d.daemonID(), Node: d.node, Contained: d.contained, Version: version, PID: os.Getpid(), Features: []string{transcriptFeature, transcriptSearchFeature, transcriptSearchAllFeature, sendNewFeature, sendWaitFeature, sendIdleFeature, sendAlertFeature, sendInterruptFeature, sendOutcomeFeature, closeFeature, closeSelfFeature, holdFeature, statusFeature, meshStatusFeature, clearFeature, dropFeature, queueFeature, redirectFeature, contextFeature, claimFeature, typingGuardFeature, passkeyFeature, passkeyCheckFeature, approvalFeature, sessionsDeltaFeature, pingFeature, terminalsFeature, terminalLabelFeature, openURLFeature, artifactsFeature, artifactFocusFeature, mcpAppsFeature, inboxFeature, durableMailFeature, ptySizeFeature, deviceKeyFeature, githubTokenFeature, connLogFeature, githubWorkflowsFeature, askRelayFeature, askPendingFeature, stageFeature, composeFeature, inputIDFeature, stateAgeFeature, lastReplyFeature, activityFeature, backgroundFeature, closeUnpushedFeature, reopenFeature, dismissFeature, reloadFeature, originFeature, notifyFeature, hostKindFeature, hostKeepFeature, hostNameFeature, pinsFeature, pageDismissalsFeature, notesFeature, noticesFeature, harnessFeature, placementFeature, loginFeature, sessionSizeFeature, timersFeature, watchesFeature, widgetsFeature, seatFilesFeature, pageReadFeature, draftStashFeature, pageViewsFeature, ackFeature, menusFeature, secretFormFeature}, HostKind: string(d.hostKind()), Placement: d.placementPointer(), SeatLimit: d.seatLimit}
 	if d.hostKind() == hostDurable {
 		welcome.Features = append(welcome.Features, pageStoreFeature, pageReplyFeature, typedPageFeature)
 	}
@@ -1371,6 +1372,11 @@ func (d *daemon) handle(cl *client, message frame) error {
 				return err
 			}
 		}
+		for _, ask := range d.secrets.list() {
+			if err := cl.c.write(frame{Type: "secret_ask", SecretAsk: &ask}); err != nil {
+				return err
+			}
+		}
 		if waiting := d.users.PendingApprovals(); cl.web && len(waiting) > 0 {
 			return cl.c.write(frame{Type: "approvals", Approvals: waiting})
 		}
@@ -1397,6 +1403,10 @@ func (d *daemon) handle(cl *client, message frame) error {
 		return d.viewCall(cl, message)
 	case "view_close":
 		return d.closeView(cl, message)
+	case "secret_ask":
+		return d.secretAskFrame(cl, message)
+	case "secret_answer", "secret_cancel":
+		return d.secretAnswer(cl, message)
 	case "ask":
 		return d.ask(cl, message)
 	case "answer":

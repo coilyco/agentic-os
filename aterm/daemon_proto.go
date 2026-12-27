@@ -335,6 +335,11 @@ type frame struct {
 	Challenge string `json:"challenge,omitempty"`
 	PublicKey string `json:"public_key,omitempty"`
 	KeyID     string `json:"key_id,omitempty"`
+	// SecretPath is where a secret form's value is stored. Secret is the typed value, set on
+	// one secret_answer from a client and on no frame the daemon sends (COI-5710).
+	SecretPath string     `json:"secret_path,omitempty"`
+	Secret     string     `json:"secret,omitempty"`
+	SecretAsk  *secretAsk `json:"secret_ask,omitempty"`
 	// Passkeys is the reply to passkey_list.
 	Passkeys    []passkeyEntry  `json:"passkeys,omitempty"`
 	Signature   string          `json:"signature,omitempty"`
