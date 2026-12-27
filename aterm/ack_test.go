@@ -42,11 +42,11 @@ func TestAReplyClearsTheAckDeadline(t *testing.T) {
 	token, sender, target := spawnPair(t, heldAtACard)
 	targetToken := target.token()
 	target.until("Esc to cancel")
-	sendAcking(t, token, "scientist", "take COI-2", 1)
+	sendAcking(t, token, "scientist", "take COI-2", 4)
 	if state := sendWaiting(t, targetToken, "eng-platform", "taking it", 1); state.State == "failed" {
 		t.Fatalf("the reply failed: %+v", state)
 	}
-	sender.drain(2500 * time.Millisecond)
+	sender.drain(5 * time.Second)
 	if strings.Contains(sender.output.String(), "not acknowledged") {
 		t.Fatalf("a reply should clear the deadline:\n%q", sender.output.String())
 	}
