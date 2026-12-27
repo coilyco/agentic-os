@@ -82,4 +82,16 @@ class ShareRulesTest {
         assertEquals("A page\nhttps://example.com", ShareRules.sharedText("https://example.com", "A page"))
         assertEquals("A page https://example.com", ShareRules.sharedText("A page https://example.com", "A page"))
     }
+
+    @Test
+    fun aPickedItemIsReadOnlyWhenItIsOneOfTheFourPicturesTheHostTakes() {
+        assertNull(ShareRules.pickReason(0, "image/png", 1_000))
+        assertNull(ShareRules.pickReason(3, "image/WEBP", null))
+        assertEquals(ShareRules.NOT_IMAGE, ShareRules.pickReason(0, "image/heic", 1_000))
+        assertEquals(ShareRules.NOT_IMAGE, ShareRules.pickReason(1, "video/mp4", 1_000))
+        assertEquals(ShareRules.NOT_IMAGE, ShareRules.pickReason(0, null, 1_000))
+        // The fifth pick is left out whatever it is. A picture past the cap is too big.
+        assertEquals(ShareRules.TOO_MANY, ShareRules.pickReason(ShareRules.MAX_PICKS, "image/png", 1))
+        assertEquals(ShareRules.TOO_BIG, ShareRules.pickReason(0, "image/png", ShareRules.PICK_MAX_BYTES + 1))
+    }
 }

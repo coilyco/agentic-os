@@ -80,3 +80,54 @@ func TestALongScreenKeepsItsEndInTheReason(t *testing.T) {
 		t.Fatalf("a seat closed on purpose = %q", got)
 	}
 }
+
+// laterDyingSeat gives its last words after the sender has stopped listening.
+const laterDyingSeat = `sleep 1.5; ` + dyingSeat
+
+// launchFromPastingSender sends a launch from a seat that takes pastes, with the
+// new seat running script, and returns the sender's client and the answer it heard.
+func launchFromPastingSender(t *testing.T, listen time.Duration, script string) (*testClient, peerMessage) {
+	t.Helper()
+	testDaemon(t)
+	sender := dialTest(t)
+	sender.spawn("eng-platform-beetle-ox", "eng-platform", "Beetle-Ox",
+		`echo TOKEN=$ATERM_SESSION_TOKEN; printf 'READY\033[?2004h\n'; cat`)
+	sender.until("READY")
+	t.Setenv(sessionTokenEnv, sender.token())
+	t.Setenv(defaultWorkingEnvVar, t.TempDir())
+	earlierOpen, earlierWait := openRole, launchOutcomeWait
+	t.Cleanup(func() { openRole, launchOutcomeWait = earlierOpen, earlierWait })
+	launchOutcomeWait = listen
+	openRole = func(role, _ string) error {
+		dialTest(t).spawnSeat("scientist-evie-cd12", role, "Evie", "goose", script)
+		return nil
+	}
+	state, err := sendMessage("scientist", "hello", sendOptions{Launch: true})
+	if err != nil {
+		t.Fatalf("sendMessage: %v", err)
+	}
+	return sender, state
+}
+
+// COI-2274: a seat that dies after the send call gave up listening is typed to its
+// sender, who held only "queued" and had the failure in an inbox it was not reading.
+func TestALaunchedSeatThatDiesAfterTheSendStoppedListeningIsTypedToItsSender(t *testing.T) {
+	sender, state := launchFromPastingSender(t, 300*time.Millisecond, laterDyingSeat)
+	if finalState(state.State) {
+		t.Fatalf("state = %+v, want the send to give up before the seat died", state)
+	}
+	sender.untilMatch("the failure typed to the sender", func(output string) bool {
+		return strings.Contains(spoken(output), spoken("to scientist-evie-cd12: failed: scientist-evie-cd12 exited 1 before taking it"))
+	})
+}
+
+// A seat that dies while the send call still listens fails that call, so the sender
+// is not also typed the same failure.
+func TestALaunchedSeatThatDiesWhileTheSendListensIsNotTypedToItsSenderToo(t *testing.T) {
+	sender, state := launchFromPastingSender(t, 30*time.Second, dyingSeat)
+	wantRefusal(t, state, "scientist-evie-cd12")
+	sender.drain(2 * time.Second)
+	if strings.Contains(sender.output.String(), "before taking it") {
+		t.Fatalf("the sender was typed a failure its own send reported: %q", sender.output.String())
+	}
+}

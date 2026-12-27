@@ -8,7 +8,7 @@ import (
 
 const fixture = `{"format":"aos.roles.v2","identity_adjectives":["Calm","Keen"],"roles":[
 	{"slug":"b-role","display_name":"B Role","color":"#0a0b0c","purpose":"Does b.",
-	 "identity":{"name":"Otter","pronouns":"they"},"pinned_by_default":true,
+	 "identity":{"name":"Otter","pronouns":"they"},"pinned_by_default":true,"opens_on":"terminal",
 	 "seats":[{"key":"claude","harness":"claude","name":"Otter","pronouns":"they","tier":"frontier"},
 	          {"key":"holmesgpt","harness":"holmesgpt","name":"Otter"}]},
 	{"slug":"a-role","display_name":"A Role","color":"#FFEEDD","purpose":"Does a.",
@@ -23,7 +23,7 @@ func TestParseKeepsFileOrderAndEveryField(t *testing.T) {
 		t.Fatalf("slugs = %v, want file order", got)
 	}
 	role := document.Roles[0]
-	if !role.PinnedByDefault || role.Identity.Pronouns != "they" || role.Purpose != "Does b." {
+	if !role.PinnedByDefault || role.Identity.Pronouns != "they" || role.Purpose != "Does b." || role.OpensOn != "terminal" || document.Roles[1].OpensOn != "" {
 		t.Fatalf("role = %+v, lost a role field", role)
 	}
 	want := []Seat{
@@ -54,6 +54,7 @@ func TestParseRejectsWhatItCannotUse(t *testing.T) {
 		"no identity":        {strings.Replace(role(`"seats":[]`), `"name":"X"`, `"name":""`, 1), "identity name"},
 		"seat without key":   {role(`"seats":[{"harness":"claude","name":"X"}]`), "seat with no key"},
 		"duplicate seat":     {role(`"seats":[{"key":"c","harness":"claude","name":"X"},{"key":"c","harness":"codex","name":"X"}]`), "twice"},
+		"unknown tab":        {role(`"seats":[],"opens_on":"files"`), "opens_on"},
 		"extra role field":   {role(`"seats":[],"skill":"role-a"`), "decode"},
 		"two word adjective": {strings.Replace(role(`"seats":[]`), `"roles"`, `"identity_adjectives":["Very Calm"],"roles"`, 1), "one word"},
 	}

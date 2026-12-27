@@ -39,6 +39,7 @@
     },
     {
       "slug": "sysadmin-senior",
+      "opens_on": "terminal",
       "display_name": "Senior Sysadmin",
       "purpose": "Operate the real hosted systems and release surfaces.",
       "favorite_color": "#0d9c92",
@@ -110,6 +111,7 @@
     },
     {
       "slug": "frontend-eng",
+      "opens_on": "browser",
       "display_name": "Frontend Engineer",
       "purpose": "Shape and build the surfaces a person navigates.",
       "favorite_color": "#ee7eea",
@@ -177,6 +179,7 @@
     },
     {
       "slug": "prod-director",
+      "opens_on": "messages",
       "display_name": "Portfolio Director",
       "purpose": "Decide what the portfolio does next, and carry each decision to its gate.",
       "favorite_color": "#da656f",

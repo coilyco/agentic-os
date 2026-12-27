@@ -163,6 +163,8 @@ type daemon struct {
 	// published is the seat that published each page, by page id, guarded by publishedMu.
 	publishedMu sync.Mutex
 	published   map[string]publishedPage
+	// shareWatch tells a seat how its public link requests ended (COI-5733).
+	shareWatch shareWatcher
 	// views counts each page opened by a person here, by page id, guarded by viewsMu.
 	viewsMu    sync.Mutex
 	viewCounts map[string]pageViews
@@ -218,6 +220,8 @@ type daemon struct {
 	// idleClients are the unlocked remote devices the idle sweep watches, guarded by mu.
 	idleClients map[*client]struct{}
 	idleLimit   time.Duration
+	// loopbackUnlock makes a browser on this host unlock before it types. COI-3569.
+	loopbackUnlock bool
 	// pushMu orders roster pushes, so a delta never overtakes the one before it.
 	pushMu     sync.Mutex
 	conns      int
@@ -370,6 +374,8 @@ type daemonOptions struct {
 	ResumeUntilClose bool
 	// IdleLock is how long a remote device stays unlocked with no action, 0 for no limit.
 	IdleLock time.Duration
+	// LoopbackUnlock asks a browser on this host for an unlock before it types.
+	LoopbackUnlock bool
 	// DraftStashAfter stashes a draft left untouched this long, 0 for never (COI-5489).
 	DraftStashAfter time.Duration
 	// SeatLimit is the most live seats this host runs, 0 for no limit (COI-4110).
@@ -617,6 +623,7 @@ func runDaemon(options daemonOptions, stderr io.Writer) error {
 	d.seatLimit, d.seatRoles = options.SeatLimit, options.SeatRoles
 	d.hostAliases = options.HostAliases
 	d.idleLimit = options.IdleLock
+	d.loopbackUnlock = options.LoopbackUnlock
 	d.draftAfter = options.DraftStashAfter
 	d.seatEnv = options.SeatEnv
 	d.guardShims = options.GuardShims
@@ -1125,6 +1132,8 @@ func (d *daemon) handle(cl *client, message frame) error {
 		return d.pagePublish(cl, message)
 	case "page_list", "page_remove":
 		return d.pageCall(cl, message)
+	case "page_unshare":
+		return d.pageUnshare(cl, message)
 	case "page_pin", "page_unpin":
 		return d.pagePin(cl, message)
 	case "page_view":
@@ -2162,12 +2171,21 @@ func (d *daemon) typingRefusalVia(cl *client, message string, under func(pid int
 		return withReason(reasonPasskeyRequired, errors.New("unlock this device with its passkey or device key before it types"))
 	}
 	if !clientUnder(cl, under) {
+		if d.loopbackLocked(cl) {
+			return withReason(reasonPasskeyRequired, errors.New("unlock this browser with its passkey or device key before it types"))
+		}
 		return nil
 	}
 	if len(cl.pids) == 0 {
 		return withReason(reasonPeerUnread, errors.New("the daemon could not tell which process this connection is, so it cannot type"))
 	}
 	return withReason(reasonSessionDescendant, errors.New(message))
+}
+
+// loopbackLocked says a browser on this host has not yet proved a person is there. A
+// process outside every session otherwise types as the operator. COI-3569.
+func (d *daemon) loopbackLocked(cl *client) bool {
+	return d.loopbackUnlock && cl.web && !cl.remote && !d.users.Unlocked(cl)
 }
 
 // typingStanding is the answer a welcome carries, so a client can show its
@@ -2177,7 +2195,7 @@ func (d *daemon) typingStanding(cl *client) *typingStanding {
 	if err := d.typingRefusal(cl, ""); err != nil {
 		standing = &typingStanding{Reason: reasonFor(err)}
 	}
-	if cl.remote {
+	if cl.remote || (d.loopbackUnlock && cl.web) {
 		standing.Passkey, standing.DeviceKey = d.users.Standing(cl)
 	}
 	return standing
@@ -2259,6 +2277,8 @@ type pendingSend struct {
 	// typed is that the text reached the seat's box, so a failure after it may still
 	// have been taken (COI-5022).
 	typed bool
+	// opens is that this message asked for a seat to be opened, set on launching.
+	opens bool
 }
 
 // markTyped records, before a failure is reported, that the text was typed.
@@ -2277,6 +2297,7 @@ func (p *pendingSend) setState(state, reason string) {
 	}
 	changed := p.msg.State != state || p.msg.Reason != reason
 	p.msg.State, p.msg.Reason = state, reason
+	p.opens = p.opens || state == "launching"
 	var lost func()
 	if state == "failed" {
 		lost, p.lost = p.lost, nil

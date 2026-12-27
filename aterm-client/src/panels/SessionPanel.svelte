@@ -58,6 +58,7 @@
   import { wantsFind } from "../lib/terminal-extras";
   import { wantsTranscriptFind } from "../lib/transcript-search";
   import { searchJump } from "../lib/search-jump.svelte";
+  import SeatNotices from "../components/SeatNotices.svelte";
 
   let { role, session }: { role: Role; session: Session } = $props();
   // Every loading vine below this seat counts here, so the header's rule can echo them.
@@ -255,7 +256,7 @@
   // The panel is keyed by session, so the role it starts with is the role it keeps.
   // svelte-ignore state_referenced_locally
   // A browser nobody has opened a page in is an empty state, so it is not what a seat opens on.
-  let side = $state<SideTab>(sideTabFor(role.slug, loadOverrides(), { browser: !!app.connection?.browser && (app.browsers[session.id]?.state ?? "none") !== "none", views: viewsFor(session.id).length > 0 }));
+  let side = $state<SideTab>(sideTabFor(role, loadOverrides(), { browser: !!app.connection?.browser && (app.browsers[session.id]?.state ?? "none") !== "none", views: viewsFor(session.id).length > 0 }));
   // Null is the panel's own width, which the browser widens to half.
   let sideWidth = $state<number | null>(loadSide());
   function resize(width: number | null): void {
@@ -760,6 +761,8 @@
           <p class="degraded">Started without {session.degraded.join(", ")}. agent-compose skipped these steps at launch, so this seat may be missing what they set up.</p>
         {/if}
       </header>
+      <!-- Outside the band, which ask cards fill and cover, so Dismiss is never under one (COI-4116). -->
+      <SeatNotices {session} />
       <!-- The rule under the header grows while anything in this seat's view is still loading (COI-4104). A phone folds the header away, so it has no rule. -->
       {#if !phone}<Vine seed={spotSeed(2)} shape="rule" sides="start" growing={waits.count > 0} counted={false} />{/if}
       {#if app.connection}

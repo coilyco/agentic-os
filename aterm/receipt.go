@@ -31,25 +31,18 @@ func (p *pendingSend) sendReceipt() {
 		return
 	}
 	p.receiptSent = true
-	snapshot, sender, remote, launched := p.msg, p.sender, p.remote, p.launched
+	snapshot, sender, remote, opens := p.msg, p.sender, p.remote, p.opens
 	p.mu.Unlock()
 	if remote != nil {
 		go p.d.tellRemote(remote, eventReceipt, snapshot)
 		return
 	}
 	deliverReceipt(sender, snapshot)
-	if line, ok := launchFailureNotice(snapshot, launched); ok {
-		tellSender(sender, line)
+	// The send call stops listening at launchOutcomeWait, and a seat that dies after
+	// that left its sender holding "queued" with the failure only in an inbox (COI-2274).
+	if opens && snapshot.State == "failed" && time.Since(snapshot.Accepted) > launchOutcomeWait {
+		tellSender(sender, receiptText(snapshot))
 	}
-}
-
-// launchFailureNotice is typed to a sender whose launched seat died before taking its
-// message, since the inbox receipt is never typed and queued was all it saw (COI-6051).
-func launchFailureNotice(message peerMessage, launched bool) (string, bool) {
-	if !launched || message.State != "failed" {
-		return "", false
-	}
-	return receiptText(message), true
 }
 
 // deliverReceipt files a daemon-stamped receipt in the sender's inbox, for read_messages.

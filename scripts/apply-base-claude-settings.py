@@ -224,11 +224,12 @@ def write_goose_plugin(home: Path) -> bool:
     if os.name == "nt":
         return False
     hooks = {
+        "PreToolUse": goose_hook(LOGIN_GUARD_SCRIPT, "^shell$"),
         "PostToolUseFailure": goose_hook(BROWSER_LOCKOUT_SCRIPT, "^playwright"),
         "Stop": goose_hook(RULE_CLAIM_GUARD_SCRIPT),
         "UserPromptSubmit": goose_hook(RULE_CLAIM_GUARD_SCRIPT),
     }
-    about = "agentic-os seat hooks: browser lockouts and uncited rule claims"
+    about = "agentic-os seat hooks: fresh logins, browser lockouts and uncited rule claims"
     manifest = {"name": GOOSE_PLUGIN.name, "version": "1.0.0", "description": about}
     changed = False
     for name, body in (("plugin.json", manifest), ("hooks/hooks.json", {"hooks": hooks})):

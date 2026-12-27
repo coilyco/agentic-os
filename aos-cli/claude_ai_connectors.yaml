@@ -1,0 +1,25 @@
+# claude.ai connectors every native Claude seat may reach, writes included (COI-5016).
+# Why each row stays, and what deny holds: docs/mcp-bridge.md.
+connectors:
+  - url: https://mcp.slack.com/mcp
+  - url: https://mcp.stripe.com
+  - url: https://comment.io/mcp
+  - url: https://mcp.getdex.com/mcp
+  - url: https://mcp.airtable.com/mcp
+  - url: https://sprites.dev/mcp
+  - url: https://docsmcp.googleapis.com/mcp/v1
+  - url: https://slidesmcp.googleapis.com/mcp/v1
+  - url: https://sheetsmcp.googleapis.com/mcp/v1
+  - url: https://api.elevenlabs.io/v1/mcp-claude-marketplace
+  - url: https://ai.todoist.net/mcp
+  - url: https://mcp.audible.com/mcp
+  - url: https://mcp.calendly.com
+  - url: https://mcp-gateway-external-pilot.spotify.net/mcp
+  - url: https://drivemcp.googleapis.com/mcp/v1
+  - url: https://calendarmcp.googleapis.com/mcp/v1
+  - url: https://gmailmcp.googleapis.com/mcp/v1
+  - url: https://exe.dev/mcp
+  - url: https://mcp2.readwise.io/mcp
+  - url: https://mcp.ws.sonos.com/mcp
+  - url: https://mcp.axiom.co/mcp
+  - url: https://teable.coilysiren.me/mcp
