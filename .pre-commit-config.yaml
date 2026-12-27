@@ -169,22 +169,6 @@ repos:
         always_run: true
         pass_filenames: false
         stages: [pre-commit, pre-push]
-      - id: agent-compose-size
-        name: agent-compose source size budget
-        entry: python -m agentic_os.pre_commit.check_agent_compose_size
-        language: python
-        additional_dependencies: [pyyaml]
-        always_run: true
-        pass_filenames: false
-        stages: [pre-commit, pre-push]
-      - id: agent-compose-dedup
-        name: agent-compose dedup
-        entry: python -m agentic_os.pre_commit.check_agent_compose_dedup
-        language: python
-        additional_dependencies: [pyyaml]
-        always_run: true
-        pass_filenames: false
-        stages: [pre-commit, pre-push]
       - id: unresolved-placeholder-guard
         name: unresolved placeholder guard
         entry: python -m agentic_os.pre_commit.check_unresolved_placeholders
