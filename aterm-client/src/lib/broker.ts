@@ -81,9 +81,10 @@ export class BrokerClient {
     return { url: reply.url, expiresIn: reply.expires_in };
   }
 
-  /** This phone's FCM token, push.app-register.v1. The same token again replaces it. */
-  async registerApp(token: string, device: string): Promise<void> {
-    await this.#request("POST", "/v1/push/apps", { platform: "android", token, device });
+  /** This phone's FCM token, push.app-register.v1. The same token again replaces it.
+   * `version` is the app build, which the broker only logs. */
+  async registerApp(token: string, device: string, version?: string): Promise<void> {
+    await this.#request("POST", "/v1/push/apps", { platform: "android", token, device, ...(version ? { version } : {}) });
   }
 
   /** Drops the token, push.app-unregister.v1. 204 whether or not it was held. */
