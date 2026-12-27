@@ -5,7 +5,7 @@
   "steps": [
     {
       "op": "tap-text",
-      "text": "Open emulator-seat's sidebar"
+      "text": "Seats, starting a seat"
     },
     {
       "op": "sleep",
