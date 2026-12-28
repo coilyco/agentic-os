@@ -489,6 +489,7 @@ func runDaemon(options daemonOptions, stderr io.Writer) error {
 		fmt.Fprintf(stderr, "%s aterm daemon: %s\n", time.Now().UTC().Format(time.RFC3339), fmt.Sprintf(format, args...))
 	}
 	d := newDaemon(logf)
+	d.dismissedExpiry = options.DismissedExpiry
 	d.socket = socket
 	d.seatUser = seat
 	if seat != nil && options.SeatProof != "" {
@@ -659,7 +660,6 @@ func runDaemon(options daemonOptions, stderr io.Writer) error {
 	d.idleLimit = options.IdleLock
 	d.loopbackUnlock = options.LoopbackUnlock
 	d.draftAfter = options.DraftStashAfter
-	d.dismissedExpiry = options.DismissedExpiry
 	d.seatEnv = options.SeatEnv
 	d.guardShims = options.GuardShims
 	d.sessionWarn = int64(options.SessionWarnGB) << 30
