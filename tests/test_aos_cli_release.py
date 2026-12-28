@@ -434,7 +434,8 @@ def test_every_release_secret_is_synced_from_ssm() -> None:
 
     The names come from the workflow and the sync script's own mapping, so
     neither is restated here. An org-level secret counts only when the script
-    syncs it to this repo with selected visibility (COI-3302).
+    syncs it to this repo with selected visibility (COI-3302). A fleet secret
+    counts because the script writes it to every workflow repo.
     """
     import importlib.util
 
@@ -451,7 +452,7 @@ def test_every_release_secret_is_synced_from_ssm() -> None:
     used = set(re.findall(r"secrets\.([A-Z0-9_]+)", workflow)) - {"GITHUB_TOKEN"}
     assert "TREEHOUSE_CODESIGN_CERT_PEM" in used, "the release must pass the signing pair"
     repo = sync.slug("agentic-os")
-    synced = set(sync.MAPPING[repo]) | sync.org_secret_names(repo)
+    synced = set(sync.MAPPING[repo]) | set(sync.FLEET_SECRETS) | sync.org_secret_names(repo)
     assert used <= synced, f"read by the release, synced from nowhere: {sorted(used - synced)}"
 
 
