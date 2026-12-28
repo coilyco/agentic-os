@@ -47,6 +47,9 @@ type frame struct {
 	// Event is the kind a watch_add names, and Watches what the watch frames answer.
 	Event   string      `json:"event,omitempty"`
 	Watches []watchView `json:"watches,omitempty"`
+	// WatchToken is the registering seat's own GitHub token, which the daemon reads an
+	// event with and holds in memory only (COI-6180).
+	WatchToken string `json:"watch_token,omitempty"`
 
 	// link_resolve, and in welcome the patterns a client finds refs with.
 	Refs         []string      `json:"refs,omitempty"`
