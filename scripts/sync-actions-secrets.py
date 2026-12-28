@@ -42,10 +42,14 @@ APP_SECRETS = {
     "COILYCO_OPS_APP_PRIVATE_KEY_BASE64": "/github/coilyco-ops-private-key-base64",
 }
 TANGLED_SECRETS = {"TANGLED_SSH_KEY": "/coilysiren/tangled/push-key"}
+# Blank, file_main_red.py only warns and files no main-red record (COI-6207).
+LINEAR_ALERT_SECRETS = {"LINEAR_ALERT_KEY": "/coilysiren/linear/ci-alert-key"}
 MAPPING: dict[str, dict[str, str]] = {
     # The tap, scoop and release-push sources. The tap
     # and bucket repos are only mint targets, so they hold no secret.
-    slug("agentic-os"): {**APP_SECRETS, **ATERM_ANDROID_SECRETS, **CODESIGN_SECRETS},
+    slug("agentic-os"): {
+        **APP_SECRETS, **ATERM_ANDROID_SECRETS, **CODESIGN_SECRETS, **LINEAR_ALERT_SECRETS,
+    },
     slug("umbra"): {**APP_SECRETS, **TANGLED_SECRETS},
     slug("agent-compose"): {**APP_SECRETS, **TANGLED_SECRETS},
     # eco-boot mints an eco-ops checkout token (COI-4870).
