@@ -19,7 +19,7 @@ const PAGES = "https://pages.testbed.invalid";
 const SHARE = "https://share.testbed.invalid";
 const TOKEN = "t".repeat(32);
 const json = (status: number, body?: unknown) => new Response(body === undefined ? null : JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
-const entry = { page: PAGE, title: "Launch checklist", files: 1, bytes: 1, created: "2026-12-21T00:00:00Z", updated: "2026-12-21T00:00:00Z" };
+const entry = { page: PAGE, title: "Launch checklist", files: 1, bytes: 1, created: new Date().toISOString(), updated: new Date().toISOString() };
 const link = { token: TOKEN, page: PAGE, url: `${SHARE}/p/${TOKEN}/`, created: 1793827200, expires: 1794432000, files: 1, bytes: 1, digest: "0".repeat(64) };
 
 /** What the pages server holds, and what each call to it carried. */
