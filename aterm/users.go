@@ -21,6 +21,9 @@ type userManagement interface {
 
 	// Unlocked is true when cl has proved it is the owner on this connection.
 	Unlocked(cl *client) bool
+	// ProofAge is how old cl's user-verified passkey assertion is, and whether that is
+	// inside the window a remote shell may open in (COI-6224).
+	ProofAge(cl *client) (time.Duration, bool)
 	// Standing is whether a passkey and a device key are enrolled, for the
 	// welcome and the typing frame.
 	Standing(cl *client) (passkey, deviceKey string)
@@ -196,6 +199,10 @@ func (u *localUsers) Admits(node tailnetNode) string {
 }
 
 func (u *localUsers) Unlocked(cl *client) bool { return cl.asserted }
+
+func (u *localUsers) ProofAge(cl *client) (time.Duration, bool) {
+	return remoteProofAge(cl, u.passkeys.now())
+}
 
 func (u *localUsers) Standing(cl *client) (passkey, deviceKey string) {
 	if cl.brokered {

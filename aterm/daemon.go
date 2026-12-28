@@ -847,6 +847,9 @@ type client struct {
 	asks     []*askCall
 	// asserted is a passkey assertion on this connection, which a remote device needs.
 	asserted bool
+	// passkeyAt is when a user-verified passkey assertion last finished on this connection.
+	// Only an assertion sets it, never a resume, a device key or an enrollment. COI-6224.
+	passkeyAt time.Time
 	// held are the reads a locked device asked for, run once it unlocks. See hold.
 	held []frame
 	// lastUser is when a person last acted through this connection, and idleWatched is
@@ -1058,10 +1061,14 @@ func (d *daemon) handle(cl *client, message frame) error {
 			d.seatMu.Unlock()
 		case kindTerminal:
 			// A shell on this host is what COI-2488 gates for a remote device.
-			if cl.remote {
+			age, fresh := d.users.ProofAge(cl)
+			if cl.remote && !fresh {
 				return withReason(reasonRemoteTerminal, errors.New("a remote device cannot open a terminal here yet"))
 			}
 			s, err = d.spawnTerminal(message)
+			if err == nil && cl.remote {
+				d.auditRemoteTerminal(cl, message, s, age)
+			}
 		default:
 			err = withExit(exitUsage, fmt.Errorf("no spawn kind named %q", message.Kind))
 		}
