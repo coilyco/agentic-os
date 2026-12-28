@@ -16,10 +16,10 @@ cp "$here/fs_guard.py" "$here/git_guard.py" \
     "$here/aws_guard.py" "$here/refusal_span.py" "$dest/"
 stub() {
     case " ${AOS_SHIM_SKIP:-} " in *" $1 "*) return 0 ;; esac
-    printf '#!/bin/sh\nexec python3 -I "$(dirname "$0")/%s" %s "$@"\n' "$2" "$1" > "$dest/$1"
+    printf '#!/bin/sh\nd=${0%%/*}\n[ "$d" = "$0" ] && d=.\nexec python3 %s "$d/%s" %s "$@"\n' "${3:--I}" "$2" "$1" > "$dest/$1"
     chmod 0755 "$dest/$1"
 }
-stub git git_guard.py
+stub git git_guard.py "-I -S"
 for tool in rm find mv; do stub "$tool" fs_guard.py; done
 stub aws aws_guard.py
 names="git rm find mv aws"

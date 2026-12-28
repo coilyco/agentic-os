@@ -37,4 +37,4 @@ The full image installs the stubs into `/opt/agentic-os/shims` and leaves its ow
 * **A persistent alias** already in a config file that expands to `commit` or `push` is not resolved, so `git ci -n` passes when `alias.ci` is `commit`.
 * **`GIT_DIR` or `--git-dir`** pointing at a repo with no hooks.
 * **Server side.** GitHub branch protection is the only layer that holds against a remote force-push from a caller who skips the shim. Whether `main` is protected against it was not checked here.
-* **Cost.** Each git call starts a Python interpreter first.
+* **Cost.** Each git call starts a Python interpreter first, about 9 ms over bare git, and a hook-running verb also asks git twice (COI-6204).
