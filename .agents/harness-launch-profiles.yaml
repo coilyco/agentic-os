@@ -66,3 +66,21 @@ roles:
       claude:
         model: claude-sonnet-5-5
         effort: high
+  researcher:
+    agent: claude
+    harnesses:
+      claude:
+        model: claude-sonnet-5-5
+        effort: high
+  game-design:
+    agent: claude
+    harnesses:
+      claude:
+        model: claude-sonnet-5-5
+        effort: high
+  frontend-design:
+    agent: claude
+    harnesses:
+      claude:
+        model: claude-sonnet-5-5
+        effort: high
