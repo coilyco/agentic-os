@@ -621,6 +621,10 @@ func (d *daemon) meshRequest(link *meshLink, message frame) (frame, bool) {
 		return d.meshPublishedOwner(message), true
 	case meshPageReply:
 		return d.meshTakeReply(link, message), true
+	case meshPageView:
+		return d.meshCountView(link, message), true
+	case meshPageViews:
+		return d.meshServeViews(link), true
 	case meshPageDirector:
 		return d.meshTakeDirector(link, message), true
 	case meshClose, meshDrop, meshStash:
