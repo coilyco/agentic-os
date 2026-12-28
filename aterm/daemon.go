@@ -99,6 +99,8 @@ type daemon struct {
 	// set once configureMesh has written the mesh's trust and name, which timers read.
 	settleUntil atomic.Int64
 	meshOn      atomic.Bool
+	// keptHome holds the peer timers already logged as left with their home host.
+	keptHome sync.Map
 	// drafts is the stash, and draftAfter how long an untouched draft waits, 0 for never.
 	drafts     draftStore
 	draftAfter time.Duration
