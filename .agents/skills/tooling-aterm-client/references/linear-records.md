@@ -42,6 +42,7 @@ Write `~/.config/aterm/linear.json` and restart the daemon. `--linear-config` or
 * **Sign-in** - the same forms as `links.json`: `authorization_command`, `headers`, or a stdio `command`. The connector serves `ListIssues`, `RetrieveEntities`, `PostComment` and `UpdateIssue`.
 * **waiting_filter** - the connector's own issue filter, so which records wait on the user is the user's word. Absent, it is assigned to the sign-in's user, which on a key every seat shares is wide. A finished record is never waiting, whatever the filter says.
 * **write** - set only when the sign-in may comment and change status.
+* **Reply shape** - the gateway sends YAML-like prose in `content[0]` and the JSON only in `structuredContent`, so the daemon reads `structuredContent` first and the text block only when a connector has none (COI-6168).
 * **Failure** - a file that does not parse turns the feature off and says why in the daemon log.
 
 ## The client

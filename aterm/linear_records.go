@@ -269,7 +269,7 @@ func (l *linearRecords) call(ctx context.Context, tool string, args map[string]a
 		l.pace.mu.Lock()
 		l.source.answeredAgain()
 		l.pace.mu.Unlock()
-		return text, ""
+		return replyData(reply), ""
 	}
 	return "", linkUnavailable
 }

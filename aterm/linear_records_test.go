@@ -44,9 +44,17 @@ func (f *linearGateway) note(tool string) {
 	f.calls[tool]++
 }
 
+// linearSay answers as the real gateway does (COI-6168): prose in content[0], the JSON
+// only in structuredContent, and a refusal as words alone.
 func linearSay(bad bool, value any) (*mcp.CallToolResult, any, error) {
 	text, _ := json.Marshal(value)
-	return &mcp.CallToolResult{IsError: bad, Content: []mcp.Content{&mcp.TextContent{Text: string(text)}}}, nil, nil
+	if bad {
+		return &mcp.CallToolResult{IsError: true, Content: []mcp.Content{&mcp.TextContent{Text: string(text)}}}, nil, nil
+	}
+	var plain any
+	_ = json.Unmarshal(text, &plain)
+	prose := "generatedFilter: {}\npage:\n offset: 0\n count: 2\n hasMore: true\nitems:\n -\n  id: not json\n"
+	return &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: prose}}, StructuredContent: plain}, nil, nil
 }
 
 func fakeRecord() map[string]any {

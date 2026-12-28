@@ -428,6 +428,17 @@ func (s *linkSource) linear(ctx context.Context, key string, logf func(string, .
 	return result, linkMiss{}
 }
 
+// replyData is the JSON a reply carries: Linear's gateway puts it only in
+// structuredContent and renders the text block as prose (COI-6168).
+func replyData(reply *mcp.CallToolResult) string {
+	if reply.StructuredContent != nil {
+		if encoded, err := json.Marshal(reply.StructuredContent); err == nil {
+			return string(encoded)
+		}
+	}
+	return replyText(reply)
+}
+
 func replyText(reply *mcp.CallToolResult) string {
 	var text strings.Builder
 	for _, content := range reply.Content {
@@ -456,6 +467,7 @@ func linearIssue(result linkResult, reply *mcp.CallToolResult, logf func(string,
 		result.State = failedState(text)
 		return result
 	}
+	text = replyData(reply)
 	var answer struct {
 		Entities []struct {
 			Identifier, Title, URL, Status, StatusType string
