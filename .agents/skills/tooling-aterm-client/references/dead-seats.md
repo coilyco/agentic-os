@@ -21,6 +21,12 @@ A seat ended by `treehouse close` left its kitty window open, and a seat whose h
 * **Dismissing.** `dismiss` with `target` as `name` or `name@ref` stamps the record `dismissed` and answers `dismissed {session}`, behind the `dismiss` feature and a typing connection like `reopen` (COI-4018). The seat stays off the list across a daemon restart. Its record stays, so `treehouse resume` still resumes it and `--list` still shows it. A seat not on the list is an error.
 * **The client shows no list** (COI-4473): Kai never used it. The client still parses `dead`, and Reopen remains on the note that follows a close. `treehouse resume` brings a dead seat back.
 
+## Auto-reopen
+
+* **Which.** At start, after adopting holders and the dead sweep, each record marked `lost` in the last 10 minutes (`ATERM_AUTO_REOPEN_WINDOW`) and neither `reopened` nor `dismissed`. A close or reload writes an exit code and no `lost`, so a seat closed on purpose stays gone (COI-6291).
+* **How.** The `reopen` path: headless, same role and identity, `--resume`. At most 3 a minute (`ATERM_AUTO_REOPEN_PER_MINUTE`). A failed reopen is logged, left on the dead list, and not retried until the next start. A reopened seat starts a fresh turn.
+* **Off.** `ATERM_AUTO_REOPEN=0` in `daemon.env`.
+
 ## A restart keeps uncommitted work
 
 A host restart takes every seat's shadow under `/tmp` with it. Commits survive in the canonical object store, and edits used to have no second copy (COI-4261).

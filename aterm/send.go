@@ -288,6 +288,24 @@ func newDaemonCommand() *cli.Command {
 				Usage:   "remove a dismissed page this long after its dismissal, unless it is restored first, 0 for never",
 				Sources: cli.EnvVars(dismissedExpiryEnv),
 			},
+			&cli.BoolFlag{
+				Name:    "auto-reopen",
+				Value:   true,
+				Usage:   "when the daemon starts, reopen the seats whose holders a restart ended, 0 for off",
+				Sources: cli.EnvVars(autoReopenEnv),
+			},
+			&cli.DurationFlag{
+				Name:    "auto-reopen-window",
+				Value:   defaultAutoReopenWindow,
+				Usage:   "reopen only seats lost this long before the daemon started",
+				Sources: cli.EnvVars(autoReopenWindowEnv),
+			},
+			&cli.IntFlag{
+				Name:    "auto-reopen-per-minute",
+				Value:   defaultAutoReopenRate,
+				Usage:   "reopen at most this many lost seats a minute",
+				Sources: cli.EnvVars(autoReopenRateEnv),
+			},
 			&cli.StringFlag{
 				Name:    "pty-size",
 				Value:   string(sizeLatest),
@@ -404,7 +422,10 @@ func newDaemonCommand() *cli.Command {
 				ImageBudget:        cmd.Int64("image-budget"),
 				FileMax:            cmd.Int64("file-max-bytes"),
 				DismissedExpiry:    cmd.Duration("dismissed-expiry"),
-				PtySize:            ptySize,
+				AutoReopen: autoReopenSettings{
+					Enabled: cmd.Bool("auto-reopen"), Window: cmd.Duration("auto-reopen-window"), PerMinute: int(cmd.Int("auto-reopen-per-minute")),
+				},
+				PtySize: ptySize,
 				Treehouse: treehouseOptions{
 					Broker:      cmd.String("treehouse-broker"),
 					Accounts:    cmd.String("treehouse-accounts"),
