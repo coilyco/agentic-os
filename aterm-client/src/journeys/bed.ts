@@ -264,6 +264,12 @@ function recordLeftovers(): () => void {
   };
 }
 
+/** Turns opt-in features on as Settings does, then reloads the app (COI-6268). */
+export async function enableFeatures(bed: Pick<Bed, "reload">, ...ids: string[]): Promise<void> {
+  localStorage.setItem("aterm.features.v1", JSON.stringify(Object.fromEntries(ids.map((id) => [id, true]))));
+  await bed.reload();
+}
+
 export async function startBed(options: MockOptions & { device?: Device } = {}): Promise<Bed> {
   const { device = "desktop", ...mockOptions } = options;
   const mock = await startMock(mockOptions);

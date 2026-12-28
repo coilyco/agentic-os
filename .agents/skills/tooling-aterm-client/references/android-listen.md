@@ -28,7 +28,7 @@ Debug builds carry `VoskRecognitionService` and `FakeRecognitionService`, recogn
 
 ## Voice mode
 
-`VoiceMode.svelte` sits beside the read-aloud toggle on the Android app and starts only from a tap, never from a stored setting. `lib/voice-loop.ts` runs the turn: hear a phrase, send it to the seat (`compose`, else the composer's paste path), wait for the seat's next finished reply (the `replyKey` the read-aloud toggle uses), speak it, listen again. Read-aloud holds still while it runs.
+`VoiceMode.svelte` sits beside the read-aloud toggle on the Android app and starts only from a tap, never from a stored setting. It, like read aloud, shows in a seat only once its switch under Features in Settings is on (`lib/features.svelte.ts`, off by default, per device, COI-6268). A new unreviewed feature is one more entry in `FEATURES` there. `lib/voice-loop.ts` runs the turn: hear a phrase, send it to the seat (`compose`, else the composer's paste path), wait for the seat's next finished reply (the `replyKey` the read-aloud toggle uses), speak it, listen again. Read-aloud holds still while it runs.
 
 * One turn at a time. Phrases heard while waiting or speaking are dropped, and so is anything in the 1.5 s after speech ends, because the recognizer stays on (Android refuses to start the service from the background, so stopping it between turns would end screen-off use) and hears the phone's own voice.
 * A phrase is not sent while the seat shows a choice or menu, since the Enter would answer it.
