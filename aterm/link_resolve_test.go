@@ -29,8 +29,16 @@ func fakeIssues(t *testing.T, calls *atomic.Int32, authorized string) *httptest.
 		SelectByType map[string]map[string]any `json:"selectByType"`
 	}) (*mcp.CallToolResult, any, error) {
 		calls.Add(1)
+		// The real gateway's success is YAML-like prose with the JSON only in
+		// structuredContent (COI-6168), and a refusal is only its words.
 		say := func(bad bool, text string) (*mcp.CallToolResult, any, error) {
-			return &mcp.CallToolResult{IsError: bad, Content: []mcp.Content{&mcp.TextContent{Text: text}}}, nil, nil
+			if bad {
+				return &mcp.CallToolResult{IsError: true, Content: []mcp.Content{&mcp.TextContent{Text: text}}}, nil, nil
+			}
+			var plain any
+			_ = json.Unmarshal([]byte(text), &plain)
+			prose := "entities:\n -\n  id: not json\n"
+			return &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: prose}}, StructuredContent: plain}, nil, nil
 		}
 		if len(in.Entities) != 1 || in.Entities[0].Type != "Issue" || in.SelectByType["Issue"]["title"] != true {
 			return say(true, `{"error":"invalid_request","message":"want one Issue and a title selection","status":400}`)
