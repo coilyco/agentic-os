@@ -4,6 +4,8 @@
   const form = document.getElementById("th-typed");
   const submit = document.getElementById("th-submit");
   const status = document.getElementById("th-status");
+  const loading = document.getElementById("th-loading");
+  const loadingText = loading.querySelector("p");
   const units = [...form.querySelectorAll("[data-key]")];
   const byKey = new Map(units.map((unit) => [unit.dataset.key, unit]));
   const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
@@ -11,6 +13,9 @@
   const timers = new Map();
   let draining = null;
   let busy = false;
+  // Until saved answers are read the page holds still, or a tick would save over the
+  // note it was never shown.
+  let restoring = true;
 
   const read = (unit) => {
     const type = unit.dataset.type;
@@ -75,7 +80,7 @@
 
   const gate = () => {
     const left = missing();
-    submit.disabled = busy || left > 0;
+    submit.disabled = busy || restoring || left > 0;
     return left;
   };
 
@@ -207,11 +212,33 @@
     }
     gate();
   });
-  treehouse.store.list().then((held) => {
-    for (const unit of units) {
-      if (unit.dataset.key in held && untouched(unit)) apply(unit, held[unit.dataset.key]);
+  const hold = (yes) => {
+    for (const control of form.querySelectorAll("input, select, textarea, button")) {
+      if (control !== submit) control.disabled = yes;
     }
-    refresh(held.submitted ? receipt(held.receipt) + again : "");
-  }, fail);
+    form.setAttribute("aria-busy", String(yes));
+    loading.hidden = !yes;
+  };
+
+  // The host can be slow after a reload, so a refused read is asked again.
+  const restore = async () => {
+    for (let attempt = 0; ; attempt++) {
+      try {
+        const held = await treehouse.store.list();
+        restoring = false;
+        hold(false);
+        for (const unit of units) {
+          if (unit.dataset.key in held && untouched(unit)) apply(unit, held[unit.dataset.key]);
+        }
+        refresh(held.submitted ? receipt(held.receipt) + again : "");
+        return;
+      } catch {
+        loadingText.textContent = "Still loading your saved answers. Trying again.";
+        await sleep(Math.min(1000 * 2 ** attempt, 8000));
+      }
+    }
+  };
+  hold(true);
+  restore();
   gate();
 })();
