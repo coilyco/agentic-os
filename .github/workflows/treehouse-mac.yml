@@ -1,0 +1,46 @@
+# The Treehouse app's Rust tests on a Mac. Steps: scripts/ci/treehouse-mac.sh.
+name: treehouse-mac
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "aterm-android/src-tauri/**"
+      - "aterm/grant_folders.go"
+      - "scripts/treehouse-mac.sh"
+      - "scripts/ci/treehouse-mac.sh"
+      - ".github/workflows/treehouse-mac.yml"
+  pull_request:
+    paths:
+      - "aterm-android/src-tauri/**"
+      - "aterm/grant_folders.go"
+      - "scripts/treehouse-mac.sh"
+      - "scripts/ci/treehouse-mac.sh"
+      - ".github/workflows/treehouse-mac.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: treehouse-mac-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Keep the cargo downloads and build
+        uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            aterm-android/src-tauri/target
+          key: treehouse-mac-${{ hashFiles('aterm-android/src-tauri/Cargo.lock') }}
+          restore-keys: treehouse-mac-
+      - run: bash "$GITHUB_WORKSPACE/scripts/ci/treehouse-mac.sh"
