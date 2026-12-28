@@ -128,7 +128,8 @@
       "purpose": "Run pre-registered measurements at volume and return the raw results, leaving the done-condition and the recommendation to the Applied Scientist.",
       "identity": {"name": "Tadpole"},
       "seats": [
-        {"key": "hermes", "harness": "hermes", "name": "Tadpole"}
+        {"key": "hermes", "harness": "hermes", "name": "Tadpole"},
+        {"key": "claude", "harness": "claude", "name": "Tadpole"}
       ]
     },
     {
@@ -138,7 +139,8 @@
       "purpose": "Play the running build and judge its design, then hand the Game Developer findings concrete enough to change.",
       "identity": {"name": "Porpoise"},
       "seats": [
-        {"key": "crush", "harness": "crush", "name": "Porpoise"}
+        {"key": "crush", "harness": "crush", "name": "Porpoise"},
+        {"key": "claude", "harness": "claude", "name": "Porpoise"}
       ]
     },
     {
@@ -149,7 +151,8 @@
       "identity": {"name": "Brownie"},
       "opens_on": "browser",
       "seats": [
-        {"key": "gptme", "harness": "gptme", "name": "Brownie"}
+        {"key": "gptme", "harness": "gptme", "name": "Brownie"},
+        {"key": "claude", "harness": "claude", "name": "Brownie"}
       ]
     }
   ]
