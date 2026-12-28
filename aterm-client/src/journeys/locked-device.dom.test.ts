@@ -21,6 +21,6 @@ it("leads with the account button and keeps the code closed under it", async () 
   expect(screen.getByRole("button", { name: "Unlock with your account" })).toBeTruthy();
   const summary = await screen.findByText("Set up a key with a code instead");
   expect((summary.parentElement as HTMLDetailsElement).open).toBe(false);
-  expect(container.textContent).toContain("Enter a code from treehouse passkey enroll for ser8.");
+  expect(container.textContent).toContain("Enter a code from treectl passkey enroll for ser8.");
   expect(container.textContent).not.toMatch(/aterm|terminal/);
 });

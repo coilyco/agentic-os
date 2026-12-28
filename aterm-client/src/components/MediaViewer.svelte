@@ -253,7 +253,7 @@
     {/if}
   </div>
 {:else if docked}
-  <p class="th-empty">Nothing from {seat} on this branch yet. What it shows with <code>treehouse show</code> comes up here.</p>
+  <p class="th-empty">Nothing from {seat} on this branch yet. What it shows with <code>treectl show</code> comes up here.</p>
 {/if}
 
 <style>

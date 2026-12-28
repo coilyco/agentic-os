@@ -46,7 +46,7 @@ type credentialMeta struct {
 	LastUsed time.Time `json:"last_used,omitempty"`
 }
 
-// passkeyEntry is one enrolled credential as `treehouse passkey list` shows it.
+// passkeyEntry is one enrolled credential as `treectl passkey list` shows it.
 type passkeyEntry struct {
 	Kind     string    `json:"kind"`
 	KeyID    string    `json:"key_id"`

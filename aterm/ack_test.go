@@ -6,7 +6,7 @@ import (
 	"time"
 )
 
-// sendAcking sends with an ack deadline, as `treehouse send --ack` does.
+// sendAcking sends with an ack deadline, as `treectl send --ack` does.
 func sendAcking(t *testing.T, token, target, body string, within int) peerMessage {
 	t.Helper()
 	c, err := dialDaemon(false)

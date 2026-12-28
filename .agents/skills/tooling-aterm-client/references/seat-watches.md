@@ -1,13 +1,13 @@
 # Seat watches
 
-A seat that waits on a merge or a CI result wakes late when it polls on a timer, and wakes at once when the event itself calls it. `treehouse watch` registers the event with the daemon, which polls it and types one stamped message into the seat when it fires (COI-5990). A [timer](seat-timers.md) stays the fallback for anything with no watch kind.
+A seat that waits on a merge or a CI result wakes late when it polls on a timer, and wakes at once when the event itself calls it. `treectl watch` registers the event with the daemon, which polls it and types one stamped message into the seat when it fires (COI-5990). A [timer](seat-timers.md) stays the fallback for anything with no watch kind.
 
 ## The verb
 
-* `treehouse watch add pr-merged OWNER/REPO#N [note...]` fires when the pull request merges, or closes unmerged.
-* `treehouse watch add runs-completed OWNER/REPO@SHA [note...]` fires when every workflow run for that full 40 character commit has completed, and names each run's conclusion. No run yet is not completed, since runs register a moment after a push.
-* `treehouse watch list` shows every watch on this host, `--json` for machines, with the last reason a source could not be read.
-* `treehouse watch cancel <id>` drops one. A seat cancels its own, and the operator or a role that may `drop` a message cancels any.
+* `treectl watch add pr-merged OWNER/REPO#N [note...]` fires when the pull request merges, or closes unmerged.
+* `treectl watch add runs-completed OWNER/REPO@SHA [note...]` fires when every workflow run for that full 40 character commit has completed, and names each run's conclusion. No run yet is not completed, since runs register a moment after a push.
+* `treectl watch list` shows every watch on this host, `--json` for machines, with the last reason a source could not be read.
+* `treectl watch cancel <id>` drops one. A seat cancels its own, and the operator or a role that may `drop` a message cancels any.
 
 The note is the step to take, and it comes back with the wake. A seat holds at most 20 watches, each note at most 1 KiB, and only `coilyco` repositories are read.
 

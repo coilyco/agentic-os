@@ -30,7 +30,7 @@ retries while a purpose-built Playwright surface is available.
 
 `Browser is already in use` means another process holds the profile, usually a
 second seat of your role, so a retry fails the same way. On a treehouse host, run
-`treehouse browser holders <role>` to see which seat holds it, since when, and
+`treectl browser holders <role>` to see which seat holds it, since when, and
 whether it is idle, then ask that seat to run `browser_close`.
 
 The Node-backed JavaScript runtime is only the transport for the in-app Browser

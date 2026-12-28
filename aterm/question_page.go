@@ -393,7 +393,7 @@ const questionPageScript = `(() => {
   refresh();
 })();`
 
-// askPageBody is what a seat writes for ask_page, and what `treehouse page ask` reads
+// askPageBody is what a seat writes for ask_page, and what `treectl page ask` reads
 // from its file: ask_choice's questions, any number up to the cap, plus context sections.
 type askPageBody struct {
 	Questions []askQuestionInput `json:"questions" jsonschema:"1 to 32 questions, each shaped like an ask_choice question. 2 to 4 options each, or none with allow_other for a free-text question. A preview on an option is not shown on a page"`

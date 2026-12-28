@@ -33,7 +33,7 @@ func newWatchCommand() *cli.Command {
 				Action: func(_ context.Context, cmd *cli.Command) error {
 					args := cmd.Args().Slice()
 					if len(args) < 2 {
-						return withExit(exitUsage, errors.New("treehouse watch add needs a kind and a target"))
+						return withExit(exitUsage, errors.New("treectl watch add needs a kind and a target"))
 					}
 					reply, err := watchRequest(frame{Type: "watch_add", Event: args[0], Target: args[1],
 						Body: strings.Join(args[2:], " ")})
@@ -78,7 +78,7 @@ func newWatchCommand() *cli.Command {
 				ArgsUsage: "<id>",
 				Action: func(_ context.Context, cmd *cli.Command) error {
 					if cmd.Args().Len() != 1 {
-						return withExit(exitUsage, errors.New("treehouse watch cancel needs one id. `treectl watch list` shows them"))
+						return withExit(exitUsage, errors.New("treectl watch cancel needs one id. `treectl watch list` shows them"))
 					}
 					reply, err := watchRequest(frame{Type: "watch_cancel", Target: cmd.Args().First()})
 					if err != nil {

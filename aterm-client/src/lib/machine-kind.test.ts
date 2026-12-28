@@ -66,7 +66,7 @@ describe("the attached host's kind", () => {
     host.close();
   });
 
-  it("follows a change pushed with no id, such as `aterm host kind` on the machine", () => {
+  it("follows a change pushed with no id, such as `treectl host kind` on the machine", () => {
     const { host, events, socket } = connect({ features: ["host-kind"], host_kind: "personal" });
     socket.receive({ type: "host_kind", host_kind: "durable" });
     socket.receive({ type: "host_kind", host_kind: "nonsense" });

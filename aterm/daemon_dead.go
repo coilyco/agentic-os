@@ -179,7 +179,7 @@ func (d *daemon) stampRecord(name string, started time.Time, stamp func(*ledgerE
 }
 
 // dismissSeat takes a dead seat off the dead list for good. Its ledger record stays, so
-// `aterm resume` still finds the conversation (COI-4018). Target is `name` or `name@ref`.
+// `treectl resume` still finds the conversation (COI-4018). Target: `name` or `name@ref`.
 func (d *daemon) dismissSeat(cl *client, message frame) error {
 	if cl.web {
 		if err := d.typingRefusal(cl, "a process inside an aterm session cannot dismiss a seat as the operator"); err != nil {

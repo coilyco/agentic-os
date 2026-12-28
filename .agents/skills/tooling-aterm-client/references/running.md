@@ -24,7 +24,7 @@ just aterm-client-gate   # check, test, build
 just aterm-client-embed  # stage the build for the treehouse binary
 ```
 
-In dev, "this Mac" needs `treehouse daemon` running (any `treehouse` launch starts it), and `VITE_ATERM_DAEMON_WS` points the client at another port. A build dials the origin that served it, so a daemon serving `dist/` needs no configuration, and the host tab names that machine. In dev only, the Mock host is scripted and needs nothing. A build has no Mock host. See [architecture.md](architecture.md).
+In dev, "this Mac" needs `treectl daemon` running (any `treehouse` launch starts it), and `VITE_ATERM_DAEMON_WS` points the client at another port. A build dials the origin that served it, so a daemon serving `dist/` needs no configuration, and the host tab names that machine. In dev only, the Mock host is scripted and needs nothing. A build has no Mock host. See [architecture.md](architecture.md).
 
 ## License
 

@@ -4,7 +4,7 @@
 
 A seat can put a claude.ai artifact in front of Kai without her leaving aterm. claude.ai refuses to be framed (`frame-ancestors 'self'`, measured in COI-3325), so the [host daemon](../../../../docs/aterm-daemon.md) pushes the seat's own source file and the client draws that, with a link out to the page. This page is the daemon half (COI-3329) and the client's reader (COI-3330).
 
-**`treehouse artifact add --url <page> --title <name> --source <file> [--waiting] [--standing] [--focus]` registers a page.** `treehouse artifact waiting <url|id> [--off]`, `treehouse artifact focus <url|id>` and `treehouse artifact remove <url|id>` change it. The MCP tools are `add_artifact` (with `focus`), `set_artifact_waiting`, `focus_artifact` and `remove_artifact`. The seat is named by its `ATERM_SESSION_TOKEN`, as `send` is.
+**`treectl artifact add --url <page> --title <name> --source <file> [--waiting] [--standing] [--focus]` registers a page.** `treectl artifact waiting <url|id> [--off]`, `treectl artifact focus <url|id>` and `treectl artifact remove <url|id>` change it. The MCP tools are `add_artifact` (with `focus`), `set_artifact_waiting`, `focus_artifact` and `remove_artifact`. The seat is named by its `ATERM_SESSION_TOKEN`, as `send` is.
 
 **The daemon reads the file, not the verb.** The request carries an absolute path, so the check cannot be skipped by a client that sends bytes.
 * The address must be exactly `https://claude.ai/artifact/<id>` (`bad_url`). The id becomes the page's own.
@@ -53,7 +53,7 @@ Welcome feature `artifacts`. They ride the `views` channel, replayed on `subscri
 
 A seat can also publish a page that Treehouse hosts, so the owner opens it from any client while this machine sleeps (COI-3770). The host is the shared static host in treehouse-servers `docs/pages.md`.
 
-* **Verbs** - `treehouse page publish --title <name> --path <file|dir> [--page <id>] [--public [--expires 7d|never]]`, `treehouse page list`, `treehouse page remove <id>`, `treehouse page unshare <id>` and `treehouse page pin|unpin <id>`. The MCP tools are `publish_page`, `list_pages`, `remove_page`, `unshare_page`, `pin_page` and `unpin_page`. The pages host expires a page 30 days after its last publish unless pinned (COI-5881), and `list_pages` shows `pinned` or `expires=`.
+* **Verbs** - `treectl page publish --title <name> --path <file|dir> [--page <id>] [--public [--expires 7d|never]]`, `treectl page list`, `treectl page remove <id>`, `treectl page unshare <id>` and `treectl page pin|unpin <id>`. The MCP tools are `publish_page`, `list_pages`, `remove_page`, `unshare_page`, `pin_page` and `unpin_page`. The pages host expires a page 30 days after its last publish unless pinned (COI-5881), and `list_pages` shows `pinned` or `expires=`.
 * **Views** - the daemon counts each time Kai's client opens a page, and `list_pages` shows `views` and `last_viewed` ([page-views.md](page-views.md), COI-5679).
 * **Removal** - a visible client reads the published list every 5 seconds, so a removed page leaves it without a reload, its held view URL goes, and an open reader says it was removed (COI-5636).
 * **Inline** - `publish_page` also takes the page as `html`, at most 2 MiB, so a seat with no way to write a file can publish (COI-4677). Give `html` or `path`, not both. The token check below covers it.

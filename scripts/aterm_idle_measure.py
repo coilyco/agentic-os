@@ -2,7 +2,7 @@
 """Measure what idle treehouse seats cost a Linux host, from /proc alone (COI-5888).
 
 Samples every `treehouse hold` process (the holder), each holder's claude child, and the
-`treehouse daemon` over one window, then prints each group's share of one core (median,
+`treectl daemon` over one window, then prints each group's share of one core (median,
 mean, max), the groups' context switches a second, and the 1-minute load at both ends.
 The load is reported because every figure inflates with it. Only processes alive at both
 ends of the window count. Read-only, standard library only, no build and no spawned child.
@@ -20,14 +20,15 @@ from pathlib import Path
 
 PROC = Path("/proc")
 DEFAULT_WINDOW = 10.3
+TREE_NAMES = ("treectl", "treehouse", "aterm")
 
 
 def classify(comm: str, argv: list[str]) -> str | None:
     """Which group a process belongs to: holder, claude, daemon, or none."""
     args = argv[1:]
-    if comm == "treehouse" and "hold" in args:
+    if comm in TREE_NAMES and "hold" in args:
         return "holder"
-    if comm == "treehouse" and "daemon" in args:
+    if comm in TREE_NAMES and "daemon" in args:
         return "daemon"
     if comm == "claude":
         return "claude"

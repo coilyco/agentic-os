@@ -14,7 +14,7 @@ Legacy JSON remains a rollout fallback. No embedded roster exists. Exact
 ### Role scope
 
 The plan carries a per-role selection beside residency, and an assigned-role
-launch links only its own role's selection. A `treehouse gamedev`
+launch links only its own role's selection. A `treectl gamedev`
 launch links the game checkouts, a `platform` launch does
 not, and neither pays for worktrees it will never open.
 

@@ -12,7 +12,7 @@ Treehouse is built for agentic dev on spotty outdoor links (COI-3962). `just ate
 ## What runs
 
 * **A throwaway daemon** - the `treehouse` built from `aterm/`, on its own socket under `/tmp/badnet-*`, its own state directory and home, a loopback port, `--tailnet-port ""`. Nothing reaches the default socket or any seat, and it ends every session when it stops (`src/badnet/rig.ts`).
-* **Three fixture seats** - Alpha and Beta run `src/badnet/seat.py`, which stands in for claude: bracketed paste on, a claude-shaped transcript, a received log the lane counts. Cards runs `treehouse ask` in a loop and logs each pick.
+* **Three fixture seats** - Alpha and Beta run `src/badnet/seat.py`, which stands in for claude: bracketed paste on, a claude-shaped transcript, a received log the lane counts. Cards runs `treectl ask` in a loop and logs each pick.
 * **The link** - `src/badnet/link.ts`, a loopback relay between the app and the daemon. It works on writes, not packets, and models what TCP shows an app: latency and jitter each way in order, loss as the retransmit timer it costs (one lost segment waits at least 200 ms, a lost retransmit doubles it), an outage that holds data to the sender's next retransmit after the link returns, and a switch that leaves every open connection silent for good (`switch-reset` resets them). `link.test.ts` tests it on real sockets.
 * **The client** - the real app, mounted by `startBedAt(url)` in `src/journeys/bed.ts`, the same bed the mock-daemon journeys use. Its websocket reaches only the link.
 

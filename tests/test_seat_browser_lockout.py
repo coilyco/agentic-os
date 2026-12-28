@@ -59,7 +59,7 @@ def test_a_refusal_is_logged_with_its_holder_and_tells_the_seat_who(tmp_path: Pa
     assert (event["role"], event["seat"], event["holder"]) == ("director", "role-second", "role-first")
     assert event["holder_pid"] == os.getpid()
     assert seat == [(event["id"], profile, os.getpid())]
-    assert "role-first" in hint and "treehouse browser holders director" in hint
+    assert "role-first" in hint and "treectl browser holders director" in hint
 
 
 def test_a_retry_against_the_same_holder_counts_once(tmp_path: Path) -> None:

@@ -211,7 +211,7 @@ _siren_aterm_completion() {
     *) return 0 ;;
   esac
   local bin script
-  for bin in treehouse aterm ""; do
+  for bin in treectl treehouse aterm ""; do
     [ -z "$bin" ] && return 0
     command -v "$bin" >/dev/null 2>&1 && break
   done

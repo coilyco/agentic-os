@@ -7,7 +7,7 @@ export interface PageShown {
   id: string;
 }
 
-// The two lines `treehouse page` and its MCP tools print (aterm page.go and mcp.go).
+// The two lines `treectl page` and its MCP tools print (aterm page.go and mcp.go).
 const LINE = /^(?:published (pg_[a-z2-7]{20}), \d+ files, \d+ bytes|hosted (pg_[a-z2-7]{20}), shown to \d+ clients)/m;
 const TOOL = /(?:publish|host)_page$/;
 // A shell step counts only when it asked for a page, so a log it printed makes no entry.

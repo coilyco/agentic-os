@@ -20,10 +20,10 @@ async function openFocus(items: unknown[], hosted?: string): Promise<void> {
 }
 
 it("renders a sent message with code, a list and a link formatted", async () => {
-  const words = "Check `aterm --list` first:\n\n- the **stripe**\n- the [runbook](https://example.com/runbook)";
+  const words = "Check `treectl --list` first:\n\n- the **stripe**\n- the [runbook](https://example.com/runbook)";
   await openFocus([{ id: "p1", kind: "prompt", text: words, at: "2026-11-27T21:01:00Z" }]);
   const row = await until(() => mine("p1"), "the sent message");
-  expect(row.querySelector("code")?.textContent).toBe("aterm --list");
+  expect(row.querySelector("code")?.textContent).toBe("treectl --list");
   expect(row.querySelectorAll("ul > li")).toHaveLength(2);
   expect(row.querySelector("strong")?.textContent).toBe("stripe");
   expect(within(row).getByRole("link", { name: "runbook" })).toBeTruthy();

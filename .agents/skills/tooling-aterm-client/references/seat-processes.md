@@ -1,10 +1,10 @@
-# `treehouse procs`
+# `treectl procs`
 
 List or stop a seat's own processes, on Linux (ser8 and kserv).
 
 ```sh
-treehouse procs                 # pid and command, one per line
-treehouse procs --stop 123 456  # SIGTERM, only for pids in that list
+treectl procs                 # pid and command, one per line
+treectl procs --stop 123 456  # SIGTERM, only for pids in that list
 ```
 
 A seat needs this because every seat on a host shares the daemon's cgroup, and

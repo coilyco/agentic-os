@@ -55,7 +55,7 @@ The daemon's detector sends a session's `tui` reading (COI-3788, [the daemon doc
 
 ## The composer never types into a menu
 
-The composer types raw keys, so any select menu on the screen would take its text and Enter as picks, and a typed row would fill (COI-3689). It holds its send on three signals, any one of which is enough. A card read off the screen is up. A daemon ask is not a signal, since a question never expires and its seat works on (COI-5008). The screen still shows a menu after the card was answered, since a card answered at the wrong moment leaves a menu the keys did not reach. Or a menu footer (`Enter to select`, `Enter to confirm`, `Esc to cancel`, `Esc to go back`) is on the last four rows, which holds for a menu the card reader does not know (`menu-footer.ts`). A reply that quotes a footer sits above the input box and does not count. A menu that stays up 3 seconds after its card was answered did not take the keys, so its card returns. The delayed Enter of a pasted send is dropped if a menu opened in between. The daemon's own `treehouse send` path is the daemon's, COI-3243.
+The composer types raw keys, so any select menu on the screen would take its text and Enter as picks, and a typed row would fill (COI-3689). It holds its send on three signals, any one of which is enough. A card read off the screen is up. A daemon ask is not a signal, since a question never expires and its seat works on (COI-5008). The screen still shows a menu after the card was answered, since a card answered at the wrong moment leaves a menu the keys did not reach. Or a menu footer (`Enter to select`, `Enter to confirm`, `Esc to cancel`, `Esc to go back`) is on the last four rows, which holds for a menu the card reader does not know (`menu-footer.ts`). A reply that quotes a footer sits above the input box and does not count. A menu that stays up 3 seconds after its card was answered did not take the keys, so its card returns. The delayed Enter of a pasted send is dropped if a menu opened in between. The daemon's own `treectl send` path is the daemon's, COI-3243.
 
 ## The durable path
 
@@ -65,7 +65,7 @@ Screen reading is per harness and breaks when a harness redraws its menu differe
 
 * **The wait.** The asking call blocks for 15 minutes, then returns `waiting` with an `ask_id` and leaves the question up. A harness that cuts the call off leaves it up too.
 * **The late answer.** It is typed into the seat as `[from treehouse answer-<ask_id>]`, on the [seat timers'](seat-timers.md) delivery, so it follows the conversation and lands once. A dismissed question says so the same way.
-* **What ends it.** An answer, a client's `cancel_ask`, the seat's own `withdraw_question` (`treehouse ask --withdraw`), or the seat ending. A reload keeps it.
+* **What ends it.** An answer, a client's `cancel_ask`, the seat's own `withdraw_question` (`treectl ask --withdraw`), or the seat ending. A reload keeps it.
 * **Restart.** Pending questions are kept in `asks.json` beside the timers and come back under the same ids. A grant ask is the exception: it still times out and ends with its call.
 * **The frame.** An option may carry `preview` and `recommended`. The tools send recommended options first. A multi-question call shows one `ask` at a time with `position` and `total`. A seat can have more than one question up.
 * **The tools.** `ask_choice` and `send_user_question` take 2 to 4 options with a description each, `multiSelect`, and typed answers unless `allow_other` is false.

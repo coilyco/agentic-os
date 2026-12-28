@@ -21,7 +21,7 @@ export interface SendStep {
   output?: string;
 }
 
-// `treehouse send` and send_message both answer `<state> <id> to <session>`, then
+// `treectl send` and send_message both answer `<state> <id> to <session>`, then
 // an optional `: reason`. It is the one place the daemon names the target.
 const RECEIPT = /^(?:queued|held|delivered|failed) \S+ to (\S+?)(?::|\s|$)/;
 
@@ -44,7 +44,7 @@ export function sendTarget(step: SendStep): string | undefined {
 /** True for a step that sends to another seat, whether or not its receipt has landed. */
 export function isSend(step: { name: string; class: string; summary: string; fullSummary?: string }): boolean {
   if (SEND_TOOL.test(step.name)) return true;
-  return step.class === "shell" && /\b(?:treehouse|aterm) send\b/.test(step.fullSummary ?? step.summary);
+  return step.class === "shell" && /\b(?:treectl|treehouse|aterm) send\b/.test(step.fullSummary ?? step.summary);
 }
 
 /** A seat named by session, identity, or role, the ways `send` takes a target. */

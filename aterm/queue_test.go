@@ -9,7 +9,7 @@ import (
 )
 
 // COI-5354: four seats sat at claude's usage-limit menu for days, each holding messages
-// that kept `treehouse close` from ending it, and nothing could read or move them.
+// that kept `treectl close` from ending it, and nothing could read or move them.
 func TestADirectorReadsAndRedirectsAStuckSeatsQueueThenClosesIt(t *testing.T) {
 	rig := newClearRig(t)
 	menu, err := filepath.Abs(filepath.Join(claudeScreens, "usage-limit.txt"))

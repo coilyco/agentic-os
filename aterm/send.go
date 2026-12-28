@@ -446,7 +446,7 @@ func newSendCommand() *cli.Command {
 			args := cmd.Args().Slice()
 			if cmd.Bool("dry-run") {
 				if len(args) < 1 {
-					return withExit(exitUsage, fmt.Errorf("treehouse send --dry-run needs a target"))
+					return withExit(exitUsage, fmt.Errorf("treectl send --dry-run needs a target"))
 				}
 				route, err := hostRouteOf(args[0])
 				if err != nil {

@@ -15,7 +15,7 @@ import (
 	"github.com/urfave/cli/v3"
 )
 
-// sweepRecord is an open tracker record as `treehouse sweep` reads it. Texts are the
+// sweepRecord is an open tracker record as `treectl sweep` reads it. Texts are the
 // record's description and comments, oldest first, which is where seats name themselves.
 type sweepRecord struct {
 	ID    string   `json:"id"`

@@ -34,7 +34,7 @@ func newTimerCommand() *cli.Command {
 				Action: func(_ context.Context, cmd *cli.Command) error {
 					args := cmd.Args().Slice()
 					if len(args) < 2 {
-						return withExit(exitUsage, errors.New("treehouse timer add needs a time and a prompt"))
+						return withExit(exitUsage, errors.New("treectl timer add needs a time and a prompt"))
 					}
 					prompt := strings.Join(args[1:], " ")
 					if prompt == "-" {
@@ -95,7 +95,7 @@ func newTimerCommand() *cli.Command {
 				ArgsUsage: "<id>",
 				Action: func(_ context.Context, cmd *cli.Command) error {
 					if cmd.Args().Len() != 1 {
-						return withExit(exitUsage, errors.New("treehouse timer cancel needs one id. `treectl timer list` shows them"))
+						return withExit(exitUsage, errors.New("treectl timer cancel needs one id. `treectl timer list` shows them"))
 					}
 					reply, err := timerRequest(frame{Type: "timer_cancel", Target: cmd.Args().First()})
 					if err != nil {

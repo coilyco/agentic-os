@@ -1,6 +1,6 @@
 // `@` completion in the composer: which live sessions a typed prefix offers, and the
 // edit that inserts one. This host's come from the sidebar's list, linked hosts' from a
-// mesh list. The shell does the same from `treehouse agents`.
+// mesh list. The shell does the same from `treectl agents`.
 
 export interface Mention {
   /** Index of the `@`. */

@@ -641,7 +641,7 @@ export class MockHost implements HostConnection {
       reason: null,
     };
     this.messages = [message];
-    this.write("eng-platform-beetle-ox-gd85", `\r\n${envelope(message.from)} Can the roster ride the socket, not aterm --list --json?${PROMPT}`);
+    this.write("eng-platform-beetle-ox-gd85", `\r\n${envelope(message.from)} Can the roster ride the socket, not treectl --list --json?${PROMPT}`);
     this.emit({ type: "message", message });
     this.timers.push(
       setTimeout(() => {

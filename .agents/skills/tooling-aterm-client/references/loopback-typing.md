@@ -2,7 +2,7 @@
 
 **The hole.** The daemon judges a loopback browser by its socket's owning process, walked up the process table. A browser outside every seat's tree, such as Kai's own Chrome driven by an agent through an extension, is a person at the keyboard to that walk, so it types as Kai. `typingRefusal` in `aterm/daemon.go` is the one place that decides.
 
-**The design.** `treehouse daemon --loopback-unlock`, or `ATERM_LOOPBACK_UNLOCK`, makes a web peer on this host unlock before it types, by the same passkey or device-key assertion a remote device uses. Jev picked it over a per-client token held by the native app, probability 1.0 and confidence 1.0. Two reasons carry it:
+**The design.** `treectl daemon --loopback-unlock`, or `ATERM_LOOPBACK_UNLOCK`, makes a web peer on this host unlock before it types, by the same passkey or device-key assertion a remote device uses. Jev picked it over a per-client token held by the native app, probability 1.0 and confidence 1.0. Two reasons carry it:
 
 * **User presence.** An agent that drives Kai's page cannot satisfy a passkey or device key. A token the app holds sits in the page's reach, so it fails the case this record names.
 * **No new machinery.** The assertion handlers already accept any `web` client, and one gate changed.
