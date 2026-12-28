@@ -1,7 +1,7 @@
 // COI-6045: the hands-free turn loop. The app is faked at `window.__TAURI__`, as in
 // read-aloud.dom.test.ts, and the listen plugin is a queue the test pushes phrases onto.
 import { afterEach, expect, it } from "vitest";
-import { fireEvent, screen, SEATS, startBed, until, type Bed } from "./bed.ts";
+import { enableFeatures, fireEvent, screen, SEATS, startBed, until, type Bed } from "./bed.ts";
 
 let bed: Bed;
 const scope = globalThis as unknown as { __TAURI__?: unknown };
@@ -81,6 +81,7 @@ const typed = () => bed.mock.typed(SEATS.imp.id).join("");
 async function begin(): Promise<Phone> {
   bed = await startBed({ device: "phone" });
   const phone = fakePhone();
+  await enableFeatures(bed, "voice-mode");
   await bed.openSeat(SEATS.imp);
   fireEvent.click(await until(voice, "the voice mode button on the Android app"));
   return phone;
@@ -133,6 +134,7 @@ it.each([
   bed = await startBed({ device: "phone" });
   const phone = fakePhone();
   phone.refuseStart = refusal;
+  await enableFeatures(bed, "voice-mode");
   await bed.openSeat(SEATS.imp);
   fireEvent.click(await until(voice, "the voice mode button"));
   await until(() => note().includes(words), "the reason");
@@ -178,6 +180,7 @@ it("stops when listening ends under it, and when the seat closes", async () => {
 
 it.each([["a browser, with no listen plugin", false]] as const)("shows no voice button in %s", async () => {
   bed = await startBed({ device: "phone" });
+  await enableFeatures(bed, "voice-mode");
   await bed.openSeat(SEATS.imp);
   await until(() => document.querySelector(".xterm"), "the seat");
   expect(voice()).toBeNull();
