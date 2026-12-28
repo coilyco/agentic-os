@@ -116,6 +116,13 @@ for target in $(awk '!/^[[:space:]]*(#|$)/ && /^darwin\// { print }' \
         echo "$app_archive does not carry the bundle identifier $app_identifier" >&2
         exit 1
     }
+    # macOS ends a process that opens the camera under a bundle with no usage string.
+    camera_line=$(grep -F '<key>NSCameraUsageDescription</key>' "$app/Contents/Info.plist" || true)
+    if [ -z "$camera_line" ]; then
+        echo "$app_archive carries no NSCameraUsageDescription in Contents/Info.plist" >&2
+        exit 1
+    fi
+    echo "$app_archive Info.plist:${camera_line}"
     if [ -z "${AOS_RELEASE_UNSIGNED:-}" ]; then
         if ! command -v rcodesign >/dev/null 2>&1; then
             echo "rcodesign is required to read back the aterm app signature" >&2
