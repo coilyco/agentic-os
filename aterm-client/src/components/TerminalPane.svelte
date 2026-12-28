@@ -8,6 +8,7 @@
   import { clearsLine } from "../lib/staged";
   import type { Session } from "../lib/protocol";
   import { exitText, paneState, paneText, shouldOpen, terminalFor } from "../lib/terminals";
+  import { carriesFiles, dropOnShell } from "../lib/terminal-drop";
   import Vine from "./Vine.svelte";
 
   let { session, accent }: { session: Session; accent: string } = $props();
@@ -70,6 +71,30 @@
     });
   });
 
+  // A file dropped on a live shell goes up and its path is typed, quoted, with no Enter.
+  let dropping = $state(false);
+  let dropNote = $state("");
+  const takesDrop = (event: DragEvent): boolean => view.kind === "live" && carriesFiles(event);
+
+  function dragOver(event: DragEvent): void {
+    if (!takesDrop(event)) return;
+    event.preventDefault();
+    dropping = app.typing.allowed;
+  }
+
+  function dragLeave(event: DragEvent): void {
+    if (!(event.currentTarget as Node).contains(event.relatedTarget as Node | null)) dropping = false;
+  }
+
+  function dropped(event: DragEvent): void {
+    if (!takesDrop(event) || view.kind !== "live") return;
+    event.preventDefault();
+    dropping = false;
+    const files = Array.from(event.dataTransfer?.files ?? []);
+    if (!app.typing.allowed) dropNote = `This browser can watch the shell but not type into it (${app.typing.reason}).`;
+    else if (app.connection) void dropOnShell(app.connection, view.entry.id, files, (words) => (dropNote = words));
+  }
+
   function focusTerminal(): void {
     pane?.querySelector<HTMLTextAreaElement>("textarea")?.focus();
   }
@@ -98,7 +123,7 @@
   });
 </script>
 
-<div class="pane" bind:this={pane}>
+<div class="pane" class:dropping bind:this={pane} role="presentation" ondragover={dragOver} ondragleave={dragLeave} ondrop={dropped}>
   {#if view.kind === "live" || view.kind === "exited"}
     <div class="bar">
       <SeamVine seed={spotSeed(14)} edge="bottom" sides="end" reach={4} />
@@ -120,6 +145,9 @@
     <p id={`bang-${session.id}`} class="visually-hidden" role="status">{bang}</p>
     <!-- Present from the first frame, since a status inserted at exit is not announced. -->
     <div role="status">
+      {#if dropNote}
+        <p class="note">{dropNote}</p>
+      {/if}
       {#if watchOnly && view.kind === "live"}
         <p class="note">This browser can watch the shell but not type into it ({watchOnly}).</p>
       {:else if view.kind === "exited"}
@@ -145,6 +173,7 @@
 
 <style>
   .pane { flex: 1; display: flex; flex-direction: column; min-height: 0; min-width: 0; }
+  .pane.dropping { outline: 2px dashed var(--brand); outline-offset: -4px; }
   .bar { display: flex; align-items: center; justify-content: space-between; gap: 8px 12px; padding: 0 12px; border-bottom: 1px solid var(--line); }
   .name { font-family: var(--font-display); font-weight: 600; font-size: 14px; }
   .name.bang { font: 500 13px/1.3 var(--font-body); color: var(--text-soft); }

@@ -59,6 +59,15 @@ Kai, 2026-11-28: "I dont see an option to close the sidebar browser." Beside the
 * **Kept per seat** - `aterm.side-open.v2` holds each seat's choice, the newest 100. A seat with none falls back to the device-wide `aterm.side-open.v1`. A sheet starts put away on every load, as before.
 * **Close page** - on a host whose welcome lists `browser-close`, the Browser tab's bar offers Close page. It sends `browser_close` with the seat, and the host ends that page and answers `browser_state` `none`, which reads "You closed the page." A page the seat is driving asks first, with focus on Keep it so a second Enter ends nothing. A page this screen holds closes at once. The daemon half is COI-3828 ([browser.md](browser.md)), and the mock's `browserClose` option models it.
 
+## A file dropped on the shell (COI-6292)
+
+Dropping a file on a live shell uploads it to the host the shell runs on, with the [`file_upload`](file-upload.md) frames, then types its path single-quoted at the cursor in one `input`. It never sends Enter, so the line is read before it runs. Several files go on one line. Source: `src/lib/terminal-drop.ts`, `TerminalPane.svelte`.
+
+* **Where it lands** - the connection that holds the shell is the one that uploads, so a shell on a linked host gets a path valid on that host. The file stays in that terminal's `images/` directory until the shell ends.
+* **The cue** - a dashed outline while a file is over the pane. The pane takes the drop, so the composer attaches nothing.
+* **Refusals** - the host's reason shows under the shell, and nothing is typed. A read-only browser says it can only watch. A path with a control byte is not typed.
+* **Checked by** `src/journeys/terminal-drop.dom.test.ts`, and the daemon half in `aterm/daemon_terminal_upload_test.go`.
+
 ## Left-sidebar terminal
 
 ## A staged command (COI-3306)

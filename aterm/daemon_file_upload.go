@@ -82,8 +82,8 @@ func (d *daemon) uploadFile(cl *client, message frame) error {
 		return d.abortUpload(cl, message)
 	}
 	s := cl.attached[message.Session]
-	if s == nil || s.kind == kindTerminal {
-		return withReason(reasonSessionUnknown, fmt.Errorf("not attached to a seat named %q", message.Session))
+	if s == nil {
+		return withReason(reasonSessionUnknown, fmt.Errorf("not attached to a session named %q", message.Session))
 	}
 	if err := d.fileRefusal(cl, s); err != nil {
 		return err
@@ -102,23 +102,18 @@ func (d *daemon) uploadFile(cl *client, message frame) error {
 	return cl.c.write(frame{Type: "file_uploaded", ID: message.ID, Session: s.name, UploadID: piece.id, Offset: piece.offset, Path: piece.path})
 }
 
-// fileRefusal is the typing guard an upload and its abort both take.
+// fileRefusal is the typing guard an upload and its abort both take, the same one
+// that guards typing into a seat or a terminal.
 func (d *daemon) fileRefusal(cl *client, s *ptySession) error {
 	if cl.owned[s.name] {
 		return nil
 	}
-	return d.typingRefusal(cl, "a process inside a treehouse session cannot hand a seat a file, write it and name its path")
+	return d.typingRefusal(cl, "a process inside a treehouse session cannot hand a session a file, write it and name its path")
 }
 
-// abortUpload finds the upload on any seat, since an abort names no session.
+// abortUpload finds the upload on any seat or terminal, since an abort names no session.
 func (d *daemon) abortUpload(cl *client, message frame) error {
-	d.mu.Lock()
-	sessions := make([]*ptySession, 0, len(d.sessions))
-	for _, s := range d.sessions {
-		sessions = append(sessions, s)
-	}
-	d.mu.Unlock()
-	for _, s := range sessions {
+	for _, s := range d.everySession() {
 		if !s.holdsUpload(message.UploadID) {
 			continue
 		}
