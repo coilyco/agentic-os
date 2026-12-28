@@ -297,7 +297,7 @@ func startPTYSession(d *daemon, name string, message frame) (*ptySession, error)
 		suffix = randomID(3)
 	} else {
 		token = randomID(24)
-		env, suffix = d.withGuardShims(d.withOpenShims(d.withCDPEndpoint(d.withDaemonSocket(d.withSeatEnv(sessionEnv(message.Env, name, token))), token))), token[:6]
+		env, suffix = d.withGuardShims(d.withOpenShims(d.withCDPEndpoint(d.withDaemonSocket(d.withSubagentCap(d.withSeatEnv(sessionEnv(message.Env, name, token)))), token))), token[:6]
 	}
 	env = withSessionOrigin(env, message.Origin)
 	var asSeat string
