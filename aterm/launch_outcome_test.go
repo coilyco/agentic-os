@@ -88,6 +88,9 @@ const laterDyingSeat = `sleep 1.5; ` + dyingSeat
 // new seat running script, and returns the sender's client and the answer it heard.
 func launchFromPastingSender(t *testing.T, listen time.Duration, script string) (*testClient, peerMessage) {
 	t.Helper()
+	// Registered before the daemon, so it runs after the daemon's loops have stopped.
+	earlierOpen, earlierWait := openRole, launchOutcomeWait
+	t.Cleanup(func() { openRole, launchOutcomeWait = earlierOpen, earlierWait })
 	testDaemon(t)
 	sender := dialTest(t)
 	sender.spawn("eng-platform-beetle-ox", "eng-platform", "Beetle-Ox",
@@ -95,8 +98,6 @@ func launchFromPastingSender(t *testing.T, listen time.Duration, script string) 
 	sender.until("READY")
 	t.Setenv(sessionTokenEnv, sender.token())
 	t.Setenv(defaultWorkingEnvVar, t.TempDir())
-	earlierOpen, earlierWait := openRole, launchOutcomeWait
-	t.Cleanup(func() { openRole, launchOutcomeWait = earlierOpen, earlierWait })
 	launchOutcomeWait = listen
 	openRole = func(role, _ string) error {
 		dialTest(t).spawnSeat("scientist-evie-cd12", role, "Evie", "goose", script)
