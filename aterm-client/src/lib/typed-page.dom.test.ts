@@ -12,13 +12,24 @@ interface Store {
   writes: [string, unknown][];
   refuse?: string;
   refuseKey?: string;
+  /** Reads fail this many times, then the host answers. */
+  listFails?: number;
+  /** Called by each read, so a test can hold the answer back. */
+  listGate?: Promise<void>;
 }
 
-function open(name: string, held: Record<string, unknown> = {}) {
-  const store: Store = { held: { ...held }, writes: [] };
+function open(name: string, held: Record<string, unknown> = {}, slow: Partial<Store> = {}) {
+  const store: Store = { held: { ...held }, writes: [], ...slow };
   const treehouse = {
     store: {
-      list: async () => ({ ...store.held }),
+      list: async () => {
+        if (store.listFails) {
+          store.listFails--;
+          throw Object.assign(new Error("offline"), { code: "offline" });
+        }
+        await store.listGate;
+        return { ...store.held };
+      },
       get: async (key: string) => store.held[key] ?? null,
       set: async (key: string, value: unknown) => {
         if (store.refuse) throw Object.assign(new Error("refused"), { code: store.refuse });
@@ -48,16 +59,21 @@ function open(name: string, held: Record<string, unknown> = {}) {
   };
   const tick = (key: string) => unit(key).querySelector<HTMLInputElement>(".th-check")!.click();
   const send = () => submit.click();
-  return { store, unit, submit, status, fill, tick, send, fire };
+  const loading = () => !document.getElementById("th-loading")!.hidden;
+  const frozen = () => [...document.querySelectorAll<HTMLInputElement>("#th-typed input")].every((each) => each.disabled);
+  return { store, unit, submit, status, fill, tick, send, fire, loading, frozen };
 }
 
 const settled = (check: () => void) => vi.waitFor(check, { timeout: 4000 });
 
 let page: ReturnType<typeof open> | undefined;
+// The page holds still until its saved answers are read.
+const ready = () => settled(() => expect(page!.loading()).toBe(false));
 
 describe("a checklist page", () => {
   it("stores each tick and note as it is given, then submits and says where it went", async () => {
     page = open("typed-checklist.html");
+    await ready();
     expect(page.submit.type).toBe("button"); // a sandboxed frame never submits a form
     page.tick("c.ser8");
     await settled(() => expect(page!.store.writes).toEqual([["c.ser8", { checked: true, note: "" }]]));
@@ -77,6 +93,7 @@ describe("a checklist page", () => {
 
   it("sends a note still being typed before the submit", async () => {
     page = open("typed-checklist.html");
+    await ready();
     expect(page.submit.type).toBe("button"); // a sandboxed frame never submits a form
     const input = page.unit("c.notes").querySelector<HTMLInputElement>("[data-value]")!;
     input.value = "half typed";
@@ -91,6 +108,7 @@ describe("a checklist page", () => {
       submitted: {},
       receipt: { delivered: false },
     });
+    await ready();
     await settled(() => expect(page!.status()).toContain("Saved, seat not running"));
     expect(page.unit("c.ser8").querySelector<HTMLInputElement>(".th-check")!.checked).toBe(true);
     expect(page.unit("c.ser8").querySelector<HTMLInputElement>("[data-value]")!.value).toBe("seen");
@@ -99,6 +117,7 @@ describe("a checklist page", () => {
 
   it("keeps an answer a locked device could not save, and sends it on Submit", async () => {
     page = open("typed-checklist.html");
+    await ready();
     expect(page.submit.type).toBe("button"); // a sandboxed frame never submits a form
     page.store.refuse = "locked";
     page.tick("c.ser8");
@@ -109,9 +128,48 @@ describe("a checklist page", () => {
   });
 });
 
+describe("a page opened before its saved answers arrive", () => {
+  const saved = { "c.ser8": { checked: true, note: "no route" }, "c.notes": { checked: true, note: "" } };
+
+  it("says it is loading, holds every control and Submit, then shows the answers", async () => {
+    let arrive!: () => void;
+    page = open("typed-checklist.html", saved, { listGate: new Promise((done) => (arrive = done)) });
+    expect(page.loading()).toBe(true);
+    expect(page.frozen()).toBe(true);
+    expect(page.submit.disabled).toBe(true);
+    expect(document.getElementById("th-typed")!.getAttribute("aria-busy")).toBe("true");
+    arrive();
+    await settled(() => expect(page!.loading()).toBe(false));
+    expect(page.frozen()).toBe(false);
+    expect(page.unit("c.ser8").querySelector<HTMLInputElement>(".th-check")!.checked).toBe(true);
+    expect(page.unit("c.ser8").querySelector<HTMLInputElement>("[data-value]")!.value).toBe("no route");
+    expect(page.submit.disabled).toBe(false);
+  });
+
+  it("asks again when the host will not answer yet, and says so", async () => {
+    page = open("typed-checklist.html", saved, { listFails: 2 });
+    await settled(() => expect(document.querySelector("#th-loading p")!.textContent).toContain("Still loading"));
+    expect(page.unit("c.ser8").querySelector<HTMLInputElement>(".th-check")!.checked).toBe(false);
+    await vi.waitFor(() => expect(page!.loading()).toBe(false), { timeout: 6000 });
+    expect(page.unit("c.ser8").querySelector<HTMLInputElement>(".th-check")!.checked).toBe(true);
+  }, 10_000);
+
+  it("never saves over what it was not shown: a submit after the reload keeps every earlier answer", async () => {
+    page = open("typed-checklist.html", saved);
+    await settled(() => expect(page!.loading()).toBe(false));
+    page.tick("c.kserv");
+    await settled(() => expect(page!.store.held["c.kserv"]).toEqual({ checked: true, note: "" }));
+    page.send();
+    await settled(() => expect(page!.status()).toContain("Sent, seat told."));
+    expect(page.store.held).toMatchObject(saved);
+    expect(page.store.writes.map(([key]) => key)).toEqual(["c.kserv", "submitted"]);
+  });
+});
+
 describe("a form page", () => {
   it("saves the other answers past one the daemon refuses, and holds the submit", async () => {
     page = open("typed-form.html");
+    await ready();
     page.store.refuseKey = "f.name";
     page.fill("f.name", "v2");
     page.fill("f.hosts", "3");
@@ -127,6 +185,7 @@ describe("a form page", () => {
 
   it("holds Submit until the required fields are filled, and stores typed values", async () => {
     page = open("typed-form.html");
+    await ready();
     expect(page.submit.disabled).toBe(true);
     page.fill("f.name", "v2");
     page.fill("f.hosts", "3");
@@ -147,6 +206,7 @@ describe("a form page", () => {
 describe("a decision list", () => {
   it("stores a choice, lets custom words replace it, and submits", async () => {
     page = open("typed-decisions.html");
+    await ready();
     page.unit("d.ship").querySelector<HTMLInputElement>('input[value="approve"]')!.click();
     await settled(() => expect(page!.store.held["d.ship"]).toEqual({ by: "person", option: "approve" }));
     page.unit("d.lane").querySelector<HTMLInputElement>('input[value="fast"]')!.click();
@@ -162,6 +222,7 @@ describe("a decision list", () => {
 
   it("shows a default as one, and keeps it one through a note", async () => {
     page = open("typed-decisions.html", { "d.ship": { option: "defer", by: "default" } });
+    await ready();
     const defaulted = () => page!.unit("d.ship").querySelector<HTMLElement>("[data-defaulted]")!;
     await settled(() => expect(defaulted().hidden).toBe(false));
     page.fill("d.ship", "fine by me");
