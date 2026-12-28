@@ -415,6 +415,9 @@ type daemonOptions struct {
 	// DismissedExpiry is how long a dismissed page is kept before it is removed, 0 for
 	// never (COI-6270).
 	DismissedExpiry time.Duration
+	// AutoReopen reopens the seats a restart ended, when the daemon starts. The zero
+	// value is off (COI-6291).
+	AutoReopen autoReopenSettings
 	// PtySize is whose box a session's PTY takes, empty for latest.
 	PtySize sizePolicy
 	// LinksFile names the connectors that resolve refs, empty for none (COI-4760).
@@ -562,6 +565,7 @@ func runDaemon(options daemonOptions, stderr io.Writer) error {
 	d.sweepDead()
 	d.refreshDead()
 	go d.watchDead(contextDone, deadSweepEvery)
+	go d.watchAutoReopen(contextDone, options.AutoReopen, time.Now(), autoReopenEvery)
 	go d.watchBlocked(contextDone, blockedEvery)
 	if d.finishShadow != nil {
 		go d.watchShadows(contextDone, snapshotEvery(logf), shadowSnapshot)
