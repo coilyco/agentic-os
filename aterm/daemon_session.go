@@ -219,6 +219,8 @@ type ptySession struct {
 	// before the daemon first saw it is unknown, so a restart counts from the restart.
 	stateNow   string
 	stateSince time.Time
+	// progStatus is what the seat's program reported over OSC 7501 (COI-6290).
+	progStatus programStatus
 	// screenNow is the detector's finer reading, pushed when it flips. See detectScreen.
 	screenNow string
 	// notices and settings are what the harness shows its user beyond the transcript.
@@ -536,6 +538,9 @@ func (s *ptySession) output(chunk []byte) {
 	degradedBefore := len(s.degraded)
 	pasteSeenBefore := s.pasteSeen
 	s.scanModes(chunk)
+	probe := s.kind != kindTerminal && s.progStatus.scan(chunk, s.lastOutput)
+	// A holder's replay is old output, so a probe in it is not a program waiting now.
+	probe = probe && offset >= s.replayEnd
 	if !pasteSeenBefore && s.pasteSeen {
 		s.pasteSince = s.lastOutput
 	}
@@ -559,6 +564,9 @@ func (s *ptySession) output(chunk []byte) {
 	lost := writeTo(clients, frame{Type: "output", Session: s.name, Data: chunk, Offset: offset})
 	s.stream.Unlock()
 	s.detachAll(lost)
+	if probe {
+		_ = s.writePTY(statusReply)
+	}
 	if s.kind == kindTerminal {
 		return
 	}
@@ -1238,6 +1246,9 @@ func (s *ptySession) currentState(now time.Time, lines []string, ready bool, qui
 			s.screenNow = held
 		}
 	}
+	if ready && s.kind != kindTerminal {
+		state = s.progStatus.over(state, quiet)
+	}
 	if s.stateNow != state {
 		s.stateNow, s.stateSince = state, now
 		if state == stateStarting && !s.started.IsZero() {
@@ -1571,6 +1582,7 @@ func (s *ptySession) statusAs(lines int, show func([]string) []string) sessionSt
 		QuietSeconds: int(quiet / time.Second), InputSeconds: input,
 		Drafted: s.unsentDraft() != draftNone, Pending: len(s.pending), Clients: len(s.clients),
 		Rows: rows, Cols: cols, Prompt: promptLines(s.seat, s.cardLines(text)), Screen: tailLines(text, lines),
+		Reported: s.progStatus.view(),
 	}
 }
 
@@ -1642,6 +1654,7 @@ func (s *ptySession) view() sessionView {
 		ActivityAt:   activityAt,
 		Notices:      s.notices.view(),
 		Harness:      s.settings.view(),
+		Reported:     s.progStatus.view(),
 	}
 }
 

@@ -528,6 +528,9 @@ type sessionView struct {
 	// both absent when unread. See references/seat-state.md.
 	Notices []noticeView `json:"notices,omitempty"`
 	Harness *harnessView `json:"harness,omitempty"`
+	// Reported is what the seat's program said it is doing over OSC 7501, absent until it
+	// does. State above already reads it. See references/seat-state.md.
+	Reported *reportedView `json:"reported,omitempty"`
 	// Timers are the seat's pending daemon timers, soonest first (COI-4886).
 	Timers []timerView `json:"timers,omitempty"`
 }
