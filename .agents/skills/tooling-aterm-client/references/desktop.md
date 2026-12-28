@@ -4,7 +4,7 @@ A windowed Tauri 2 app around the same client bundle the [Android app](android.m
 
 **The identity is productName `Treehouse` and bundle id `dev.coilyco.treehouse.desktop`.** The signed CLI wrapper `Treehouse.app` that ships inside the aos formula already holds `dev.coilyco.treehouse`, and macOS privacy grants attach to that id (COI-50), so the windowed app must not take it. `tauri.conf.json` keeps `dev.coilyco.treehouse` for Android, where it is the permanent application id. `tauri.macos.conf.json` is merged over it on macOS only and sets the Mac name and id. The wrapper is untouched. The two bundles share a file name and sit in different folders, the wrapper in the Cellar and the app in `~/Applications`.
 
-**Tauri's `"targets": "all"` does build a macOS target.** `just treehouse-mac-build` produced a 6 MiB arm64 `Treehouse.app` with only the Command Line Tools, no Xcode. No workflow builds the app yet. The workflow contract admits `macos-15` on a public repo only (`aos-cli-release.yml` uses it for the seat guards), so a Mac build is the proof until one does.
+**Tauri's `"targets": "all"` does build a macOS target.** `just treehouse-mac-build` produced a 6 MiB arm64 `Treehouse.app` with only the Command Line Tools, no Xcode. No workflow builds the bundle yet. `treehouse-mac.yml` compiles the shell and runs its Rust tests on `macos-15`, which the workflow contract admits on a public repo only, so a Mac is not needed to prove a menu or shell change (COI-5740).
 
 ## What it does at launch
 
@@ -24,6 +24,10 @@ On the Mac, View > Reload (Cmd+R) fires a cancelable `treehouse:reload` window e
 (COI-4800). A client that answers it re-reads the open page view, or itself when none is
 open. A window whose client never loaded is reloaded by the shell. On Windows, Ctrl+R is
 WebView2's own. No Windows menu binds it, which would take it from shell history search.
+
+## Allow Folder Access
+
+The app menu's Allow Folder Access runs `treehouse grant-folders` through the login shell, off the menu's thread because macOS waits on the person for each folder. A dialog then shows the verb's lines, one per folder, and its error when it failed. A second click while one runs does nothing. What the verb does and why: [the folder grant](../../../../docs/treehouse-desktop-grant.md) (COI-5740).
 
 ## Commands
 

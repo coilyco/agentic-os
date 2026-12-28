@@ -40,6 +40,13 @@ fn treehouse(args: &str) -> Option<String> {
   output.status.success().then(|| String::from_utf8_lossy(&output.stdout).into_owned())
 }
 
+/// A treehouse verb's success, stdout and stderr, for one whose failure is an answer too.
+pub fn treehouse_answer(args: &str) -> Option<(bool, String, String)> {
+  let output = Command::new("/bin/zsh").args(["-lc", &format!("treehouse {args}")]).output().ok()?;
+  let text = |bytes: &[u8]| String::from_utf8_lossy(bytes).into_owned();
+  Some((output.status.success(), text(&output.stdout), text(&output.stderr)))
+}
+
 fn live_director() -> Option<Seat> {
   seat_of_role(&treehouse("agents --json")?, DIRECTOR_ROLE)
 }
