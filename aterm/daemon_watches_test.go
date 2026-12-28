@@ -81,7 +81,7 @@ func newTestEvents(t *testing.T, f *fakeEvents) *githubEvents {
 	server := httptest.NewServer(f)
 	t.Cleanup(server.Close)
 	return &githubEvents{api: server.URL, client: server.Client(),
-		bearer: func(context.Context, string) (string, error) { return "ghs_read", nil }}
+		bearer: func(context.Context, eventWatch) (string, error) { return "ghs_read", nil }}
 }
 
 func TestAPullRequestWatchFiresOnMergeAndOnCloseAndSpendsNoQuotaWhileQuiet(t *testing.T) {
@@ -163,6 +163,9 @@ func TestWatchesSurviveOnDiskAndAnUnreadableFileIsSetAside(t *testing.T) {
 // COI-5990 end to end: a seat registers for a merge through the verb, the pull request
 // merges, and the daemon's own poll types the wake into the seat, with no timer armed.
 func TestAWatchedPullRequestMergeWakesTheSeatWithNoTimer(t *testing.T) {
+	// The App read is what this test covers, so the seat's own login stays out of it.
+	t.Setenv("GH_TOKEN", "")
+	t.Setenv("GITHUB_TOKEN", "")
 	every := watchEvery
 	watchEvery = 100 * time.Millisecond
 	t.Cleanup(func() { watchEvery = every })

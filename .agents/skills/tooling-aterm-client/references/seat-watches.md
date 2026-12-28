@@ -22,11 +22,11 @@ It is your own registration coming back, not Kai and not a peer.
 
 ## How it fires
 
-The daemon reads each watch every 20 seconds, so a wake lands within a minute of the event. A poll that changed nothing sends the stored ETag and gets a 304, which costs no API quota. Reads use a read-only installation token minted by the [GitHub broker](github-token.md), never the seat's own login.
+The daemon reads each watch every 20 seconds, so a wake lands within a minute of the event. A poll that changed nothing sends the stored ETag and gets a 304, which costs no API quota. A read uses the registering seat's own `GH_TOKEN`, which `watch add` sends and the daemon keeps in memory only (COI-6180), else a read token from the [GitHub broker](github-token.md). A daemon restart drops the token, so run the same `watch add` again and it refreshes the watch and adds no second one. A token with under 200 calls left is not read until its reset, and the watch list says so.
 
 A fired watch becomes a due timer the daemon arms for itself, so delivery is the seat timers': kept on disk, following the conversation across a reload and typed once. A watch with no event after 7 days wakes the seat with that fact.
 
 ## Where it stops
 
 * **Kinds** - GitHub pull request merges and workflow runs. A tracker record changing state and a deploy rolling an image are the next kinds, and the reader interface in `aterm/daemon_watches.go` is where each lands.
-* **A daemon with no GitHub App credentials** lists the watch with the read failure and fires nothing. Keep a timer beside a watch the work cannot do without.
+* **A watch with no seat token and no App credentials** lists the read failure and fires nothing. Keep a timer beside a watch the work cannot do without.
