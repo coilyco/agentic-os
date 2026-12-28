@@ -171,14 +171,16 @@ func TestTerminalSpawnRefusesWhatOnlyASeatTakes(t *testing.T) {
 	}
 }
 
-func TestTerminalSpawnFromARemoteDeviceIsRefusedBeforeAndAfterAPasskey(t *testing.T) {
+// A device unlocked by anything but a user-verified passkey assertion keeps the refusal
+// the client words as "cannot open a terminal yet". COI-6224.
+func TestTerminalSpawnFromARemoteDeviceIsRefusedWithoutAPasskeyAssertion(t *testing.T) {
 	d := newDaemon(func(string, ...any) {})
 	d.holdDir = testHoldDir(t)
 	for asserted, want := range map[bool]string{false: reasonPasskeyRequired, true: reasonRemoteTerminal} {
 		cl := &client{peerStanding: peerStanding{remote: true}, asserted: asserted, owned: map[string]bool{}, attached: map[string]*ptySession{}}
 		err := d.handle(cl, frame{Type: "spawn", Kind: kindTerminal})
 		if reasonFor(err) != want {
-			t.Fatalf("a remote device with asserted=%v gets %q, got %v", asserted, want, err)
+			t.Fatalf("a remote device with asserted=%v and no assertion gets %q, got %v", asserted, want, err)
 		}
 	}
 	if len(d.terminals) != 0 {

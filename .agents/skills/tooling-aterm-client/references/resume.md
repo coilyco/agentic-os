@@ -15,7 +15,7 @@ A phone lock drops the websocket, and the redial is a new connection that starts
 ## What it leaves closed
 
 * **A connection with no live proof** gets `passkey_required` on every locked frame and every typing frame (COI-2484, COI-2540). A refused `resume` changes nothing.
-* **A remote device still cannot open a terminal**, proof or not (`remote_terminal`).
+* **A remote device opens a terminal only within 5 minutes of a user-verified passkey assertion** (COI-6224). A resume, a device key, an enrollment or a brokered unlock does not count, and each of those gets `remote_terminal`. The daemon logs a `remote terminal opened:` line with the time, device, seat and assertion age. A shell already open outlives the window.
 * **Only a remote web connection resumes.** Any other peer gets a usage error.
 * **The Keystore key is unchanged**, timeout 0, so every signature still asks for a fingerprint. Raising it would loosen the key for every signature and works for the APK alone. A proof covers the PWA too.
 
