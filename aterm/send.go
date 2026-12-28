@@ -282,6 +282,12 @@ func newDaemonCommand() *cli.Command {
 				Usage:   "stash an unsent draft left untouched this long out of its box, 0 for never",
 				Sources: cli.EnvVars(draftStashAfterEnv),
 			},
+			&cli.DurationFlag{
+				Name:    "dismissed-expiry",
+				Value:   defaultDismissedExpiry,
+				Usage:   "remove a dismissed page this long after its dismissal, unless it is restored first, 0 for never",
+				Sources: cli.EnvVars(dismissedExpiryEnv),
+			},
 			&cli.StringFlag{
 				Name:    "pty-size",
 				Value:   string(sizeLatest),
@@ -397,6 +403,7 @@ func newDaemonCommand() *cli.Command {
 				SessionWarnGB:      int(cmd.Int("session-warn-gb")),
 				ImageBudget:        cmd.Int64("image-budget"),
 				FileMax:            cmd.Int64("file-max-bytes"),
+				DismissedExpiry:    cmd.Duration("dismissed-expiry"),
 				PtySize:            ptySize,
 				Treehouse: treehouseOptions{
 					Broker:      cmd.String("treehouse-broker"),
