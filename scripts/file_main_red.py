@@ -12,6 +12,7 @@ from __future__ import annotations
 import json
 import os
 import sys
+import urllib.error
 import urllib.request
 
 API_URL = os.environ.get("LINEAR_API_URL", "https://api.linear.app/graphql")
@@ -20,15 +21,35 @@ LABELS = ("agentic-os", "role:eng-platform", "Bug")
 OPEN_STATES = ["triage", "backlog", "unstarted", "started"]
 
 
+def failure_words(key: str, status: int | None, text: str) -> str:
+    """What Linear said: each GraphQL error's message and code, never the key or headers."""
+    try:
+        errors = json.loads(text).get("errors") or []
+        said = "; ".join(
+            f"{e['message']} ({(e.get('extensions') or {}).get('code') or (e.get('extensions') or {}).get('type') or 'no code'})"
+            for e in errors
+        )
+    except (ValueError, AttributeError, KeyError, TypeError):
+        said = ""
+    said = said or text[:300]
+    where = f"HTTP {status}" if status else "GraphQL error"
+    return f"Linear {where}: {said}".replace(key, "<key>")[:600]
+
+
 def call(key: str, query: str, variables: dict) -> dict:
-    """One GraphQL request, returning its data or raising on any error."""
+    """One GraphQL request, returning its data or raising with Linear's own words."""
     body = json.dumps({"query": query, "variables": variables}).encode()
     headers = {"Authorization": key, "Content-Type": "application/json"}
     request = urllib.request.Request(API_URL, data=body, headers=headers)
-    with urllib.request.urlopen(request, timeout=20) as response:
-        payload = json.load(response)
+    try:
+        with urllib.request.urlopen(request, timeout=20) as response:
+            text = response.read().decode()
+    except urllib.error.HTTPError as err:
+        # A 400 carries the GraphQL errors in its body, which urlopen raises past.
+        raise RuntimeError(failure_words(key, err.code, err.read().decode(errors="replace"))) from None
+    payload = json.loads(text)
     if payload.get("errors"):
-        raise RuntimeError(json.dumps(payload["errors"])[:300])
+        raise RuntimeError(failure_words(key, None, text))
     return payload["data"]
 
 
@@ -93,7 +114,11 @@ def main() -> int:
     if not key:
         print(f"::warning::LINEAR_ALERT_KEY is not set, so no record was filed for: {title}")
         return 0
-    print(file_failure(key, title, body))
+    try:
+        print(file_failure(key, title, body))
+    except RuntimeError as err:
+        print(f"::error::{err}")
+        return 1
     return 0
 
 
