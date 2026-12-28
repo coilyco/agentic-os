@@ -14,6 +14,7 @@
   import PageLinks from "./PageLinks.svelte";
   import QuoteButton from "./QuoteButton.svelte";
   import { PAGE_REMOVED } from "../lib/treehouse-pages";
+  import { noteScroll, takeScroll } from "../lib/spot.svelte";
 
   // A page this host keeps opens live, answering through window.treehouse. A
   // claude.ai page shows the source it was published from, with a link out to the real one.
@@ -106,6 +107,18 @@
     closePage();
   }
 
+  // The frame says how far it is scrolled, and is told once where to return to.
+  function heard(event: MessageEvent): void {
+    const data = event.data as { treehouse?: unknown; y?: unknown } | null;
+    if (!page || !frame || event.source !== frame.contentWindow || data?.treehouse !== "scroll" || typeof data.y !== "number") return;
+    noteScroll(page.id, data.y);
+  }
+
+  function framed(): void {
+    const y = page ? takeScroll(page.id) : 0;
+    if (y > 0) frame?.contentWindow?.postMessage({ treehouse: "scroll-to", y }, "*");
+  }
+
   function keys(event: KeyboardEvent): void {
     if (event.key !== "Tab" || !dialog) return;
     // The page behind stays out of the tab order while this is open.
@@ -123,7 +136,7 @@
   }
 </script>
 
-<svelte:window onkeydown={escape} />
+<svelte:window onkeydown={escape} onmessage={heard} />
 
 {#if app.pageOpen !== null}
   <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
@@ -163,7 +176,7 @@
         <p class="note" role="status">Answers on this page are kept on its machine, and {row.from} reads them.{#if row.seatEnded} That seat has ended, and the answers stay with the page.{/if}</p>
       {/if}
       {#if doc}
-        <iframe bind:this={frame} title={row.title} sandbox={PAGE_SANDBOX} srcdoc={doc} referrerpolicy="no-referrer"></iframe>
+        <iframe bind:this={frame} title={row.title} sandbox={PAGE_SANDBOX} srcdoc={doc} referrerpolicy="no-referrer" onload={framed}></iframe>
       {:else}
         <p class="warn" role="status">This page came with no source to show.</p>
       {/if}

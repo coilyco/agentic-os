@@ -45,6 +45,11 @@
     if (missing) return PAGE_REMOVED;
     return `Opening the page from ${host.label}.`;
   });
+
+  // A page a restart reopens that has since gone leaves the app home, with nothing said.
+  $effect(() => {
+    if (pageWait.page && pageWait.quiet && words === PAGE_REMOVED) stopPageWait();
+  });
 </script>
 
 {#if pageWait.page}

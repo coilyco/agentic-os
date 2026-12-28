@@ -75,6 +75,19 @@ const SCRIPT = `(() => {
   addEventListener("message", (event) => {
     if (event.source === parent && event.data && event.data.treehouse === "clear-selection") document.getSelection().removeAllRanges();
   });
+  // Where the page is scrolled goes up, so the app can return to it after a restart.
+  let moved = 0;
+  let touched = false;
+  const where = () => parent.postMessage({ treehouse: "scroll", y: Math.round(scrollY) }, "*");
+  addEventListener("scroll", () => { clearTimeout(moved); moved = setTimeout(where, 250); }, { passive: true });
+  for (const kind of ["wheel", "touchstart", "keydown"]) addEventListener(kind, () => { touched = true; }, { passive: true, capture: true });
+  addEventListener("message", (event) => {
+    if (event.source !== parent || !event.data || event.data.treehouse !== "scroll-to") return;
+    const y = Number(event.data.y);
+    if (!(y >= 0)) return;
+    const go = () => { if (!touched) scrollTo(0, y); };
+    go(); setTimeout(go, 300); setTimeout(go, 1200);
+  });
   Object.defineProperty(window, "treehouse", { value: Object.freeze({ store, page: Object.freeze(PAGE) }) });
 })();`;
 

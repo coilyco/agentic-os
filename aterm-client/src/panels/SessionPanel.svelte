@@ -27,6 +27,7 @@
   import SplitHandle from "../components/SplitHandle.svelte";
   import { viewChoice } from "../lib/view-choice.svelte";
   import { pageRef } from "../lib/page-ref.svelte";
+  import { takeSeatHint } from "../lib/spot.svelte";
   import { focusSidebarButton, seatSidebar } from "../lib/seat-sidebar.svelte";
   import Terminal from "../components/Terminal.svelte";
   import Transcript from "../components/Transcript.svelte";
@@ -268,6 +269,12 @@
   }
   // Below 1000px the side panel is a bottom sheet over the seat's terminal, and starts put away.
   let raised = $state(false);
+  // A seat the app reopens after the system discarded it opens its sheet as it was (COI-6279).
+  untrack(() => {
+    const hint = takeSeatHint(session.id);
+    if (hint?.tab) side = hint.tab;
+    if (hint?.sheet && !split) raised = true;
+  });
   // A rail button opens its view, and the one already showing closes the panel (COI-4717).
   function railPick(tab: SideTab): void {
     if ((split ? sideOpen : raised) && side === tab) {
@@ -315,11 +322,13 @@
   const sidebarOpen = $derived(split ? sideOpen : raised);
   $effect(() => {
     seatSidebar.open = sidebarOpen;
+    seatSidebar.tab = side;
     seatSidebar.identity = session.identity;
     seatSidebar.toggle = toggleSidebar;
     return () => {
       seatSidebar.toggle = null;
       seatSidebar.open = false;
+      seatSidebar.tab = null;
     };
   });
   // On a phone the sheet covers what Find and feedback open over, so those put it away first.
