@@ -123,3 +123,10 @@ Parsing-only change under 3a, 2026-12-27T13:13:44Z, before any real pull. The al
 of 2 records at about 13:12Z (fixture-mcporter/) returned rc 0 in shape {"results": [{issue, pagination, timeline}]}.
 linear_dwell.py now reads "results", and it reads only *.json pages from the raw directory. Rules are unchanged.
 Both fixtures still parse, and fixture-linear still gives 10080.0 min. Tomorrow's 05:50Z timer takes branch 2a.
+
+Run note, 2026-12-28T05:50Z. The mcporter probe answered (COI-6008, limit 3, rc 0), so branch 2a runs: the
+committed pull script starts at 06:00:00Z as a user timer. timelines() already reads the single-issue shape, so
+there is no code change. A second probe call (COI-6008 and COI-1190) went out at 05:50:2xZ, about 17 s after the
+first, which is under the 120 s spacing, so it is disclosed here. Raw pages in linear-raw/ stay out of git because
+this repository is public. The fixtures' Linear UUIDs are replaced with zero UUIDs, and both fixtures' parser
+output is byte-identical before and after.
