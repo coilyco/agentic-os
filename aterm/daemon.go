@@ -2051,6 +2051,8 @@ func (d *daemon) resolve(target string) []*ptySession {
 		func(s *ptySession) bool { return s.name == target },
 		func(s *ptySession) bool { return s.role == target },
 		func(s *ptySession) bool { return slugify(s.identity) == slugify(target) && slugify(target) != "" },
+		// A stamp reads "role Identity", and a goose seat answers with those words (COI-2822).
+		func(s *ptySession) bool { return s.name == slugify(target) && slugify(target) != "" },
 		func(s *ptySession) bool { return s.seat == target },
 	}
 	for _, match := range tiers {
