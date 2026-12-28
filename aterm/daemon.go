@@ -415,6 +415,9 @@ type daemonOptions struct {
 	// DismissedExpiry is how long a dismissed page is kept before it is removed, 0 for
 	// never (COI-6270).
 	DismissedExpiry time.Duration
+	// AutoReopen reopens the seats a restart ended, when the daemon starts. The zero
+	// value is off (COI-6291).
+	AutoReopen autoReopenSettings
 	// PtySize is whose box a session's PTY takes, empty for latest.
 	PtySize sizePolicy
 	// LinksFile names the connectors that resolve refs, empty for none (COI-4760).
@@ -439,6 +442,23 @@ type daemonOptions struct {
 	Stop <-chan struct{}
 	// tailnetListen replaces the tailnet bind, so a test needs no Tailscale.
 	tailnetListen func() (*tailnetServing, error)
+}
+
+// watcherGrace bounds how long a stopping daemon waits for its background loops.
+const watcherGrace = 5 * time.Second
+
+// awaitWatchers waits for group's loops, up to grace, so a loop's last read comes before
+// what runs next (COI-6300). The grace keeps a stuck loop from holding the exit.
+func awaitWatchers(group *sync.WaitGroup, grace time.Duration) {
+	done := make(chan struct{})
+	go func() {
+		group.Wait()
+		close(done)
+	}()
+	select {
+	case <-done:
+	case <-time.After(grace):
+	}
 }
 
 // runDaemon holds the lock, owns the socket, and serves until idle. A second
@@ -539,14 +559,16 @@ func runDaemon(options daemonOptions, stderr io.Writer) error {
 		_ = listener.Close()
 	}()
 	contextDone := make(chan struct{})
+	var watchers sync.WaitGroup
+	defer awaitWatchers(&watchers, watcherGrace)
 	defer close(contextDone)
-	go d.watchContext(contextDone, contextEvery)
-	go d.watchDeltas(contextDone)
+	watchers.Go(func() { d.watchContext(contextDone, contextEvery) })
+	watchers.Go(func() { d.watchDeltas(contextDone) })
 	if d.idleLimit > 0 {
-		go d.watchIdleLimit(contextDone)
+		watchers.Go(func() { d.watchIdleLimit(contextDone) })
 	}
 	if d.users.PushEnabled() {
-		go d.users.WatchWaiting(contextDone, pushWatchEvery)
+		watchers.Go(func() { d.users.WatchWaiting(contextDone, pushWatchEvery) })
 	}
 	d.adoptHolders()
 	if n := d.unadopted.Load(); n > 0 {
@@ -557,18 +579,20 @@ func runDaemon(options daemonOptions, stderr io.Writer) error {
 	if d.ledgerDir != "" {
 		d.loadAsks(filepath.Join(filepath.Dir(d.ledgerDir), asksFile))
 	}
-	go d.watchTimers(contextDone, timerEvery)
-	go d.watchEvents(contextDone, watchEvery)
+	watchers.Go(func() { d.watchTimers(contextDone, timerEvery) })
+	watchers.Go(func() { d.watchEvents(contextDone, watchEvery) })
 	d.sweepDead()
 	d.refreshDead()
-	go d.watchDead(contextDone, deadSweepEvery)
-	go d.watchBlocked(contextDone, blockedEvery)
+	watchers.Go(func() { d.watchDead(contextDone, deadSweepEvery) })
+	startedAt := time.Now()
+	watchers.Go(func() { d.watchAutoReopen(contextDone, options.AutoReopen, startedAt, autoReopenEvery) })
+	watchers.Go(func() { d.watchBlocked(contextDone, blockedEvery) })
 	if d.finishShadow != nil {
-		go d.watchShadows(contextDone, snapshotEvery(logf), shadowSnapshot)
+		watchers.Go(func() { d.watchShadows(contextDone, snapshotEvery(logf), shadowSnapshot) })
 	}
 	d.sweepImages()
 	d.restoreMedia(time.Now())
-	go d.watchEndedMedia(contextDone, endedMediaSweep)
+	watchers.Go(func() { d.watchEndedMedia(contextDone, endedMediaSweep) })
 	if d.ledgerDir != "" {
 		if err := d.host.load(filepath.Join(filepath.Dir(d.ledgerDir), hostKindFile)); err != nil {
 			logf("host kind reads as personal: %v", err)
@@ -585,7 +609,7 @@ func runDaemon(options daemonOptions, stderr io.Writer) error {
 		}
 		if d.pages != nil {
 			d.dismissKick = make(chan struct{}, 1)
-			go d.watchDismissals(contextDone, dismissalsSyncEvery)
+			watchers.Go(func() { d.watchDismissals(contextDone, dismissalsSyncEvery) })
 		}
 		d.loadNotes(logf)
 		if err := d.drafts.load(filepath.Join(filepath.Dir(d.ledgerDir), draftsFile)); err != nil {
@@ -596,13 +620,13 @@ func runDaemon(options daemonOptions, stderr io.Writer) error {
 		d.sweepFeedback()
 		d.loadFeedbackReplica()
 		d.handWaitingFeedback()
-		go d.watchFeedback(contextDone)
+		watchers.Go(func() { d.watchFeedback(contextDone) })
 	}
 	d.restoreArtifacts()
 	d.restorePublished()
 	d.restoreViews()
 	if d.dismissedExpiry > 0 {
-		go d.watchDismissedExpiry(contextDone, dismissedExpirySweep)
+		watchers.Go(func() { d.watchDismissedExpiry(contextDone, dismissedExpirySweep) })
 	}
 	if os.Getenv(keepAwakeEnv) != "off" {
 		// After the host kind loads and holders are adopted. Under mu, since an adopted
@@ -611,7 +635,7 @@ func runDaemon(options daemonOptions, stderr io.Writer) error {
 		d.mu.Lock()
 		d.awake = awake
 		d.mu.Unlock()
-		go awake.run(contextDone)
+		watchers.Go(func() { awake.run(contextDone) })
 		d.onHostKind(func(hostKind) { awake.nudge() })
 	}
 	d.clientDir = options.ClientDir
@@ -652,7 +676,7 @@ func runDaemon(options daemonOptions, stderr io.Writer) error {
 	if options.WidgetURLs {
 		d.widgets.web = newPreviewer(nil, options.widgetNet)
 	}
-	go d.watchWidgets(contextDone, widgetTick)
+	watchers.Go(func() { d.watchWidgets(contextDone, widgetTick) })
 	d.placement = options.Placement
 	d.node, d.contained = nodeKey(options.Node), inContainer()
 	d.seatLimit, d.seatRoles = options.SeatLimit, options.SeatRoles
