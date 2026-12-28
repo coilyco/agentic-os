@@ -8,7 +8,7 @@ A daemon counts how many times a person opened each page it hosts or published (
 
 * **Only the owner's client.** `page_view` is judged as a client outside every seat: a process inside a seat is refused `session_descendant` (or `peer_unread` when the daemon cannot tell which process it is), so a seat opening its own page never raises a count. A brokered device needs no unlock, since opening a page types nothing into a seat.
 * **One count per minute per page.** A `page_view` inside a minute of the last counted one answers `counted: false` and moves neither the count nor the time. A reload that signs a new URL is not sent at all.
-* **Only a page this daemon tracks**, which is one it hosts or one a seat here published. Any other id is refused `no_page`, and the client ignores that. A page published from another host is that host's to count, so the attached daemon's list shows no count for it (follow-up in the record).
+* **A page this daemon hosts, or one a seat here published, counts here.** A `page_view` for a page a linked host published goes to that host over the mesh (`mesh_page_view`), so its list shows the count whichever daemon the person's client is attached to. `page_views_get` adds the linked hosts' counts the same way (`mesh_page_views`). Both ride a link only as the owner's words do ([mesh](mesh.md)), and a peer that cannot answer leaves its pages out. An id no linked host published is refused `no_page`, and the client ignores that.
 
 ## Frames (`aterm.daemon.v1`)
 
