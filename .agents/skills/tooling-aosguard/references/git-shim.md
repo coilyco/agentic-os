@@ -20,7 +20,7 @@ Refusal is exit 2 naming the spelling. It reads argv, so it holds for every remo
 
 The first version was an umbra replacement (`deny-flag ... aliases="-n"`), and it broke every attributed commit (COI-2738). umbra's shell-metacharacter gate checks every argument of a **named grant** (`can run commit`) and refuses `` ` $ ; & | < > ( ) { } \ `` plus newline and tab. The attribution wrapper passes `--author "Claude <noreply@anthropic.com>"`, and an ordinary `-m "feat(x): y"` carries parentheses. The exec dialect has no opt-out: `allow-metacharacters` exists only for HTTP guardfiles, and only unnamed `default-allow` forwards skip the gate. The only flag-aware refusals umbra can express are named grants, and `never pass` globs match a token in any verb, which would refuse `git clean -f` and `git log -n`.
 
-umbra pinned below v0.254.0 also ignored `aliases=`, so `commit -n` and `push -f` passed. The lock and `ARG UMBRA_VERSION` stay at v0.254.0 for the `gh` shim.
+umbra pinned below v0.254.0 also ignored `aliases=`, so `commit -n` and `push -f` passed. The pin is now v0.324.0 (`ARG UMBRA_VERSION`, the lock's `cliGuard`), because the `aosguard` kubectl guardfile still uses `aliases=`. No `gh` shim exists: seats run the real `gh` on the stored login (COI-3072).
 
 ## Resolving the real git
 
