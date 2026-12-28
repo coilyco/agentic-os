@@ -127,6 +127,8 @@ unselected = [
     # Selected by coilyco-gaming/sirens-echo agent/compose/roles.kdl, which the
     # catalogue checks here cannot see. Pruning one fails its compose. COI-5238.
     "tooling-code-review",
+    # Its only selector was the dev-advocate role, retired by COI-4500. COI-6175.
+    "tooling-discord-community-host",
     "tooling-devrel-*",
     "tooling-sysadmin-*",
     "writing-system-improvement-vocab",

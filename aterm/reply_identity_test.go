@@ -163,8 +163,8 @@ func TestOpencodeSeatsSharingACwdAreToldApartByStart(t *testing.T) {
 			`INSERT INTO part VALUES ('prt_`+s.id+`', 'msg_`+s.id+`a', '`+s.id+`', `+ms(s.at, 4*time.Second)+`, '{"type":"text","text":"`+s.reply+`"}');`)
 	}
 	makeOpencodeDB(t, home, stmts...)
-	a := ledgerEntry{Name: "dev-advocate-a-1111", Seat: "opencode", Cwd: cwd, Home: home, Started: t0}
-	b := ledgerEntry{Name: "dev-advocate-b-2222", Seat: "opencode", Cwd: cwd, Home: home, Started: t1}
+	a := ledgerEntry{Name: "prod-manager-a-1111", Seat: "opencode", Cwd: cwd, Home: home, Started: t0}
+	b := ledgerEntry{Name: "prod-manager-b-2222", Seat: "opencode", Cwd: cwd, Home: home, Started: t1}
 	all := []ledgerEntry{a, b}
 	if view, err := replyOf(a, all); err != nil || view.Text != "reply of a" {
 		t.Fatalf("a = %+v %v", view, err)

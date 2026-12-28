@@ -50,13 +50,4 @@ roles {
         composed-skill "tooling-scout-*"
         composed-skill "coding-core-*"
     }
-
-    role dev-advocate {
-        composed-skill tooling-discord-community-host
-        composed-skill coding-just
-        composed-skill coding-python
-        composed-skill "coding-core-*"
-        composed-skill "personal-preference-*"
-        composed-skill "personal-preferences"
-    }
 }

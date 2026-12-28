@@ -215,37 +215,6 @@
       ]
     },
     {
-      "slug": "dev-advocate",
-      "display_name": "Developer Advocate",
-      "purpose": "Turn real portfolio work and audience evidence into accurate content, respectful conversations, and informed commitments.",
-      "favorite_color": "#f7a060",
-      "identity": {
-        "name": "Panda-Goose",
-        "pronouns": ""
-      },
-      "launchable": true,
-      "seats": [
-        {
-          "key": "claude",
-          "harness": "claude",
-          "name": "Panda-Goose",
-          "pronouns": "",
-          "tier": "frontier",
-          "model": "claude-opus-5-5",
-          "effort": "medium"
-        },
-        {
-          "key": "codex",
-          "harness": "codex",
-          "name": "Panda-Goose",
-          "pronouns": "",
-          "tier": "frontier",
-          "model": "",
-          "effort": ""
-        }
-      ]
-    },
-    {
       "slug": "sysadmin-junior",
       "display_name": "Junior Sysadmin",
       "purpose": "Diagnose the real hosted systems and release surfaces, and prepare exact changes for the human's own hands to run.",
