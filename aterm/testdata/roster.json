@@ -74,21 +74,6 @@
         {"key": "plandex", "harness": "plandex", "name": "Portia", "pronouns": "they"},
         {"key": "hermes", "harness": "hermes", "name": "Portia", "pronouns": "they"}
       ]
-    },
-    {
-      "slug": "dev-advocate",
-      "display_name": "Developer Advocate",
-      "color": "#eea560",
-      "purpose": "Turn real portfolio work and audience evidence into accurate content, respectful conversations, and informed commitments.",
-      "identity": {"name": "Gem", "pronouns": "they"},
-      "seats": [
-        {"key": "claude", "harness": "claude", "name": "Gem", "pronouns": "they", "tier": "frontier"},
-        {"key": "codex", "harness": "codex", "name": "Gem", "pronouns": "they", "tier": "frontier"},
-        {"key": "anythingllm", "harness": "anythingllm", "name": "Gem", "pronouns": "they"},
-        {"key": "mixpost", "harness": "mixpost", "name": "Gem", "pronouns": "they"},
-        {"key": "openhands", "harness": "openhands", "name": "Gem", "pronouns": "they"},
-        {"key": "discord", "harness": "discord", "name": "Gem", "pronouns": "they", "tier": "oss"}
-      ]
     }
   ]
 }

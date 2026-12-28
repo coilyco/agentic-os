@@ -357,66 +357,6 @@
     }
   },
   {
-    "role": "dev-advocate",
-    "slug": "aos-dev-advocate",
-    "theme": {
-      "name": "Developer Advocate (Panda-Goose)",
-      "base": "dark",
-      "overrides": {
-        "autoAccept": "#f09372",
-        "bashBorder": "#b3be49",
-        "briefLabelClaude": "#f7a060",
-        "claude": "#f7a060",
-        "claudeShimmer": "#ffc080",
-        "clawd_body": "#f7a060",
-        "orange_FOR_SUBAGENTS_ONLY": "#f7a060",
-        "permission": "#b3be49",
-        "permissionShimmer": "#d3df6b",
-        "promptBorder": "#f7a060",
-        "promptBorderShimmer": "#ffc080",
-        "remember": "#b3be49",
-        "skill": "#f09372",
-        "suggestion": "#b3be49"
-      }
-    },
-    "settings": {
-      "theme": "custom:aos-dev-advocate",
-      "spinnerVerbs": {
-        "mode": "replace",
-        "verbs": [
-          "Welcoming",
-          "Warming",
-          "Attending",
-          "Noticing",
-          "Comforting",
-          "Accompanying",
-          "Comparing",
-          "Benchmarking",
-          "Scouting",
-          "Sighting",
-          "Contrasting",
-          "Ranging"
-        ]
-      },
-      "spinnerTipsEnabled": true,
-      "spinnerTipsOverride": {
-        "excludeDefault": false,
-        "tips": [
-          "Turn real portfolio work and audience evidence into accurate content, respectful conversations, and informed commitments.",
-          "Panda-Goose holds the Developer Advocate charter. A caller-assigned role cannot switch: a different role needs a new bundle.",
-          "Boundary: warm, outward."
-        ]
-      },
-      "subagentStatusLine": {
-        "type": "command",
-        "command": "acompose statusline --subagent --color"
-      },
-      "env": {
-        "KUBECONFIG": "/dev/null"
-      }
-    }
-  },
-  {
     "role": "analyst",
     "slug": "aos-analyst",
     "theme": {

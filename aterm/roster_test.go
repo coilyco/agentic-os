@@ -114,7 +114,7 @@ func TestUnknownRoleErrorNamesEveryLiveRole(t *testing.T) {
 }
 
 func TestSuggestKeepsNearMissesAndDropsShortCollisions(t *testing.T) {
-	candidates := []string{"eng-platform", "sysadmin", "scientist", "frontend-eng", "game-dev", "prod-director", "dev-advocate", "analyst"}
+	candidates := []string{"eng-platform", "sysadmin", "scientist", "frontend-eng", "game-dev", "prod-director", "prod-manager", "analyst"}
 	// The near misses are built rather than spelled, so the repo's spell-check
 	// does not read a deliberate typo fixture as a real one.
 	cases := []struct {
@@ -123,7 +123,7 @@ func TestSuggestKeepsNearMissesAndDropsShortCollisions(t *testing.T) {
 	}{
 		{value: transpose("eng-platform", 5), want: "eng-platform"},
 		{value: drop("sysadmin", 6), want: "sysadmin"},
-		{value: drop("dev-advocate", 3), want: "dev-advocate"},
+		{value: drop("prod-manager", 3), want: "prod-manager"},
 		{value: drop("game-dev", 4), want: "game-dev"},
 		{value: transpose("frontend-eng", 4), want: "frontend-eng"},
 	}

@@ -78,17 +78,6 @@
       ]
     },
     {
-      "slug": "dev-advocate",
-      "display_name": "Developer Advocate",
-      "color": "#f7a060",
-      "purpose": "Turn real portfolio work and audience evidence into accurate content, respectful conversations, and informed commitments.",
-      "identity": {"name": "Panda"},
-      "seats": [
-        {"key": "claude", "harness": "claude", "name": "Panda", "tier": "frontier"},
-        {"key": "openclaw", "harness": "openclaw", "name": "Panda"}
-      ]
-    },
-    {
       "slug": "sysadmin-junior",
       "display_name": "Junior Sysadmin",
       "color": "#0d9c92",

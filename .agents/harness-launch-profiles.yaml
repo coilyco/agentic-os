@@ -54,12 +54,6 @@ roles:
       claude:
         model: claude-opus-5-5
         effort: high
-  dev-advocate:
-    agent: claude
-    harnesses:
-      claude:
-        model: claude-opus-5-5
-        effort: medium
   prod-manager:
     agent: claude
     harnesses:

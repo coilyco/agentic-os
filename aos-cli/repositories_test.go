@@ -205,12 +205,12 @@ func TestLoadAOSRepositoryPlanAcceptsBindingSkills(t *testing.T) {
 		"      path: .agents/roles.kdl\n" +
 		"      sha256: sha256:test\n" +
 		"roles:\n" +
-		"  advocate:\n" +
+		"  prod-manager:\n" +
 		"    - identity: owner/lore\n" +
 		"      path: " + filepath.Join(root, "owner", "lore") + "\n" +
 		"      source: owner/policy\n" +
 		"      scope: provider\n" +
-		"      reason: role \"advocate\" uses skill-provider repository \"lore\"\n" +
+		"      reason: role \"prod-manager\" uses skill-provider repository \"lore\"\n" +
 		"      required: true\n" +
 		"      skills:\n" +
 		"        - '*'\n" +
@@ -224,7 +224,7 @@ func TestLoadAOSRepositoryPlanAcceptsBindingSkills(t *testing.T) {
 		"    path: " + filepath.Join(root, "owner", "lore") + "\n" +
 		"    source: owner/policy\n" +
 		"    scope: provider\n" +
-		"    reason: role \"advocate\" uses skill-provider repository \"lore\"\n"
+		"    reason: role \"prod-manager\" uses skill-provider repository \"lore\"\n"
 	path := filepath.Join(t.TempDir(), "repository-plan.yaml")
 	if err := os.WriteFile(path, []byte(plan), 0o644); err != nil {
 		t.Fatal(err)
@@ -233,7 +233,7 @@ func TestLoadAOSRepositoryPlanAcceptsBindingSkills(t *testing.T) {
 	if err != nil {
 		t.Fatalf("binding_skills rejected: %v", err)
 	}
-	selection := loaded.Roles["advocate"][0]
+	selection := loaded.Roles["prod-manager"][0]
 	// Dropped rather than carried would still pass the load above.
 	if len(selection.BindingSkills) != 2 || selection.BindingSkills[0] != "lore-method-*" {
 		t.Errorf("BindingSkills = %v, want both entries in order", selection.BindingSkills)
