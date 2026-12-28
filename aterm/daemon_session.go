@@ -188,7 +188,8 @@ type ptySession struct {
 	submitHeld func()
 	wake       chan struct{}
 	done       chan struct{}
-	// loops is the delivery loop, which a shutdown waits for (COI-3581).
+	// loops are the holder reader, exit watch and delivery loop, which a shutdown waits
+	// for (COI-3581, COI-6300).
 	loops sync.WaitGroup
 	// forgotten closes once the daemon has dropped the session's name, which is
 	// after done: a reply that the name is free waits on this one.
@@ -401,14 +402,14 @@ func (d *daemon) connectHolder(socket string, adopted bool) (*ptySession, error)
 // watch starts reading the holder, which is how a session learns it ended. Call it once
 // the daemon holds the name: an earlier exit is forgotten before it is held (COI-4771).
 func (s *ptySession) watch() {
-	go s.readHold()
-	go s.waitEnded(neverLimit, childPollEvery)
+	s.loops.Go(s.readHold)
+	s.loops.Go(func() { s.waitEnded(neverLimit, childPollEvery) })
 	if s.kind != kindTerminal {
 		s.loops.Go(s.deliverLoop)
 	}
 }
 
-// loopsStopped waits up to grace for the delivery loop to return after the session ends.
+// loopsStopped waits up to grace for the session's loops to return after it ends.
 func (s *ptySession) loopsStopped(grace time.Duration) {
 	stopped := make(chan struct{})
 	go func() {
