@@ -81,7 +81,7 @@ func (p *fakePages) handle(w http.ResponseWriter, r *http.Request) {
 	case r.Method == http.MethodGet && r.URL.Path == "/v1/pages":
 		var items []pageItem
 		for page, files := range p.pages {
-			items = append(items, pageItem{Page: page, Title: p.titles[page], Files: len(files)})
+			items = append(items, pageItem{Page: page, Title: p.titles[page], Files: len(files), Pinned: p.pinned[page]})
 		}
 		_ = json.NewEncoder(w).Encode(map[string]any{"pages": items})
 	case r.Method == http.MethodDelete:

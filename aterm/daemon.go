@@ -84,6 +84,8 @@ type daemon struct {
 	// dismissKick and dismissSyncDown serve daemon_dismissals_sync.go.
 	dismissKick     chan struct{}
 	dismissSyncDown bool
+	// dismissedExpiry is how long a dismissed page is kept, 0 for never (COI-6270).
+	dismissedExpiry time.Duration
 	notes           noteStore
 	// replica holds the sets this daemon shares with its mesh peers (replica_mesh.go).
 	replica *replicas
@@ -268,35 +270,36 @@ type daemon struct {
 
 func newDaemon(logf func(string, ...any)) *daemon {
 	d := &daemon{
-		imageBudget: defaultImageBudget,
-		fileMax:     defaultFileMax,
-		sessions:    map[string]*ptySession{},
-		terminals:   map[string]*ptySession{},
-		tokens:      map[string]*ptySession{},
-		composed:    map[string]*composedSend{},
-		asks:        map[string]*pendingAsk{},
-		widgets:     widgetStore{kick: make(chan struct{}, 1)},
-		seen:        map[string]map[string]string{},
-		retired:     map[string]time.Time{},
-		grants:      newGrantStore(),
-		ended:       map[string]endedSession{},
-		claims:      map[string]time.Time{},
-		askWait:     defaultAskWait,
-		subscribers: map[*conn]*client{},
-		idleClients: map[*client]struct{}{},
-		lastActive:  time.Now(),
-		clientFS:    embeddedClient(),
-		processes:   func() ([]processEntry, error) { return processLister() },
-		peerLookup:  tcpPeerPIDs,
-		roster:      launchableRoster,
-		launch:      launchRole,
-		reopen:      reopenSeat,
-		entries:     func() []ledgerEntry { return readLedger(ledgerDir()) },
-		discovery:   newHostDiscovery(),
-		mesh:        newMeshNet(),
-		timerSync:   make(chan struct{}, 1),
-		replica:     newReplicas(),
-		logf:        logf,
+		imageBudget:     defaultImageBudget,
+		dismissedExpiry: defaultDismissedExpiry,
+		fileMax:         defaultFileMax,
+		sessions:        map[string]*ptySession{},
+		terminals:       map[string]*ptySession{},
+		tokens:          map[string]*ptySession{},
+		composed:        map[string]*composedSend{},
+		asks:            map[string]*pendingAsk{},
+		widgets:         widgetStore{kick: make(chan struct{}, 1)},
+		seen:            map[string]map[string]string{},
+		retired:         map[string]time.Time{},
+		grants:          newGrantStore(),
+		ended:           map[string]endedSession{},
+		claims:          map[string]time.Time{},
+		askWait:         defaultAskWait,
+		subscribers:     map[*conn]*client{},
+		idleClients:     map[*client]struct{}{},
+		lastActive:      time.Now(),
+		clientFS:        embeddedClient(),
+		processes:       func() ([]processEntry, error) { return processLister() },
+		peerLookup:      tcpPeerPIDs,
+		roster:          launchableRoster,
+		launch:          launchRole,
+		reopen:          reopenSeat,
+		entries:         func() []ledgerEntry { return readLedger(ledgerDir()) },
+		discovery:       newHostDiscovery(),
+		mesh:            newMeshNet(),
+		timerSync:       make(chan struct{}, 1),
+		replica:         newReplicas(),
+		logf:            logf,
 	}
 	d.timers.changed = d.nudgeTimerSync
 	d.users = newLocalUsers(d.userHost())
@@ -409,6 +412,9 @@ type daemonOptions struct {
 	ImageBudget int64
 	// FileMax is the bytes one uploaded file holds, 0 for the default.
 	FileMax int64
+	// DismissedExpiry is how long a dismissed page is kept before it is removed, 0 for
+	// never (COI-6270).
+	DismissedExpiry time.Duration
 	// PtySize is whose box a session's PTY takes, empty for latest.
 	PtySize sizePolicy
 	// LinksFile names the connectors that resolve refs, empty for none (COI-4760).
@@ -594,6 +600,9 @@ func runDaemon(options daemonOptions, stderr io.Writer) error {
 	d.restoreArtifacts()
 	d.restorePublished()
 	d.restoreViews()
+	if d.dismissedExpiry > 0 {
+		go d.watchDismissedExpiry(contextDone, dismissedExpirySweep)
+	}
 	if os.Getenv(keepAwakeEnv) != "off" {
 		// After the host kind loads and holders are adopted. Under mu, since an adopted
 		// seat ending nudges from its own goroutine.
@@ -650,6 +659,7 @@ func runDaemon(options daemonOptions, stderr io.Writer) error {
 	d.idleLimit = options.IdleLock
 	d.loopbackUnlock = options.LoopbackUnlock
 	d.draftAfter = options.DraftStashAfter
+	d.dismissedExpiry = options.DismissedExpiry
 	d.seatEnv = options.SeatEnv
 	d.guardShims = options.GuardShims
 	d.sessionWarn = int64(options.SessionWarnGB) << 30
