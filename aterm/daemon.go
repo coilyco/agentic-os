@@ -77,6 +77,7 @@ type daemon struct {
 	timers     timerStore
 	watches    watchStore
 	watchPoll  sync.Mutex
+	watchCreds watchCredentials
 	events     eventReader
 	acks       ackTable
 	dismissals dismissalStore

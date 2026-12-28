@@ -36,7 +36,7 @@ func newWatchCommand() *cli.Command {
 						return withExit(exitUsage, errors.New("treehouse watch add needs a kind and a target"))
 					}
 					reply, err := watchRequest(frame{Type: "watch_add", Event: args[0], Target: args[1],
-						Body: strings.Join(args[2:], " ")})
+						Body: strings.Join(args[2:], " "), WatchToken: seatGithubToken()})
 					if err != nil {
 						return err
 					}
@@ -90,6 +90,16 @@ func newWatchCommand() *cli.Command {
 			},
 		},
 	}
+}
+
+// seatGithubToken is the login this seat already holds, which a watch reads GitHub with.
+func seatGithubToken() string {
+	for _, name := range []string{"GH_TOKEN", "GITHUB_TOKEN"} {
+		if token := strings.TrimSpace(os.Getenv(name)); token != "" {
+			return token
+		}
+	}
+	return ""
 }
 
 // watchRequest sends one watch frame with this session's token. It starts a daemon,
