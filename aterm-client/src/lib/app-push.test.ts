@@ -217,6 +217,14 @@ describe("a tapped push", () => {
     expect(await takeTap(plugin({ tap: { kind: "prompt", daemon_id: "d2", session: "s", tag: "t" } }).core)).toMatchObject({ daemonId: "d2", session: "s" });
     expect(await takeTap({ invoke: async () => Promise.reject(new Error("no plugin")) })).toBeNull();
   });
+
+  it("takes a cold-start page tap and approval tap with their page and choice (COI-5227)", async () => {
+    // The shape `take_tap` returns: the Rust Tap serialised, nulls included.
+    const page = { kind: "notify", daemon_id: "d1", session: null, tag: "treehouse-page-1", page: "pg_abcdefghijklmnopqrst", choice: null };
+    const approval = { kind: "approval", daemon_id: "d1", session: "s", tag: "treehouse-approval-ap1", page: null, choice: "approve" };
+    expect(await takeTap(plugin({ tap: page }).core)).toEqual({ kind: "notify", daemonId: "d1", session: null, tag: "treehouse-page-1", page: "pg_abcdefghijklmnopqrst" });
+    expect(await takeTap(plugin({ tap: approval }).core)).toEqual({ kind: "approval", daemonId: "d1", session: "s", tag: "treehouse-approval-ap1", choice: "approve" });
+  });
 });
 
 describe("the broker's shapes", () => {
