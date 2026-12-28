@@ -262,3 +262,14 @@ jobs:
       - env:
           GH_TOKEN: ${{ steps.app.outputs.token }}
         run: gh api repos/coilyco/deploy/dispatches -f event_type=aos-released
+
+  alert:
+    needs: [release, seat-guards-linux, seat-guards-linux-arm, seat-guards-macos, notify-deploy]
+    if: ${{ always() && github.ref == 'refs/heads/release' && contains(needs.*.result, 'failure') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Alert Sentry on release failure
+        env:
+          SENTRY_DSN: ${{ secrets.SENTRY_CI_DSN }}
+        uses: coilyco/.github/actions/alert-sentry@f21386d063a6b7acf8fff11b4b06ad22255e1bda
