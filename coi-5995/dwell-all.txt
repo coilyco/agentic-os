@@ -1,0 +1,1 @@
+{'records': 954, 'pulled': 954, 'errored': [], 'missing': [], 'zero': 415, 'positive': 539, 'median_min': 13.5, 'p90_min': 9394.55}

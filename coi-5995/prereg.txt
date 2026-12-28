@@ -130,3 +130,7 @@ there is no code change. A second probe call (COI-6008 and COI-1190) went out at
 first, which is under the 120 s spacing, so it is disclosed here. Raw pages in linear-raw/ stay out of git because
 this repository is public. The fixtures' Linear UUIDs are replaced with zero UUIDs, and both fixtures' parser
 output is byte-identical before and after.
+
+Run note, 2026-12-28T09:30Z. The pull started 06:00:00Z and finished by 09:12:01Z with result success: 97 pages
+(96 batches plus 1 skip page), 0 with rc != 0, 0 with rate text in stderr. dwell-all.json and dwell-all.txt are
+the C3 output. A second dwell run gave a byte-identical file.
