@@ -124,8 +124,8 @@ func TestAComposerSendHoldsForADraftAndForShellMode(t *testing.T) {
 
 func TestAClearOrCloseRefusesADraftNoKeyWasCountedFor(t *testing.T) {
 	s := draftedSession(boxScreen(typedCursor("half a thought"), false, mark+"half a thought"), 0)
-	if got := s.kaiHold(time.Now()); got != "the operator's unsent draft" {
-		t.Fatalf("kaiHold = %q", got)
+	if got := s.operatorHold(time.Now()); got != "the operator's unsent draft" {
+		t.Fatalf("operatorHold = %q", got)
 	}
 }
 
