@@ -5,6 +5,7 @@
   import { mayAskNow } from "../lib/native-notify";
   import { pageId } from "../lib/page-link";
   import { closeSeatNotifications } from "../lib/push";
+  import { abandonSpot, currentSpot, restoreSpot, settleSpot, spot } from "../lib/spot.svelte";
   import { askNativeOnce, handleNotify, listenForNativeTaps, openPageFromNotification, openSeatFromNotification, pageWait, registerOnSignIn, retryRegistration, settlePage, settlePushTap, settleSeat, startAppPush, syncPush, takeLaunchSeat } from "../lib/push.svelte";
 
   // A seat that starts waiting makes no sound here, only the glow and list cues.
@@ -68,8 +69,17 @@
     if (mayAskNow({ attached: app.attachedHostId !== null, visible: app.pageVisible, composerShown })) void askNativeOnce();
   });
 
+  // Every view change is saved, so a cold start can return to it (COI-6279).
+  $effect(() => {
+    const now = currentSpot();
+    const gone = !pageWait.page;
+    void spot.waiting;
+    untrack(() => settleSpot(now, gone));
+  });
+
   onMount(() => {
-    takeLaunchSeat();
+    if (takeLaunchSeat()) abandonSpot();
+    else restoreSpot();
     let stopTaps = () => {};
     let stopAppPush = () => {};
     void listenForNativeTaps().then((stop) => (stopTaps = stop));

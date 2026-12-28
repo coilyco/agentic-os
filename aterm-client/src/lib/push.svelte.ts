@@ -83,7 +83,7 @@ export function openSeatFromNotification(session: string): void {
 
 /** A page a link named, not on screen yet. `found` is the machine that said it keeps it,
  * and `missing` means nothing opened, naming who could not say (COI-5509). */
-export const pageWait = $state({ page: null as string | null, host: null as string | null, found: null as string | null, missing: null as string[] | null, removed: false });
+export const pageWait = $state({ page: null as string | null, host: null as string | null, found: null as string | null, missing: null as string[] | null, removed: false, quiet: false });
 // The page and machines last searched, so one change of roster searches once.
 let sought = "";
 // Each waiting page picks its machine once, so a person can still go elsewhere.
@@ -112,7 +112,7 @@ export function stopPageWait(): void {
 
 /** The wait is over and the kept page stays, so a reload comes back to it. */
 function endPageWait(): void {
-  Object.assign(pageWait, { page: null, host: null, found: null, missing: null, removed: false });
+  Object.assign(pageWait, { page: null, host: null, found: null, missing: null, removed: false, quiet: false });
   sought = "";
 }
 
@@ -200,7 +200,7 @@ export function settleSeat(): void {
 }
 
 /** Takes the seat a tapped notification launched with out of the address. */
-export function takeLaunchSeat(): void {
+export function takeLaunchSeat(): boolean {
   const seat = seatFromLocation(location.search);
   const page = pageFromLocation(location.search, location.pathname);
   const host = page ? hostFromLocation(location.search) : null;
@@ -208,9 +208,10 @@ export function takeLaunchSeat(): void {
   if (seat || page) history.replaceState(null, "", (page ? pagePath(import.meta.env.BASE_URL, page) : location.pathname) + location.hash);
   if (!page) {
     if (seat) openSeatFromNotification(seat);
-    return;
+    return seat !== null;
   }
   openPageFromNotification(page, host);
+  return true;
 }
 
 const seenNotes = new SeenIds();
