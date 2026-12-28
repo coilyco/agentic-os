@@ -476,7 +476,7 @@ type sessionView struct {
 	// how a message is typed into it.
 	Paste   bool `json:"bracketed_paste"`
 	Ready   bool `json:"ready"`
-	Drafted bool `json:"kai_drafting"`
+	Drafted bool `json:"operator_drafting"`
 	Pending int  `json:"pending"`
 	// PendingFrom names who sent the queued messages, once each, oldest first.
 	PendingFrom []string `json:"pending_from,omitempty"`

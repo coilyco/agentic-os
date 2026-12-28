@@ -139,7 +139,9 @@ interface SessionView {
   seat: string;
   ready: boolean;
   bracketed_paste: boolean;
-  kai_drafting: boolean;
+  operator_drafting?: boolean;
+  /** Sent by a daemon older than COI-4182, which has no operator_drafting. */
+  kai_drafting?: boolean;
   pending: number;
   degraded?: string[];
   context?: { tokens: number; window?: number; source: string };
@@ -552,7 +554,7 @@ export function toSession(view: SessionView, busy = false, quiet?: number, recei
     seat: view.seat ?? "",
     state: view.ready && !busy ? "idle" : "working",
     pending: view.pending,
-    drafting: view.kai_drafting,
+    drafting: view.operator_drafting ?? view.kai_drafting ?? false,
     paste: view.bracketed_paste,
     degraded: view.degraded ?? [],
     ...(view.ready ? {} : { starting: true }),

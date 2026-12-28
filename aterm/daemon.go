@@ -1986,7 +1986,7 @@ func (d *daemon) clearSession(cl *client, message frame) error {
 		return withExit(exitUsage, fmt.Errorf("%s runs the %s harness, which has no clear command treehouse knows", s.name, s.seat))
 	}
 	view := s.view()
-	held := s.kaiHold(time.Now())
+	held := s.operatorHold(time.Now())
 	s.mu.Lock()
 	touched := s.boxTouched()
 	s.mu.Unlock()

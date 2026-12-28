@@ -20,7 +20,7 @@ func (d *daemon) interruptSeat(sender, s *ptySession) error {
 		return withExit(exitUsage, fmt.Errorf("the %s role may not interrupt a session, only the director does", sender.role))
 	}
 	view := s.view()
-	switch held := s.kaiHold(time.Now()); {
+	switch held := s.operatorHold(time.Now()); {
 	case view.State == statePrompt:
 		return withExit(exitUsage, fmt.Errorf("%s sits on a prompt, and Esc would answer it", s.name))
 	case held != "":

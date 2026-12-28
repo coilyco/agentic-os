@@ -15,7 +15,7 @@ def _load():
 
 
 def seat(name: str, state: str = "idle", pending: int = 0, age: int = 5, drafting: bool = False) -> dict:
-    return {"name": name, "state": state, "pending": pending, "state_seconds": age, "kai_drafting": drafting}
+    return {"name": name, "state": state, "pending": pending, "state_seconds": age, "operator_drafting": drafting}
 
 
 def roster(*seats: dict, durable: bool = False) -> dict:
@@ -46,7 +46,14 @@ def test_a_daemon_that_keeps_mail_is_not_blocked_by_it_and_a_draft_still_is() ->
 
     got = guard.blockers(roster(seat("busy", "busy", pending=12), seat("typing", drafting=True, age=3), durable=True))
 
-    assert got == ["typing state=idle for 3s pending=0 kai_drafting"]
+    assert got == ["typing state=idle for 3s pending=0 operator_drafting"]
+
+
+def test_a_daemon_older_than_the_rename_still_blocks_on_its_draft() -> None:
+    guard = _load()
+    old = {"name": "typing", "state": "idle", "pending": 0, "state_seconds": 3, "kai_drafting": True}
+
+    assert guard.blockers(roster(old, durable=True)) == ["typing state=idle for 3s pending=0 operator_drafting"]
 
 
 def test_the_clear_report_names_carried_mail_and_says_merges_are_unseen() -> None:
