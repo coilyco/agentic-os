@@ -22,6 +22,7 @@ import { mockLogins } from "./mock-logins";
 import { mockNotes } from "./mock-notes";
 import { mockDrafts } from "./mock-drafts";
 import { runShellLine, SHELL_PROMPT, type ShellStep } from "./mock-shell";
+import { terminalRefusal } from "./daemon-host";
 import type { ListedTerminal } from "./terminals";
 import type { SeatHints } from "./slash";
 
@@ -56,9 +57,9 @@ const said = (text: string, age: number) => ({ activity: { text, at: Date.now() 
 
 // Each mode reaches one pane state without a daemon. They script COI-2498's frame, with
 // the list ahead of the `spawned` reply and the exit, the order hardest on the pane.
-export type TerminalMode = "ok" | "early" | "off" | "refuse" | "silent" | "mute" | "locked";
+export type TerminalMode = "ok" | "early" | "off" | "refuse" | "remote" | "silent" | "mute" | "locked";
 
-const TERMINAL_MODES: readonly TerminalMode[] = ["ok", "early", "off", "refuse", "silent", "mute", "locked"];
+const TERMINAL_MODES: readonly TerminalMode[] = ["ok", "early", "off", "refuse", "remote", "silent", "mute", "locked"];
 
 /** `?terminals=refuse` on the page picks a mode. Anything else is the working one. */
 export function terminalModeFrom(search: string): TerminalMode {
@@ -584,6 +585,11 @@ export class MockHost implements HostConnection {
       setTimeout(() => {
         if (this.terminalMode === "refuse") {
           this.emit({ type: "terminal_refused", label, text: "The mock host has no login shell to start." });
+          return;
+        }
+        // The real daemon answers every remote device this, passkey or not (COI-2488).
+        if (this.terminalMode === "remote") {
+          this.emit({ type: "terminal_refused", label, text: terminalRefusal("remote_terminal", undefined) });
           return;
         }
         const id = `terminal-${++this.nextShell}`;

@@ -96,6 +96,10 @@ describe("the mock host's terminals", () => {
     refuse.host.terminals!.open("seat");
     vi.advanceTimersByTime(300);
     expect(refuse.events.at(-1)).toMatchObject({ type: "terminal_refused", label: "seat" });
+    const remote = open("remote");
+    remote.host.terminals!.open("seat");
+    vi.advanceTimersByTime(300);
+    expect(remote.events.at(-1)).toMatchObject({ type: "terminal_refused", label: "seat", text: expect.stringMatching(/host's own browser/) });
     const silent = open("silent");
     silent.host.terminals!.open("seat");
     vi.advanceTimersByTime(60_000);
