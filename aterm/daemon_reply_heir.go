@@ -59,7 +59,7 @@ func (d *daemon) handOn(entry publishedPage, body string, mayOpen bool) (frame, 
 
 // typeReply queues line for seat and waits a moment for the prompt to take it.
 func (d *daemon) typeReply(seat *ptySession, entry publishedPage, line, body string, mayOpen bool) (frame, error) {
-	pending := d.ownerPending(seat.name, line, body)
+	pending := d.pageSend("the owner", seat.name, line, body)
 	seat.enqueue(pending)
 	select {
 	case <-pending.done:
@@ -96,17 +96,6 @@ func (d *daemon) watchReply(seat *ptySession, pending *pendingSend, entry publis
 	}
 }
 
-// ownerPending is the owner's stamped words, waiting for target.
-func (d *daemon) ownerPending(target, line, body string) *pendingSend {
-	pending := &pendingSend{
-		msg:  peerMessage{ID: randomID(6), From: "the owner", Target: target, Accepted: time.Now().UTC()},
-		text: line,
-		done: make(chan struct{}), d: d,
-	}
-	pending.shown, pending.cut = bodyHead(body)
-	return pending
-}
-
 // openForReply opens a seat of the publisher's role and answers once it holds the reply.
 func (d *daemon) openForReply(entry publishedPage, line, body string) (frame, error) {
 	role := cmp.Or(entry.Role, directorRole)
@@ -116,7 +105,7 @@ func (d *daemon) openForReply(entry publishedPage, line, body string) (frame, er
 	if err := d.seatRoom(role); err != nil {
 		return fail(err)
 	}
-	pending := d.ownerPending(role, line, body)
+	pending := d.pageSend("the owner", role, line, body)
 	d.launchFor(pending, role, "", false)
 	deadline := time.After(replyOpen)
 	for pending.snapshot().State == "launching" {
