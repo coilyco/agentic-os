@@ -10,7 +10,7 @@ import { noticeFor, SeenIds, wantsDesktopNotice } from "./notify";
 import { dropPage, hostFromLocation, keepPage, keptHost, keptPage, pageFromLocation, pagePath } from "./page-link";
 import type { Notify } from "./protocol";
 import { disablePush, enablePush, liveBrowser, loadPushHosts, lockedMessage, PushError, pushIsOn, pushUnavailable, resolveSeat, seatFromLocation, storePushHosts, type PendingSeat } from "./push";
-import { parseHash } from "./route";
+import { parseHash, type Route } from "./route";
 import { needsPasskey } from "./typing";
 
 /** The Web Push switch: reads on, a call in flight, and why the last one failed. */
@@ -187,8 +187,15 @@ async function seekPage(page: string): Promise<void> {
 
 const openTapped = (tapped: Tapped) => (tapped.page ? openPageFromNotification(tapped.page) : openSeatFromNotification(tapped.session));
 
+// A panel route waits for the machine to attach, which resets the panels as it does.
+let pendingRoute: Route | null = null;
+
 /** Run when the attached host or its sessions change. */
 export function settleSeat(): void {
+  if (pendingRoute && app.attachedHostId !== null) {
+    applyRoute(pendingRoute);
+    pendingRoute = null;
+  }
   const result = resolveSeat(
     pending,
     app.attachedHostId !== null,
@@ -222,7 +229,10 @@ export function takeLaunchRoute(): boolean {
   // Off the address first, so the screen's own entry is the one that writes it back.
   history.replaceState(history.state, "", location.pathname + location.search);
   if (route.kind === "seat") openSeatFromNotification(route.id);
-  else applyRoute(route);
+  else {
+    pendingRoute = route;
+    applyRoute(route);
+  }
   return true;
 }
 
