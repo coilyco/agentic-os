@@ -1,6 +1,6 @@
-# Handing a seat any file
+# Handing a seat or a terminal any file
 
-A video, a PDF or a zip does not fit the one frame of [`image_upload`](image-upload.md), so the daemon takes it in pieces (COI-4930). The client then names the path in a [compose](compose.md). The welcome feature is `file-upload`, and `file_max_bytes` beside it is the most one file holds. A client states the cap from that field and keeps no number of its own. `file_budget_bytes` is what one seat keeps in all.
+A video, a PDF or a zip does not fit the one frame of [`image_upload`](image-upload.md), so the daemon takes it in pieces (COI-4930). The client then names the path in a [compose](compose.md), or for a terminal types it ([terminal-split.md](terminal-split.md#a-file-dropped-on-the-shell-coi-6292)). The welcome feature is `file-upload`, and `file_max_bytes` beside it is the most one file holds. A client states the cap from that field and keeps no number of its own. `file_budget_bytes` is what one seat keeps in all.
 
 ## The frames
 
@@ -19,12 +19,12 @@ A video, a PDF or a zip does not fit the one frame of [`image_upload`](image-upl
 * `bad_offset` - the piece does not start where the daemon is. The upload stays usable.
 * `upload_unknown` - the daemon restarted or the partial was dropped. Start again.
 * `disk_full` - the filesystem has no room. The partial is dropped.
-* `session_unknown` - the connection is not attached to a seat by that name.
+* `session_unknown` - the connection is not attached to a seat or terminal by that name. A daemon older than COI-6292 refuses every terminal this way.
 * `passkey_required`, `session_descendant` - the same typing guard as `image_upload`, on every piece and on an abort.
 
 ## Where the file goes
 
-**The seat's own `images/<session>-<start>/` directory, beside the daemon socket.** Session cleanup, the byte budget and compose's path check are the image ones, described in [image-upload.md](image-upload.md). The name is `<random>-<name>`, 0600, with the client's name cut to its last path element, anything outside `A-Za-z0-9._-` turned to `_`, no leading dot, and at most 120 bytes with the extension kept. So the path pastes without escaping and says what the file is. The type is never sniffed or restricted.
+**The session's own `images/<session>-<start>/` directory, beside the daemon socket.** A terminal has one too, removed when its shell ends, and a restart's sweep keeps a live shell's. Session cleanup, the byte budget and compose's path check are the image ones, described in [image-upload.md](image-upload.md). The name is `<random>-<name>`, 0600, with the client's name cut to its last path element, anything outside `A-Za-z0-9._-` turned to `_`, no leading dot, and at most 120 bytes with the extension kept. So the path pastes without escaping and says what the file is. The type is never sniffed or restricted.
 
 **A partial is a dot file**, renamed into place by the last piece, and compose refuses it. It survives a dropped connection, so a client that redials carries on with the same `upload_id`. A daemon restart forgets it and removes it.
 
