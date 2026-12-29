@@ -23,6 +23,15 @@ it("frames a page with scripts only and no referrer, and Back closes it", async 
   await until(() => !screen.queryByRole("dialog", { name: "Launch checklist" }), "the reader to close");
 });
 
+it("shows no Read aloud on a hosted page whose words the pages server cannot give (COI-6401)", async () => {
+  bed = await startBed();
+  await bed.load();
+  Object.assign(await state(), { open: { page: "pg_1", title: "Launch checklist", url: "https://pages.invalid/s/1/sig/pg_1/index.html", load: 1 } });
+  const reader = await screen.findByRole("dialog", { name: "Launch checklist" });
+  await new Promise((resolve) => setTimeout(resolve, 100));
+  expect(within(reader).queryByRole("button", { name: /Read this page aloud/ })).toBeNull();
+});
+
 const published = (page: string, title: string) => ({ page, title, files: 1, bytes: 1, created: new Date().toISOString(), updated: new Date().toISOString() });
 
 async function signedIn(list: ReturnType<typeof published>[]): Promise<void> {
