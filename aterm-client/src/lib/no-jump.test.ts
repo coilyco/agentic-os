@@ -22,6 +22,7 @@ describe("seat selection", () => {
     expect(filesWith(/\b(selectSession|openByPerson|goToAsk)\(/)).toEqual([
       "components/AlsoWaiting.svelte", // a tapped name on a question's sheet
       "components/AskNotice.svelte", // the tapped Open button on a question's notice
+      "components/NeedsYou.svelte", // a tapped row in the waiting list
       "components/Overview.svelte",
       "components/RelayNotice.svelte",
       "components/SeatSearch.svelte", // a tapped result in the every-seat search
