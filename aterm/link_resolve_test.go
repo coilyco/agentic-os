@@ -3,12 +3,14 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -16,8 +18,8 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
-// fakeIssues is the gateway, serving RetrieveEntities only. ABC-9 moved
-// to ABC-2, ABC-404 is left out of the list, ABC-405 is refused as missing.
+// fakeIssues is the gateway, serving RetrieveEntities only. ABC-9 moved to ABC-2,
+// ABC-404 is left out of the list, ABC-405 is refused as missing, ABC-7x are real.
 func fakeIssues(t *testing.T, calls *atomic.Int32, authorized string) *httptest.Server {
 	t.Helper()
 	server := mcp.NewServer(&mcp.Implementation{Name: "fake", Version: "1"}, nil)
@@ -40,29 +42,39 @@ func fakeIssues(t *testing.T, calls *atomic.Int32, authorized string) *httptest.
 			prose := "entities:\n -\n  id: not json\n"
 			return &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: prose}}, StructuredContent: plain}, nil, nil
 		}
-		if len(in.Entities) != 1 || in.Entities[0].Type != "Issue" || in.SelectByType["Issue"]["title"] != true {
-			return say(true, `{"error":"invalid_request","message":"want one Issue and a title selection","status":400}`)
+		for _, entity := range in.Entities {
+			if entity.Type != "Issue" || in.SelectByType["Issue"]["title"] != true {
+				return say(true, `{"error":"invalid_request","message":"want Issues and a title selection","status":400}`)
+			}
 		}
-		switch ref := in.Entities[0].ID; ref {
-		case "ABC-1", "ABC-9":
-			id := map[string]string{"ABC-1": "ABC-1", "ABC-9": "ABC-2"}[ref]
-			issue, _ := json.Marshal(map[string]any{"entities": []any{map[string]any{
-				"entityName": "Issue", "id": "5c0e8c1e-0000-4000-8000-000000000001", "identifier": id,
-				"title": "A real\x1b one", "url": "https://linear.app/example/issue/" + id + "/a-real-one",
-				"status": "In Review", "statusType": "started",
-				"assignee": map[string]any{"id": "u-1", "name": "Sam"},
-			}}})
-			return say(false, string(issue))
-		case "ABC-403":
-			return say(true, `{"error":"forbidden","message":"You do not have access","status":403}`)
-		case "ABC-405":
-			return say(true, `{"error":"invalid_request","message":"Could not find referenced Issue.","status":400}`)
-		case "ABC-429":
-			return say(true, `{"error":"rate_limited","message":"Rate limited. Retry after 600 seconds","retryAfter":600}`)
-		case "ABC-500":
-			return say(true, `{"error":"internal","status":500}`)
+		// Many refs come back in the order asked, with one it cannot find left out. A ref
+		// it refuses fails the whole call, as one call carrying a bad ref may.
+		listed := []any{}
+		for _, entity := range in.Entities {
+			switch ref := entity.ID; {
+			case ref == "ABC-1" || ref == "ABC-9" || strings.HasPrefix(ref, "ABC-7"):
+				id := map[string]string{"ABC-9": "ABC-2"}[ref]
+				if id == "" {
+					id = ref
+				}
+				listed = append(listed, map[string]any{
+					"entityName": "Issue", "id": "5c0e8c1e-0000-4000-8000-000000000001", "identifier": id,
+					"title": "A real\x1b one", "url": "https://linear.app/example/issue/" + id + "/a-real-one",
+					"status": "In Review", "statusType": "started",
+					"assignee": map[string]any{"id": "u-1", "name": "Sam"},
+				})
+			case ref == "ABC-403":
+				return say(true, `{"error":"forbidden","message":"You do not have access","status":403}`)
+			case ref == "ABC-405":
+				return say(true, `{"error":"invalid_request","message":"Could not find referenced Issue.","status":400}`)
+			case ref == "ABC-429":
+				return say(true, `{"error":"rate_limited","message":"Rate limited. Retry after 600 seconds","retryAfter":600}`)
+			case ref == "ABC-500":
+				return say(true, `{"error":"internal","status":500}`)
+			}
 		}
-		return say(false, `{"entities":[]}`)
+		issues, _ := json.Marshal(map[string]any{"entities": listed})
+		return say(false, string(issues))
 	})
 	handler := mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server { return server }, nil)
 	web := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -145,12 +157,108 @@ func TestLinkResolveAnswersEveryState(t *testing.T) {
 	if real.Title != "A real one" || real.Assignee != "Sam" || real.Status == nil || *real.Status != (linkStatus{"In Review", "started"}) {
 		t.Errorf("an ok link carries the live facts: %+v", real)
 	}
-	if calls.Load() != 5 {
-		t.Errorf("a bare ref and its URL are one call, so 5 calls, not %d", calls.Load())
+	if calls.Load() != 6 {
+		t.Errorf("one call for the 5 refs, refused for a bad one, then each alone, so 6 calls, not %d", calls.Load())
 	}
 	links.resolve([]string{"ABC-1", "ABC-404", "ABC-403", "ABC-500"})
-	if calls.Load() != 5 {
-		t.Errorf("answers are cached and a failure backs off, so 5 calls, not %d", calls.Load())
+	if calls.Load() != 6 {
+		t.Errorf("answers are cached and a failure backs off, so 6 calls, not %d", calls.Load())
+	}
+}
+
+// A burst of refs is one call, since the gateway meters calls and not refs (COI-6364).
+func TestLinkResolveAsksOnceForManyRefs(t *testing.T) {
+	t.Setenv("TEST_LINK_KEY", "Bearer yes")
+	var calls atomic.Int32
+	links := testLinks(t, linksConfig(t, fakeIssues(t, &calls, "Bearer yes").URL, nil))
+	refs := []string{"ABC-1", "ABC-4"}
+	for i := range 15 {
+		refs = append(refs, fmt.Sprintf("ABC-7%d", i))
+	}
+	got := links.resolve(refs)
+	if calls.Load() != 1 {
+		t.Fatalf("17 refs are one call, not %d", calls.Load())
+	}
+	for i, answer := range got {
+		want := linkOK
+		if refs[i] == "ABC-4" {
+			want = linkNotFound
+		}
+		if answer.State != want || answer.Ref != refs[i] {
+			t.Errorf("%q: got %+v, want %s", refs[i], answer, want)
+		}
+	}
+	if got[0].Key != "ABC-1" || got[2].Key != "ABC-70" || got[2].Title != "A real one" {
+		t.Errorf("each ref takes its own issue: %+v %+v", got[0], got[2])
+	}
+}
+
+// An issue moved to another team comes back under its new key, and one left out is
+// not found. Together the counts cannot tell which is which, so those are asked alone.
+func TestLinkResolveAsksAloneWhenAMovedRefCannotBeToldFromAMissingOne(t *testing.T) {
+	t.Setenv("TEST_LINK_KEY", "Bearer yes")
+	var calls atomic.Int32
+	links := testLinks(t, linksConfig(t, fakeIssues(t, &calls, "Bearer yes").URL, nil))
+	got := links.resolve([]string{"ABC-9", "ABC-404", "ABC-70"})
+	if calls.Load() != 3 {
+		t.Fatalf("one call, then the two it could not settle alone, not %d", calls.Load())
+	}
+	if got[0].State != linkOK || got[0].Key != "ABC-2" || got[1].State != linkNotFound || got[2].State != linkOK || got[2].Key != "ABC-70" {
+		t.Errorf("answers: %+v", got)
+	}
+}
+
+// A moved issue is told from one left out when the counts settle it.
+func TestLinkResolveTakesAMovedIssueUnderItsNewKey(t *testing.T) {
+	t.Setenv("TEST_LINK_KEY", "Bearer yes")
+	var calls atomic.Int32
+	links := testLinks(t, linksConfig(t, fakeIssues(t, &calls, "Bearer yes").URL, nil))
+	got := links.resolve([]string{"ABC-1", "ABC-9"})
+	if calls.Load() != 1 || got[0].Key != "ABC-1" || got[1].Key != "ABC-2" || got[1].State != linkOK {
+		t.Fatalf("one call, a moved issue under its new key: %d calls, %+v", calls.Load(), got)
+	}
+}
+
+// Several asks in the same moment share a call, as an unlocked phone sends them.
+func TestLinkResolveSharesOneCallBetweenRequests(t *testing.T) {
+	t.Setenv("TEST_LINK_KEY", "Bearer yes")
+	wait := linkCoalesce
+	t.Cleanup(func() { linkCoalesce = wait })
+	linkCoalesce = 300 * time.Millisecond
+	var calls atomic.Int32
+	links := testLinks(t, linksConfig(t, fakeIssues(t, &calls, "Bearer yes").URL, nil))
+	var asking sync.WaitGroup
+	for i := range 6 {
+		asking.Add(1)
+		go func() {
+			defer asking.Done()
+			refs := []string{fmt.Sprintf("ABC-7%d", i), fmt.Sprintf("ABC-7%d", i+10)}
+			for _, answer := range links.resolve(refs) {
+				if answer.State != linkOK {
+					t.Errorf("answer: %+v", answer)
+				}
+			}
+		}()
+	}
+	asking.Wait()
+	if calls.Load() != 1 {
+		t.Fatalf("12 refs from 6 requests are one call, not %d", calls.Load())
+	}
+}
+
+// A call refused for volume is one turned-away call, however many refs it carried.
+func TestLinkResolveRateLimitedBatchIsOneRefusal(t *testing.T) {
+	t.Setenv("TEST_LINK_KEY", "Bearer yes")
+	var calls atomic.Int32
+	links := testLinks(t, linksConfig(t, fakeIssues(t, &calls, "Bearer yes").URL, nil))
+	got := links.resolve([]string{"ABC-70", "ABC-429", "ABC-71"})
+	if calls.Load() != 1 {
+		t.Fatalf("a rate limit is not retried alone per ref, calls %d", calls.Load())
+	}
+	for _, answer := range got {
+		if answer.State != linkUnavailable {
+			t.Errorf("a turned-away call leaves its refs unavailable: %+v", answer)
+		}
 	}
 }
 

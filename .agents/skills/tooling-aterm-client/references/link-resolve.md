@@ -25,7 +25,7 @@
 
 Every request to a connector is charged against its limit, so the daemon asks as rarely as it can (COI-4871).
 
-* **One call per issue** - however many clients ask. The 1000 most recently asked issues are held.
+* **One ask per issue, and one call for the issues asked together** - however many clients ask. Refs due a call within 25 ms share one `RetrieveEntities`, 20 at most, since a gateway such as mcp-beaver meters calls and not refs (COI-6364). A call refused as a whole is asked again one ref at a time, as is a moved issue the counts cannot tell from a missing one. The 1000 most recently asked issues are held.
 * **Stale while revalidate** - an answer is fresh for 10 minutes. After that it is still given at once, and asked for again behind the reply. Past 24 hours it is not shown.
 * **A failed ref** - waits 30 s, doubling to 15 minutes. A good answer already held stays.
 * **A rate limit, or a connector that will not open** - pauses every call to that source. After a 429 that is its `Retry-After`, **capped at 5 minutes**, since Linear asks for an hour while its budget refills all along (COI-4892). Then **one** call probes, and each further refusal doubles the pause up to 15 minutes. The log names each probe's outcome.
