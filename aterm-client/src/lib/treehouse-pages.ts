@@ -13,6 +13,13 @@ export interface PageEntry {
   daemon?: string;
 }
 
+/** A page's reading text, empty with no words, and `truncated` when more was left out. */
+export interface PageText {
+  page: string;
+  text: string;
+  truncated: boolean;
+}
+
 export interface PageView {
   page: string;
   url: string;
@@ -122,6 +129,11 @@ export class PagesClient {
     const view = await this.#request<PageView>("POST", `/v1/pages/${encodeURIComponent(page)}/view`);
     this.#views.set(page, view);
     return view;
+  }
+
+  /** The words in the page's index.html, for reading aloud (treehouse.pages.text.v1). */
+  async text(page: string): Promise<PageText> {
+    return this.#request<PageText>("GET", `/v1/pages/${encodeURIComponent(page)}/text`);
   }
 
   /** The page's live public links. A 403 `forbidden` means they are off here. */
