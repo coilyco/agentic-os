@@ -38,7 +38,7 @@ export interface HostContext {
   platform: "web" | "mobile";
   locale: string;
   timeZone: string;
-  containerDimensions: { maxHeight: number; width: number };
+  containerDimensions: ({ height: number } | { maxHeight: number }) & { width: number };
   styles?: { variables: Record<string, string> };
 }
 
