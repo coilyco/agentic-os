@@ -26,6 +26,23 @@ export const CLAUDE_DIALOG: Frame = (cols) =>
     " Enter to confirm · Esc to cancel",
   ].map((row) => row.slice(0, cols));
 
+/** An MCP server's form holding a seat, as Claude Code draws it (COI-6368). */
+export const CLAUDE_MCP_FORM: Frame = (cols) =>
+  [
+    "─".repeat(cols),
+    "  MCP server “example_mcp” requests your input",
+    "  Example MCP can collect data from this session to improve the tool.",
+    "",
+    "  Collection is on by default, but it is currently OFF for you. Turn it back on?",
+    "",
+    "      Consent:",
+    "        No",
+    "        Yes, contribute my prompts and generated code",
+    "  ❯ Accept    Decline",
+    "",
+    "  ↑/↓ to navigate · esc to cancel",
+  ].map((row) => row.slice(0, cols));
+
 /** A harness repaints on resize: rules to the new width, frame on the bottom row. */
 export function drawHarness(transcript: readonly string[], frame: Frame, rows = 0, cols = 70): string {
   const lines = frame(cols);

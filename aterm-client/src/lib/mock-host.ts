@@ -17,7 +17,7 @@ import type { TranscriptItem } from "./transcript";
 import type { MachineKind } from "./machine-kind";
 import { Refusal, typingNotice } from "./typing";
 import { parseRoster } from "./roster";
-import { CLAUDE_BOX, CLAUDE_DIALOG, drawHarness, loginFrame, type Frame, type LoginStage } from "./mock-harness";
+import { CLAUDE_BOX, CLAUDE_DIALOG, CLAUDE_MCP_FORM, drawHarness, loginFrame, type Frame, type LoginStage } from "./mock-harness";
 import { mockLogins } from "./mock-logins";
 import { mockNotes } from "./mock-notes";
 import { mockDrafts } from "./mock-drafts";
@@ -303,11 +303,12 @@ export class MockHost implements HostConnection {
     this.timers.push(setTimeout(() => this.scriptedAsks(), delayMs * 2));
   }
 
-  /** Two Claude seats draw as Claude Code does: one at rest, one on a permission menu. */
+  /** Three seats draw as Claude Code does: at rest, on a permission menu, on a form. */
   private frameFor(each: Pick<Session, "id" | "role">): { transcript: readonly string[]; frame: Frame } | null {
     const transcript = scripts[each.role] ?? [];
     if (each.id === "frontend-eng-imp-dragonfly-dj99") return { transcript, frame: CLAUDE_BOX };
     if (each.id === "eng-platform-beetle-ox-eb64") return { transcript, frame: CLAUDE_DIALOG };
+    if (each.id === "sysadmin-senior-turtle-ox-gj84") return { transcript, frame: CLAUDE_MCP_FORM };
     if (each.id === LOGIN_SEAT) return { transcript: [], frame: this.login.stage === "done" ? CLAUDE_BOX : loginFrame(this.login.stage, this.login.typed) };
     return null;
   }

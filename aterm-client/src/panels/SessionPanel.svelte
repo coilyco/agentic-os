@@ -10,6 +10,8 @@
   import ChoiceCard from "../components/ChoiceCard.svelte";
   import LoginCard from "../components/LoginCard.svelte";
   import MenuCard from "../components/MenuCard.svelte";
+  import FormCard from "../components/FormCard.svelte";
+  import { readScreenForm, type ScreenForm } from "../lib/screen-form";
   import CloseSheet from "../components/CloseSheet.svelte";
   import SeatSettings from "../components/SeatSettings.svelte";
   import NoticeStack from "../components/NoticeStack.svelte";
@@ -463,6 +465,9 @@
   let choice = $state<Choice | null>(null);
   // A harness menu the daemon names and the choice reader misreads (COI-3788).
   let screenMenu = $state<ScreenMenu | null>(null);
+  // A harness form no card reader knows, shown as its text with the keys its footer names (COI-6368).
+  let screenForm = $state<ScreenForm | null>(null);
+  let formTimer: ReturnType<typeof setTimeout> | undefined;
   // The last screen read, so a new daemon reading redraws the cards without waiting on output.
   let lastRead: { rows: string[]; tabBar: TabBarCells | null } | null = null;
   // A seat with no Claude login draws its own sign-in screens, and the card stands in for them (COI-3678, COI-3679).
@@ -475,7 +480,7 @@
   let openWhenLinked = $state(false);
   // The composer holds its send, and focus no longer hides the strip: leaving the field would bring it back and move the card under a tap.
   // The seat's own dialog on screen, which blocks it now. A daemon ask does not (COI-5008).
-  const native = $derived(!plain && !!(choice || login || screenMenu));
+  const native = $derived(!plain && !!(choice || login || screenMenu || screenForm));
   const dialogOpen = $derived(!!ask || native);
   // A menu is on the screen, card or not. The composer never types into it (COI-3689).
   let menuUp = $state(false);
@@ -551,6 +556,7 @@
     screenMenu = readScreenMenu(session.tui, rows);
     const found = screenChoiceAllowed(session.tui, screenMenu) ? detectChoice(rows) : null;
     lastFound = found;
+    readForm(!found && !screenMenu && !detectLogin(rows) ? readScreenForm(session.tui, rows) : null);
     if (found || screenMenu || menuFooterShowing(rows)) {
       clearTimeout(menuTimer);
       menuTimer = undefined;
@@ -600,6 +606,17 @@
     untrack(() => setSigningIn(id, up));
     return () => untrack(() => setSigningIn(id, false));
   });
+
+  // A redraw arrives in pieces, so one frame without the form is not it closing.
+  function readForm(seen: ScreenForm | null): void {
+    if (seen) {
+      clearTimeout(formTimer);
+      formTimer = undefined;
+      screenForm = seen;
+      return;
+    }
+    formTimer ??= setTimeout(() => ((screenForm = null), (formTimer = undefined)), HIDE_AFTER_MS);
+  }
 
   // A redraw arrives in pieces, so a frame without the sign-in screen is not it closing.
   function readLogin(seen: Login | null): void {
@@ -790,7 +807,7 @@
             {#if transcripts && fallback}<p class="fallback" role="status">{refusalText(fallback)} Showing the screen.</p>{/if}
             <div class="stage">
               <div class="rawscreen" inert={!showRaw || sheet} aria-hidden={!showRaw}>
-                <Terminal bind:this={seatTerminal} connection={app.connection} sessionId={session.id} label={session.identity} accent={role.color} {messages} {colorOf} onscreen={readScreen} hushed={startingUp} onoverdue={(next) => (overdue = next)} onwrap={(next) => (wrapping = next)} cropHarness covered={!!((ask && !askInPanel) || choice || login || screenMenu)} locked={!app.typing.allowed || reconnecting()} />
+                <Terminal bind:this={seatTerminal} connection={app.connection} sessionId={session.id} label={session.identity} accent={role.color} {messages} {colorOf} onscreen={readScreen} hushed={startingUp} onoverdue={(next) => (overdue = next)} onwrap={(next) => (wrapping = next)} cropHarness covered={!!((ask && !askInPanel) || choice || login || screenMenu || screenForm)} locked={!app.typing.allowed || reconnecting()} />
               </div>
               {#if transcripts && (!showRaw || emptyFocus)}
                 <!-- An empty Focus keeps reading out of sight, so the first row brings it back. -->
@@ -853,6 +870,14 @@
               <div class="overlay" data-card="menu">
                 <MenuCard menu={current} identity={session.identity} locked={!app.typing.allowed || reconnecting()} lockedLabel={reconnecting() ? "Reconnecting" : "Read only"} onkey={(key) => {
                   mark("answer", `menu-${current.kind}`);
+                  app.connection?.input(session.id, key);
+                }} />
+              </div>
+            {:else if screenForm && !choice && !plain}
+              {@const current = screenForm}
+              <div class="overlay" data-card="form">
+                <FormCard form={current} identity={session.identity} locked={!app.typing.allowed || reconnecting()} lockedLabel={reconnecting() ? "Reconnecting" : "Read only"} onkey={(key) => {
+                  mark("answer", "form");
                   app.connection?.input(session.id, key);
                 }} />
               </div>
