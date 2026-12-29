@@ -8,6 +8,7 @@
   import PageLinks from "./PageLinks.svelte";
   import HostedPageShare from "./HostedPageShare.svelte";
   import PageReply from "./PageReply.svelte";
+  import Unlock from "./Unlock.svelte";
   import QuoteButton from "./QuoteButton.svelte";
   import { app, attachForReply, closeHostedPage, publishedPageAddress, replyMachineNear, sendPublishedReply } from "../lib/app.svelte";
   import { IN_APP } from "../lib/build";
@@ -129,7 +130,8 @@
       {:else if offline}
         <p class="note" role="status">The machine is offline. Your draft stays here, and sending is back once it reconnects.</p>
       {:else if locked}
-        <p class="note" role="status">This device is locked, so a reply cannot be sent. Unlock it on the host page.</p>
+        <p class="note" role="status">This device is locked, so a reply cannot be sent. Unlock it here, and your draft stays.</p>
+        <Unlock />
       {:else}
         <p class="note">This page cannot send answers itself. Reply here.</p>
       {/if}
