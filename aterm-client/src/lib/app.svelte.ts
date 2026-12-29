@@ -2414,6 +2414,9 @@ export function refreshMachines(): Promise<void> {
 }
 
 /** The broker's half of app push, or null in a build with no Treehouse addresses. */
+/** The read-aloud route, when this device is signed in to the broker (COI-6398). */
+export const speechRoute = (): BrokerClient | null => (brokerClient && app.accounts.status === "signed-in" ? brokerClient : null);
+
 export const appRegistrar = brokerClient
   ? { register: (token: string, device: string, version?: string) => brokerClient.registerApp(token, device, version), unregister: (token: string) => brokerClient.unregisterApp(token) }
   : null;

@@ -15,6 +15,8 @@
   import PageRefs from "./PageRefs.svelte";
   import QuoteButton from "./QuoteButton.svelte";
   import { PAGE_REMOVED } from "../lib/treehouse-pages";
+  import ReadAloudButton from "./ReadAloudButton.svelte";
+  import { pageText } from "../lib/page-text";
   import { noteScroll, takeScroll } from "../lib/spot.svelte";
 
   // A page this host keeps opens live, answering through window.treehouse. A
@@ -159,6 +161,7 @@
       {#if page && row && !row.seatEnded}<button type="button" class="button" aria-label={`Open ${row.from}'s seat`} onclick={() => openPublisher(page.session)}>Open seat</button>{/if}
       {#if row}<PageMenu {address} title={row.title} onfail={(message, address) => (menuFailed = { message, address })} />{/if}
     </header>
+    {#if page?.html && row}<ReadAloudButton id={`page:${page.id}`} text={() => `${row.title}.\n\n${pageText(page.html ?? "")}`} source="page" />{/if}
     <PageLinks {frame} onfail={(message, address) => (menuFailed = { message, address })} />
     <PageRefs {frame} />
     <PageFormNotice {frame} replyBelow={!!reply} />
