@@ -333,7 +333,12 @@ export type HostEvent =
   | { type: "media_focus"; session: string; id: string }
   | { type: "media_closed"; session: string; id: string }
   // The coordinator seat pinged Kai with its notify tool (COI-3517). Played once per id.
-  | { type: "notify"; notify: Notify }
+  // `replay`: a held notice sent again, silently. `kept`: held until seen (COI-6389).
+  | { type: "notify"; notify: Notify; replay?: true; kept?: true }
+  // What a daemon still holds unseen, after any client marked one seen.
+  | { type: "notice_seen"; unseen: string[] }
+  // The daemon keeps notices, so what a person puts away is owed to it.
+  | { type: "notice_log" }
   // Typed input not taken for a reason the lock does not show, or lost to a dead socket.
   | { type: "input_refused"; text: string }
   // The daemon answered this seat's input with its lock, so it did not land (COI-4409).
@@ -677,6 +682,8 @@ export interface HostConnection {
   dismissPage?(pageId: string, dismissed: boolean): void;
   /** Hands this device's own decisions over, the later winning each page. */
   mergeDismissals?(decisions: PageDecision[]): void;
+  /** Marks a kept notice seen on the daemon, for every device (COI-6389). */
+  markNoticeSeen?(notifyId: string): void;
   /** Puts one note away on the daemon, for every device (COI-5213). */
   dismissNote?(noteId: string): void;
   /** Types a secret into a form, which the daemon stores and never echoes (COI-5710). */

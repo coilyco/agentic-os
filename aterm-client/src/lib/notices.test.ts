@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { addNotice, dropNotice, dropSeatNotices, MAX_NOTICES, NOTICE_DAYS, parseNotices, tidy } from "./notices";
+import { addNotice, dropNotice, dropSeatNotices, MAX_NOTICES, MAX_SEEN, NOTICE_DAYS, parseNotices, reconcile, tidy, tidySeen } from "./notices";
 import type { Notify } from "./protocol";
 
 const NOW = Date.parse("2026-12-29T20:30:00Z");
@@ -30,4 +30,22 @@ it("drops one ping, or a seat's pings once it is opened, and leaves a page ping 
   const list = [note("a"), note("b", { session: "other" }), note("c", { page: "pg_aaaaaaaaaaaaaaaaaaaa" })];
   expect(dropNotice(list, "b").map((each) => each.id)).toEqual(["a", "c"]);
   expect(dropSeatNotices(list, "prod-director-calm").map((each) => each.id)).toEqual(["b", "c"]);
+});
+
+it("keeps the machine's own notes that it still holds, and drops the ones another device put away", () => {
+  const list = [
+    { ...note("held"), host: "h1", kept: true as const },
+    { ...note("gone"), host: "h1", kept: true as const },
+    { ...note("elsewhere"), host: "h2", kept: true as const },
+    { ...note("old-daemon"), host: "h1" },
+  ];
+  expect(reconcile(list, "h1", ["held"]).map((each) => each.id)).toEqual(["held", "elsewhere", "old-daemon"]);
+});
+
+it("keeps what was put away a week at most, once each, and a hundred", () => {
+  const day = 86_400_000;
+  const list = [{ id: "a", at: NOW - 1 }, { id: "a", at: NOW - 5 }, { id: "old", at: NOW - NOTICE_DAYS * day }];
+  expect(tidySeen(list, NOW).map((each) => each.id)).toEqual(["a"]);
+  const many = Array.from({ length: MAX_SEEN + 20 }, (_, i) => ({ id: `n${i}`, at: NOW - i }));
+  expect(tidySeen(many, NOW)).toHaveLength(MAX_SEEN);
 });

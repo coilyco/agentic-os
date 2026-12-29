@@ -19,7 +19,7 @@ import { APP_RETURN, HandoffError, isHandoffReturn, readReturn, startHandoff } f
 import { nativeTokenStore } from "./kept-session";
 import { browserSessionHost, trackRestore } from "./web-session";
 import { nativeCore } from "./native-notify";
-import { recordNotice } from "./notices.svelte";
+import { heardSeen, noticeRead, noticesHeld, onNoticeSeen, pendingSeen, recordNotice } from "./notices.svelte";
 import { nativeProofStore } from "./resume-store";
 import { systemBrowser, type SystemBrowser } from "./system-browser";
 import { DaemonHost, DEFAULT_DAEMON_URL, askForPage, hostLabel, probe, listSeats } from "./daemon-host";
@@ -1165,10 +1165,18 @@ function attach(host: Host, connection: HostConnection): void {
     else if (event.type === "open_url") offerPage(event.session, event.url);
     else if (event.type === "staged") stageLine(event.label, { terminal: event.session, body: event.body, text: event.text });
     else if (event.type === "notify") {
-      app.notify = event.notify;
+      // A replay is a notice the daemon held while no client was here, so it only lists.
+      if (!event.replay) app.notify = event.notify;
       // A notify is sent once and the slot holds the latest, so keep it until opened or
       // cleared (COI-6385). A ping from the seat on screen is read there, so not kept.
-      if (event.notify.page || openSeat() !== event.notify.session) recordNotice(event.notify, host.id);
+      if (event.notify.page || openSeat() !== event.notify.session) recordNotice(event.notify, host.id, event.kept === true);
+      else if (event.kept) noticeRead(event.notify, host.id);
+    }
+    // The daemon keeps notices, so tell it what was put away while it was out of reach.
+    else if (event.type === "notice_log") for (const id of pendingSeen(host.id)) app.connection?.markNoticeSeen?.(id);
+    else if (event.type === "notice_seen") {
+      noticesHeld(host.id, event.unseen);
+      heardSeen(host.id, event.unseen);
     }
     else if (event.type === "input_refused") app.inputNotice = event.text;
     else if (event.type === "input_locked") app.inputLockedAt[event.session] = Date.now();
@@ -1844,6 +1852,11 @@ export function openByPerson(id: string): void {
 }
 
 /** The seat on screen, while the tab is: the one seat the cues leave alone. */
+// A put-away note reaches its machine while attached, else on its next `notice_log`.
+onNoticeSeen((hostId, id) => {
+  if (!hostId || hostId === app.attachedHostId) app.connection?.markNoticeSeen?.(id);
+});
+
 export function openSeat(): string | null {
   return app.pageVisible ? app.selectedSession : null;
 }

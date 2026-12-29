@@ -265,6 +265,10 @@ interface Frame {
   record?: string;
   /** A coordinator seat's ping, on the sessions channel. */
   notify?: { id?: string; session?: string; role?: string; identity?: string; title?: string; body?: string; at?: string; page?: string };
+  /** On a `notify`, a kept notice sent again to a client that was away. */
+  replay?: boolean;
+  /** On a `notice_seen`, every notice still unseen. */
+  unseen?: { id?: string }[];
   /** A welcome's ref patterns, and the answers to a `link_resolve` request. */
   link_patterns?: unknown;
   links?: unknown;
@@ -404,6 +408,7 @@ export const PUSH_FEATURE = "web-push";
 
 /** `welcome.features` names this when the daemon keeps notes (COI-5213). */
 export const NOTES_FEATURE = "notes";
+export const NOTICE_LOG_FEATURE = "notify_replay";
 /** `welcome.features` names this when the daemon stashes unsent drafts (COI-5489). */
 export const DRAFT_STASH_FEATURE = "draft-stash";
 
@@ -1683,6 +1688,10 @@ export class DaemonHost implements HostConnection {
     this.secretWrites.set(this.request({ type: "secret_cancel", ask_id: askId }), askId);
   }
 
+  markNoticeSeen(notifyId: string): void {
+    if (this.features.has(NOTICE_LOG_FEATURE)) this.request({ type: "notice_seen", notify_id: notifyId });
+  }
+
   dismissNote(noteId: string): void {
     this.noteWrites.add(this.request({ type: "note_dismiss", note_id: noteId }));
   }
@@ -1899,6 +1908,7 @@ export class DaemonHost implements HostConnection {
         const feedback = this.features.has(FEEDBACK_FEATURE);
         this.last.features = { type: "features", terminals: this.features.has("terminals"), ...(this.features.has("page-dismissals") ? { pageDismissals: true as const } : {}), ...(this.features.has(NOTES_FEATURE) ? { notes: true as const } : {}), ...(this.features.has(PUSH_FEATURE) ? { webPush: true as const } : {}), ...(feedback ? { feedback: true as const } : {}), ...(frame.version ? { daemonVersion: frame.version } : {}) };
         this.emit(this.last.features);
+        if (this.features.has(NOTICE_LOG_FEATURE)) this.emit({ type: "notice_log" });
         if (this.features.has("mcp-apps") || this.features.has("artifacts")) this.request({ type: "subscribe", channel: "views" });
         // A client that can show a page subscribes. Without a host browser it stays out,
         // but the Android app takes it: no host's browser opens on a phone (COI-3559).
@@ -2114,8 +2124,14 @@ export class DaemonHost implements HostConnection {
         // An older daemon sends none, and one without the feature is not trusted to.
         const note = frame.notify;
         if (this.features.has("notify") && note?.id && note.session && note.title) {
-          this.emit({ type: "notify", notify: { id: note.id, session: note.session, role: note.role ?? "", identity: note.identity ?? "", title: note.title, body: note.body ?? "", at: Date.parse(note.at ?? "") || Date.now(), ...(note.page ? { page: note.page } : {}) } });
+          const kept = this.features.has(NOTICE_LOG_FEATURE);
+          this.emit({ type: "notify", notify: { id: note.id, session: note.session, role: note.role ?? "", identity: note.identity ?? "", title: note.title, body: note.body ?? "", at: Date.parse(note.at ?? "") || Date.now(), ...(note.page ? { page: note.page } : {}) }, ...(kept && frame.replay ? { replay: true as const } : {}), ...(kept ? { kept: true as const } : {}) });
         }
+        return;
+      }
+      case "notice_seen": {
+        // The answer to this client's own mark, or the broadcast of another client's.
+        if (this.features.has(NOTICE_LOG_FEATURE)) this.emit({ type: "notice_seen", unseen: (frame.unseen ?? []).map((each) => each.id).filter((id): id is string => typeof id === "string") });
         return;
       }
       case "staged":
