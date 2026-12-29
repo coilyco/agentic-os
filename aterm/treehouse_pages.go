@@ -62,6 +62,10 @@ type pageItem struct {
 	Views      *int   `json:"views,omitempty"`
 	LastViewed string `json:"last_viewed,omitempty"`
 	Hosted     bool   `json:"hosted,omitempty"`
+	// Seat and Daemon are who last published the page, as the pages host lists them
+	// (COI-6390). Both are empty for a page published before the host kept them.
+	Seat   string `json:"seat,omitempty"`
+	Daemon string `json:"daemon,omitempty"`
 }
 
 type pageFile struct {
@@ -117,6 +121,11 @@ func (p *pagesClient) publishToken(ctx context.Context) (string, error) {
 }
 
 func (p *pagesClient) do(ctx context.Context, method, path, ctype string, body io.Reader, out any) error {
+	return p.doAs(ctx, "", method, path, ctype, body, out)
+}
+
+// doAs is do naming the seat the call is for, which the host keeps with a published page.
+func (p *pagesClient) doAs(ctx context.Context, seat, method, path, ctype string, body io.Reader, out any) error {
 	token, err := p.publishToken(ctx)
 	if err != nil {
 		return err
@@ -126,6 +135,9 @@ func (p *pagesClient) do(ctx context.Context, method, path, ctype string, body i
 		return err
 	}
 	req.Header.Set("Authorization", "Bearer "+token)
+	if seat != "" {
+		req.Header.Set("Treehouse-Seat", seat)
+	}
 	if ctype != "" {
 		req.Header.Set("Content-Type", ctype)
 	}
@@ -155,7 +167,7 @@ func (p *pagesClient) do(ctx context.Context, method, path, ctype string, body i
 }
 
 // publish creates a page, or replaces every file of page when it is set.
-func (p *pagesClient) publish(ctx context.Context, title, page string, files []pageFile) (pageItem, error) {
+func (p *pagesClient) publish(ctx context.Context, seat, title, page string, files []pageFile) (pageItem, error) {
 	var buf bytes.Buffer
 	mw := multipart.NewWriter(&buf)
 	if err := mw.WriteField("title", title); err != nil {
@@ -181,7 +193,7 @@ func (p *pagesClient) publish(ctx context.Context, title, page string, files []p
 		method, path = http.MethodPut, "/v1/pages/"+page
 	}
 	var item pageItem
-	err := p.do(ctx, method, path, mw.FormDataContentType(), &buf, &item)
+	err := p.doAs(ctx, seat, method, path, mw.FormDataContentType(), &buf, &item)
 	return item, err
 }
 
@@ -367,7 +379,7 @@ func (d *daemon) pagePublish(cl *client, message frame) error {
 	if err := message.PublicAsk.validate(); err != nil {
 		return err
 	}
-	item, err := d.pages.publish(ctx, message.Title, message.PageID, files)
+	item, err := d.pages.publish(ctx, s.name, message.Title, message.PageID, files)
 	if err != nil {
 		return err
 	}
