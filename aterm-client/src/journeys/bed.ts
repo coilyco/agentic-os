@@ -175,6 +175,9 @@ export function typeInto(field: HTMLTextAreaElement, value: string): void {
   fireEvent.input(field);
 }
 /** Everything the mock heard typed into the seat. */
+/** A Seats page's seat rows, without the Waiting on you card's own (COI-6385). */
+export const seatRows = (root: HTMLElement): HTMLElement[] => within(root).queryAllByRole("listitem").filter((row) => !row.closest("[aria-labelledby='waiting-title']"));
+
 export const sentTo = (bed: Bed, seat: Seat = SEATS.imp) => bed.mock.typed(seat.id).join("");
 
 /** Typing, then waiting for the device to hold the words, as a person's pause would. */
@@ -294,6 +297,8 @@ async function buildBed(url: string, mock: Mock | undefined, device: Device): Pr
   sessionStorage.clear();
   // This Mac's seat fold starts open, so other journeys find every seat (COI-5263).
   localStorage.setItem("aterm.seat-folds.v1", JSON.stringify(["local"]));
+  // Seats lists pinned seats until a person asks for all, so journeys ask (COI-6385).
+  localStorage.setItem("aterm.overview-all.v1", "1");
   let leave: (() => Promise<void>) | undefined;
   const others: Mock[] = [];
 

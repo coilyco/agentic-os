@@ -1,5 +1,6 @@
-// COI-6294: on a phone, one control with the count of seats waiting on Kai sits on the
-// overview and inside a seat. It opens the list, a row opens its seat, and zero hides it.
+// COI-6294: on a phone, one control with the count of what waits on Kai sits in a seat.
+// It opens the list, a row opens its seat, and zero hides it. The Seats page holds
+// the same list as a card, in waiting-place.dom.test.ts (COI-6385).
 import { afterEach, expect, it } from "vitest";
 import { card, fireEvent, screen, SEATS, startBed, until, within, type Bed } from "./bed.ts";
 
@@ -17,10 +18,7 @@ const ASKS = { beetle: "Merge the retry fix into main?", turtle: "Restart the da
 
 async function toOverview(): Promise<void> {
   bed = await startBed({ device: "phone" });
-  await bed.load();
-  fireEvent.click(await bed.host());
-  await screen.findByRole("region", { name: "Seats" });
-  await until(() => document.querySelector("section.overview li.row"), "the seat rows");
+  await bed.openSeat(SEATS.imp);
 }
 
 it("is absent with no one waiting, counts the seats that wait, and goes again at zero", async () => {
@@ -29,7 +27,7 @@ it("is absent with no one waiting, counts the seats that wait, and goes again at
   bed.mock.push(ask("ask-1", SEATS.beetle.id, ASKS.beetle));
   bed.mock.push(ask("ask-2", SEATS.turtle.id, ASKS.turtle));
   await until(() => count() === "2", "the control to say 2");
-  expect(control()!.getAttribute("aria-label")).toContain("2 seats are waiting on you");
+  expect(control()!.getAttribute("aria-label")).toContain("2 waiting on you");
   bed.mock.push({ type: "asked", ask_id: "ask-1", state: "answered", picks: [0] });
   await until(() => count() === "1", "the control to say 1");
   bed.mock.push({ type: "asked", ask_id: "ask-2", state: "cancelled" });

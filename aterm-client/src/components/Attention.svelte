@@ -4,6 +4,7 @@
   import { unlock } from "../lib/chime";
   import { mayAskNow } from "../lib/native-notify";
   import { pageId } from "../lib/page-link";
+  import { seatOpenedNotices } from "../lib/notices.svelte";
   import { closeSeatNotifications } from "../lib/push";
   import { abandonSpot, currentSpot, restoreSpot, settleSpot, spot } from "../lib/spot.svelte";
   import { askNativeOnce, handleNotify, listenForNativeTaps, openPageFromNotification, openSeatFromNotification, pageWait, registerOnSignIn, retryRegistration, settlePage, settlePushTap, settleSeat, startAppPush, syncPush, takeLaunchRoute, takeLaunchSeat } from "../lib/push.svelte";
@@ -60,7 +61,10 @@
   // The seat is open, so its notification has done its work.
   $effect(() => {
     const open = openSeat();
-    if (open && app.pageVisible) void closeSeatNotifications(open);
+    if (open && app.pageVisible) {
+      void closeSeatNotifications(open);
+      untrack(() => seatOpenedNotices(open));
+    }
   });
 
   // The app asks the system for notifications once attached, while it is on screen.

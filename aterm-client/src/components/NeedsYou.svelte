@@ -4,54 +4,55 @@
   import { cubicIn } from "svelte/easing";
   import { backCloses } from "../lib/back.svelte";
   import { moveMs } from "../lib/motion";
-  import { app, askTitleFor, openByPerson, openPage, openWaiting, waitingSeats, type Waiting } from "../lib/app.svelte";
+  import { app } from "../lib/app.svelte";
   import { roleFor } from "../lib/sessions";
+  import { waitingItems, type WaitingItem } from "../lib/waiting.svelte";
   import Creature from "./Creature.svelte";
 
-  // One tap from anywhere on a phone to every seat that waits on Kai (COI-6294). The control
-  // is absent at zero, so nothing on screen says "0 waiting".
-  const seats = $derived(waitingSeats());
+  // One tap from anywhere on a phone to everything that waits on Kai (COI-6294, COI-6385): the
+  // same list the Seats page shows, so the two never disagree. The control is absent at zero,
+  // so nothing on screen says "0 waiting".
+  let now = $state(Date.now());
+  $effect(() => {
+    const timer = setInterval(() => (now = Date.now()), 10_000);
+    return () => clearInterval(timer);
+  });
+  const items = $derived(waitingItems(now));
   let open = $state(false);
   let sheet = $state<HTMLElement | null>(null);
   // The count going to zero while the list is up takes the list with it.
   $effect(() => {
-    if (seats.length === 0) open = false;
+    if (items.length === 0) open = false;
   });
   $effect(() => {
     if (open) void tick().then(() => sheet?.querySelector<HTMLButtonElement>("button.row")?.focus());
   });
 
-  const words = (seat: Waiting): string => askTitleFor(seat.sessionId) ?? (seat.kind === "opened" ? "Opened a page" : "Left a page");
-  const colorOf = (seat: Waiting): string => {
-    const found = app.sessions.find((session) => session.id === seat.sessionId);
-    return found ? roleFor(found, app.roles).color : "var(--muted)";
-  };
+  const colorOf = (item: WaitingItem): string => roleFor({ role: item.role, identity: "", seat: "" }, app.roles).color;
 
-  function go(seat: Waiting): void {
+  function go(item: WaitingItem): void {
     open = false;
-    if (seat.pageId) openPage(seat.pageId);
-    else if (seat.kind === "asking") openWaiting(seat.sessionId);
-    else openByPerson(seat.sessionId);
+    item.open();
   }
 </script>
 
-{#if seats.length}
-  <button type="button" class="needs" aria-haspopup="dialog" aria-expanded={open} aria-label={`${seats.length} ${seats.length === 1 ? "seat is" : "seats are"} waiting on you. List them`} onclick={() => (open = !open)}>
-    <span class="count" aria-hidden="true">{seats.length}</span>
+{#if items.length}
+  <button type="button" class="needs" aria-haspopup="dialog" aria-expanded={open} aria-label={`${items.length} waiting on you. List them`} onclick={() => (open = !open)}>
+    <span class="count" aria-hidden="true">{items.length}</span>
     <span class="word" aria-hidden="true">waiting</span>
   </button>
 {/if}
 
-{#if open && seats.length}
+{#if open && items.length}
   <div class="scrim" role="presentation" onclick={() => (open = false)} out:fade={{ duration: moveMs(180) }}></div>
   <div class="sheet" bind:this={sheet} out:fly={{ y: "100%", opacity: 1, duration: moveMs(180), easing: cubicIn }} use:backCloses={() => (open = false)} role="dialog" aria-modal="true" aria-labelledby="needs-title" tabindex="-1" onkeydown={(event) => event.key === "Escape" && (open = false)}>
     <h2 id="needs-title" class="th-heading th-heading--sm">Waiting on you</h2>
     <ul>
-      {#each seats as seat (seat.sessionId)}
+      {#each items as item (item.key)}
         <li>
-          <button type="button" class="row" style:--accent={colorOf(seat)} onclick={() => go(seat)}>
-            <Creature role={seat.role} color={colorOf(seat)} size={32} />
-            <span class="text"><span class="name">{seat.identity}</span><span class="what">{words(seat)}</span></span>
+          <button type="button" class="row" style:--accent={colorOf(item)} onclick={() => go(item)}>
+            <Creature role={item.role} color={colorOf(item)} size={32} />
+            <span class="text"><span class="name">{item.identity}</span><span class="what">{item.what}</span></span>
           </button>
         </li>
       {/each}
