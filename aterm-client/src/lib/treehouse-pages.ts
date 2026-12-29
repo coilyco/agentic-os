@@ -8,6 +8,9 @@ export interface PageEntry {
   bytes: number;
   created: string;
   updated: string;
+  /** Who last published the page, absent on an older one (COI-6390). */
+  seat?: string;
+  daemon?: string;
 }
 
 export interface PageView {
