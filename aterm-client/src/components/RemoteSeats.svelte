@@ -57,7 +57,7 @@
         onclick={() => onopen(group, session)}
         use:tip={`${role.displayName} on ${session.seat} // ${state}`}
       >
-        <SeatCard name={session.identity} waiting={atPrompt(session)} summary={seatSummary({
+        <SeatCard name={session.identity} machine={group.label} waiting={atPrompt(session)} summary={seatSummary({
           failure: session.state === "failed" ? (session.failure ?? "It did not start.") : undefined,
           blocked: session.limit ? state : undefined,
           said: session.activity && { text: session.activity.text, old: flag },
