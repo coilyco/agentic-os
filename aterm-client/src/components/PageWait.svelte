@@ -66,11 +66,15 @@
 {/if}
 
 <style>
+  /* The whole window, so none of the Treehouse around it shows while the page is on its way (COI-6366). */
   .wait {
-    position: fixed; z-index: 60; left: 50%; bottom: calc(var(--bottom-clear) + 16px); transform: translateX(-50%); box-sizing: border-box; width: min(420px, calc(100vw - 24px));
-    display: flex; flex-direction: column; gap: 10px; padding: 16px; border-radius: 12px; background: var(--surface); border: 1px solid var(--control-line); color: var(--text);
+    position: fixed; inset: 0; z-index: 60; box-sizing: border-box; background: var(--ground); color: var(--text);
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 24px calc(var(--safe-right) + 24px) calc(var(--bottom-clear) + 24px) calc(var(--safe-left) + 24px);
+    text-align: center;
   }
-  p { margin: 0; font-size: 15px; }
+  .wait p, .wait .row { max-width: 420px; }
+  .row { justify-content: center; }
+  p { margin: 0; font-size: 17px; }
   .failure { color: var(--danger-text); font-size: 13px; }
   .row { display: flex; flex-wrap: wrap; gap: 8px; }
 </style>

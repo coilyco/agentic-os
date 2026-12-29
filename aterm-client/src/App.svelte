@@ -127,7 +127,7 @@
 <!-- The page behind the reader is inert, so Tab out of the sandboxed frame has nowhere to go but back into the reader. -->
 <!-- Above the shell, not inside it, so the seat menu that drops over the page cannot cover it. -->
 <div class="frame">
-<div class="shell" class:resting={!app.selectedSession && !app.selectedRole && !app.settingsOpen && !app.configurationOpen && !app.linearOpen} inert={app.pageOpen !== null || app.hostedPages.open !== null || (approvals.list.length > 0 && currentApproval(Date.now()) !== null)}>
+<div class="shell" class:covered={pageWait.page !== null} class:resting={!app.selectedSession && !app.selectedRole && !app.settingsOpen && !app.configurationOpen && !app.linearOpen} inert={pageWait.page !== null || app.pageOpen !== null || app.hostedPages.open !== null || (approvals.list.length > 0 && currentApproval(Date.now()) !== null)}>
   <Sidebar />
   <Vine seed={spotSeed(1)} />
   <main>
@@ -162,6 +162,8 @@
 <style>
   /* viewport-fit=cover draws under the status bar, the cutout and the Android nav buttons, so the shell keeps clear of them (COI-2817). */
   .frame { height: 100%; display: flex; flex-direction: column; }
+  /* A page opening from its address shows only its own loading screen (COI-6366). */
+  .shell.covered { visibility: hidden; }
   .shell { flex: 1; min-height: 0; display: flex; padding: var(--top-clear) var(--safe-right) 0 var(--safe-left); }
   main { flex: 1; min-width: 0; display: flex; flex-direction: column; overflow: auto; }
   /* A seat with its rail runs to the window's top, so both sidebars are full height (COI-4717). */
