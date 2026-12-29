@@ -193,10 +193,14 @@ func (d *daemon) pingLogin(provider loginProvider, sender *ptySession) {
 	// Only a seat's ask is a notify frame too. A job's login is a push only.
 	if sender != nil {
 		payload.Session, payload.Role, payload.Identity = sender.name, sender.role, sender.identity
-		d.broadcast(frame{Type: "notify", Notify: &notifyEvent{
+		event := notifyEvent{
 			ID: randomID(8), Session: sender.name, Role: sender.role, Identity: sender.identity,
 			Title: payload.Title, Body: payload.Body, At: time.Now().UTC().Format(time.RFC3339),
-		}})
+		}
+		if err := d.notifyLog.add(event); err != nil {
+			d.logf("login notify %s was not kept: %v", event.ID, err)
+		}
+		d.broadcast(frame{Type: "notify", Notify: &event})
 	}
 	d.users.NotifyPush(payload)
 }

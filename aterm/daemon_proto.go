@@ -386,6 +386,8 @@ type frame struct {
 	// Notify is a `notify` event for clients, and NotifyID the id a `notified` reply names.
 	Notify   *notifyEvent `json:"notify,omitempty"`
 	NotifyID string       `json:"notify_id,omitempty"`
+	// Unseen is every notice a person has not opened, answering a notice_seen.
+	Unseen []notifyEvent `json:"unseen,omitempty"`
 	// Broker and PushLeg are the other two legs of a `notified` reply. See pushReport.
 	Broker  string      `json:"broker,omitempty"`
 	PushLeg *pushReport `json:"push_leg,omitempty"`
