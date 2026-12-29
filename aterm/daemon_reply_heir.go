@@ -12,11 +12,12 @@ import (
 // host has no seat up to take it.
 const meshPageDirector = "mesh_page_director"
 
-// replyOpen bounds the wait for a seat opened for a reply.
-var replyOpen = launchWait
+// replyOpenWait bounds the wait for a seat opened for a reply. It is a field, not a
+// package variable, so a test sets its own daemon's and no leftover goroutine races it.
+func (d *daemon) replyOpenWait() time.Duration { return cmp.Or(d.replyOpen, launchWait) }
 
 // replyRelayed bounds a reply relayed to its publisher, which may be opening a seat.
-func replyRelayed() time.Duration { return replyOpen + 30*time.Second }
+func (d *daemon) replyRelayed() time.Duration { return d.replyOpenWait() + 30*time.Second }
 
 var errSeatClosed = errors.New("the seat has closed")
 
@@ -107,7 +108,8 @@ func (d *daemon) openForReply(entry publishedPage, line, body string) (frame, er
 	}
 	pending := d.pageSend("the owner", role, line, body)
 	d.launchFor(pending, role, "", false)
-	deadline := time.After(replyOpen)
+	wait := d.replyOpenWait()
+	deadline := time.After(wait)
 	for pending.snapshot().State == "launching" {
 		select {
 		case <-pending.done:
@@ -116,7 +118,7 @@ func (d *daemon) openForReply(entry publishedPage, line, body string) (frame, er
 			// Taken back, so no later seat gets words the owner was told were not sent.
 			if d.dropOrphan(pending) {
 				pending.setState("failed", "no seat opened in time")
-				return fail(fmt.Errorf("none opened within %s", replyOpen))
+				return fail(fmt.Errorf("none opened within %s", wait))
 			}
 		}
 	}

@@ -207,7 +207,7 @@ func (d *daemon) routeReply(page, body string) (frame, error) {
 		if link == nil {
 			return frame{}, withReason(reasonNoPublisher, fmt.Errorf("%s published this page and its link just closed, so the reply was not sent", host))
 		}
-		answer, err := link.call(frame{Type: meshPageReply, PageID: page, Body: body}, replyRelayed())
+		answer, err := link.call(frame{Type: meshPageReply, PageID: page, Body: body}, d.replyRelayed())
 		if err != nil {
 			return frame{}, withReason(reasonNoPublisher, fmt.Errorf("%s published this page and did not take the reply: %w", host, err))
 		}

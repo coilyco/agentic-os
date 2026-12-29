@@ -244,6 +244,8 @@ type daemon struct {
 	peerLookup func(remote, local net.Addr) ([]int, error)
 	roster     func(context.Context) (listedRoster, error)
 	launch     func(role, seat string) error
+	// replyOpen bounds the wait for a seat opened for a reply, zero for launchWait.
+	replyOpen time.Duration
 	// reopen resumes a closed seat from its ledger entry, and entries reads the ledger.
 	reopen  func(ledgerEntry) error
 	entries func() []ledgerEntry
