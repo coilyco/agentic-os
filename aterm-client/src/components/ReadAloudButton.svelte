@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { onDestroy } from "svelte";
   import Icon from "./Icon.svelte";
   import { tip } from "../lib/tip";
   import { pauseReading, readAloud, reading, resumeReading, stopReading } from "../lib/voice.svelte";
@@ -6,7 +7,12 @@
 
   // A click reads this aloud, in the ElevenLabs voice where the account has it and in the
   // device's own voice otherwise. No read starts from anywhere else (COI-6398).
-  let { id, text, source }: { id: string; text: () => string; source: TtsRequest["source"] } = $props();
+  let { id, text, source, subject = "page" }: { id: string; text: () => string; source: TtsRequest["source"]; subject?: "page" | "reply" } = $props();
+
+  // Closing what is being read ends the read, so no voice runs on with nothing to stop it.
+  onDestroy(() => {
+    if (reading.key === id) stopReading();
+  });
 
   const active = $derived(reading.key === id);
   const view = $derived(reading.view);
@@ -27,7 +33,7 @@
     <progress max="100" value={percent} aria-label="Read aloud progress">{percent}%</progress>
     <span class="percent">{percent}%</span>
   {:else}
-    <button type="button" class="button quiet" aria-label="Read this page aloud" use:tip={"Read this page aloud"} onclick={() => void readAloud(id, text(), source)}>
+    <button type="button" class="button quiet" aria-label={`Read this ${subject} aloud`} use:tip={`Read this ${subject} aloud`} onclick={() => void readAloud(id, text(), source)}>
       <Icon name="speaker" /><span>{active && view.phase === "done" ? "Read again" : "Read aloud"}</span>
     </button>
   {/if}

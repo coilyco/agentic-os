@@ -63,3 +63,20 @@ it("says so when this device has no voice at all", async () => {
   fireEvent.click(within(open).getByRole("button", { name: "Read this page aloud" }));
   await until(() => within(open).queryByText(/no voice to read with/), "the note");
 }, 30_000);
+
+it("reads a seat's whole reply from its sheet only on a click, and ends the read when the sheet closes", async () => {
+  const voice = deviceVoice();
+  bed = await startBed({ device: "phone" });
+  await bed.openSeat(SEATS.imp);
+  bed.mock.setLastReply(SEATS.imp.id, { text: "First line.\n\nSecond **bold** line with `code`.", ageSeconds: 30 });
+  fireEvent.click(await until(() => screen.queryByRole("button", { name: /Last reply from Imp-Dragonfly/ }), "the pin"));
+  const sheet = await until(() => screen.queryByRole("dialog", { name: /Last reply from Imp-Dragonfly/ }), "the sheet");
+  await until(() => within(sheet).queryByRole("button", { name: "Read this reply aloud" }), "the button, once the whole reply is here");
+  expect(voice.synth.speak, "nothing at rest").not.toHaveBeenCalled();
+
+  fireEvent.click(within(sheet).getByRole("button", { name: "Read this reply aloud" }));
+  await until(() => voice.said.length > 0, "the device voice to speak");
+  expect(voice.said.join(" ")).toContain("Second bold line with code.");
+  fireEvent.keyDown(sheet, { key: "Escape" });
+  await until(() => voice.synth.cancel.mock.calls.length > 1, "the read to end with the sheet");
+}, 30_000);

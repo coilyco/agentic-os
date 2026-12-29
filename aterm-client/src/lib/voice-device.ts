@@ -10,23 +10,22 @@ export function androidVoice(speaker: Speaker): Device {
   let watch: ReturnType<typeof setInterval> | undefined;
   return {
     available: () => true,
-    speak: (text, end, fail) => {
-      speaker.speak(`read-${Date.now()}`, speakable(text)).then(
-        () => {
-          let heard = false;
-          let idle = 0;
-          watch = setInterval(async () => {
-            const phase = await speaker.phase();
-            if (phase === "speaking") heard = true;
-            idle = phase === "speaking" ? 0 : idle + 1;
-            if (idle >= (heard ? 1 : 4)) {
-              clearInterval(watch);
-              end();
-            }
-          }, 500);
-        },
-        (error: unknown) => fail(error instanceof Error ? error.message : String(error)),
-      );
+    speak: async (text, end, fail) => {
+      await speaker.speak(`read-${Date.now()}`, speakable(text));
+      let heard = false;
+      let idle = 0;
+      watch = setInterval(async () => {
+        const phase = await speaker.phase();
+        if (phase === "speaking") heard = true;
+        idle = phase === "speaking" ? 0 : idle + 1;
+        const over = phase === "done" || phase === "error" || idle >= (heard ? 1 : 4);
+        if (!over) return;
+        clearInterval(watch);
+        if (phase === "done") end();
+        else if (phase === "error") fail("The phone's voice engine failed.");
+        else if (heard) fail("Another app took the audio.", "interrupted");
+        else fail("The phone's voice engine did not start.");
+      }, 500);
     },
     stop: () => {
       clearInterval(watch);
@@ -39,7 +38,7 @@ export function browserVoice(synth: SpeechSynthesis | undefined = typeof speechS
   let queue: string[] = [];
   return {
     available: () => synth !== undefined && typeof SpeechSynthesisUtterance !== "undefined",
-    speak: (text, end, fail) => {
+    speak: async (text, end, fail) => {
       synth!.cancel();
       queue = chunkText(speakable(text), BROWSER_PIECE);
       const next = (): void => {

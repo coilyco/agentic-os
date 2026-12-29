@@ -17,7 +17,7 @@ function rig(over: Partial<ReadDeps> = {}) {
     fraction: () => 0.5,
   };
   const spoken: string[] = [];
-  const device: Device = { available: () => true, speak: (text, end) => void (spoken.push(text), (device as { finish?: () => void }).finish = end), stop: () => void events.push("device-stop") };
+  const device: Device = { available: () => true, speak: async (text, end) => void (spoken.push(text), (device as { finish?: () => void }).finish = end), stop: () => void events.push("device-stop") };
   const synth = { speak: vi.fn(async (request: TtsRequest) => (asked.push(request), { audio: new Blob(["a"]), chars: request.text.length })) };
   const session = new ReadSession({ synth, maxChars: 40, player, device, newId: () => "read-1", ...over });
   const tick = () => new Promise((done) => setTimeout(done, 0));
@@ -106,5 +106,17 @@ describe("a read aloud", () => {
     const { session } = rig();
     session.start("   ", "page");
     expect(session.view).toMatchObject({ phase: "error", note: "There is nothing here to read aloud." });
+  });
+
+  it("settles start() when the voice begins, and rejects with the engine's code when it refuses", async () => {
+    const ok = rig();
+    const started = ok.session.start(TEXT, "page");
+    await ok.tick();
+    await expect(started).resolves.toBeUndefined();
+
+    const refusing: Device = { available: () => true, speak: async () => { throw Object.assign(new Error("Another app holds the audio."), { code: "focus" }); }, stop: () => undefined };
+    const refused = rig({ synth: null, device: refusing });
+    await expect(refused.session.start("Hello there.", "voice")).rejects.toMatchObject({ code: "focus" });
+    expect(refused.session.view).toMatchObject({ phase: "error", code: "focus" });
   });
 });

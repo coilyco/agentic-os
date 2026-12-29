@@ -27,8 +27,18 @@ async function route(): Promise<{ synth: Synth | null; maxChars: number }> {
   return probed.available ? { synth: { speak: (request) => broker.speak(request) }, maxChars: probed.maxChars } : { synth: null, maxChars: 0 };
 }
 
+/** Voice mode's tap calls this, so the audio that follows is allowed to play. */
+export function unlockVoice(): void {
+  player ??= browserPlayer();
+  player.unlock();
+}
+
 /** Starts reading `text`, called from a click or tap and from nowhere else. */
-export async function readAloud(key: string, text: string, source: TtsRequest["source"]): Promise<void> {
+export const readAloud = (key: string, text: string, source: TtsRequest["source"]): Promise<void> => speakAloud(key, text, source).catch(() => undefined);
+
+/** The same, for voice mode: settles when the voice has started and rejects when the
+ * engine refused, so the loop can say why. */
+export async function speakAloud(key: string, text: string, source: TtsRequest["source"]): Promise<void> {
   // Inside the click, before any wait: the browser lets this window play audio after it.
   player ??= browserPlayer();
   player.unlock();
@@ -44,7 +54,8 @@ export async function readAloud(key: string, text: string, source: TtsRequest["s
   made.subscribe((view) => {
     if (session === made) reading.view = view;
   });
-  made.start(text, source);
+  // A caller that waits, such as voice mode, hears a refusal the engine gave.
+  await made.start(text, source);
 }
 
 export const pauseReading = (): void => session?.pause();

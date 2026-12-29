@@ -18,7 +18,8 @@ export interface Player {
 }
 export interface Device {
   available(): boolean;
-  speak(text: string, end: () => void, fail: (message: string) => void): void;
+  /** Settles when the engine has taken the text, and rejects when it refuses it. */
+  speak(text: string, end: () => void, fail: (message: string, code?: string) => void): Promise<void>;
   /** Absent where the voice can only stop, such as the phone's engine. */
   pause?(): void;
   resume?(): void;
@@ -42,6 +43,8 @@ export type ReadView = {
   used: number;
   note: string;
   canPause: boolean;
+  /** Why a read ended in error, when the engine said: `focus`, `interrupted`. */
+  code?: string;
 };
 
 const IDLE: ReadView = { phase: "idle", voice: "elevenlabs", done: 0, total: 0, used: 0, note: "", canPause: true };
@@ -64,6 +67,7 @@ export class ReadSession {
   #base = 0;
   #chunkLength = 0;
   #tick: ReturnType<typeof setInterval> | undefined;
+  #started: { ok: () => void; no: (error: Error) => void } | null = null;
 
   constructor(deps: ReadDeps) {
     this.#deps = deps;
@@ -80,15 +84,30 @@ export class ReadSession {
   }
 
   /** The only way a request leaves: a click calls this, nothing else does. */
-  start(text: string, source: TtsRequest["source"]): void {
+  start(text: string, source: TtsRequest["source"]): Promise<void> {
     this.stop();
     const generation = ++this.#generation;
+    // Settles when the voice has started or refused, for a caller that waits on it.
+    const started = new Promise<void>((ok, no) => (this.#started = { ok, no }));
+    started.catch(() => undefined);
     const words = text.trim();
-    if (!words) return void this.#set({ ...IDLE, phase: "error", note: "There is nothing here to read aloud." });
+    if (!words) {
+      this.#set({ ...IDLE, phase: "error", note: "There is nothing here to read aloud." });
+      this.#settle(new Error("There is nothing here to read aloud."));
+      return started;
+    }
     this.#base = 0;
     this.#set({ ...IDLE, phase: "loading", total: words.length, voice: this.#deps.synth ? "elevenlabs" : "device" });
-    if (!this.#deps.synth) return this.#device(words, generation, "ElevenLabs is not available here.");
-    void this.#run(words, source, generation);
+    if (!this.#deps.synth) this.#device(words, generation, "ElevenLabs is not available here.");
+    else void this.#run(words, source, generation);
+    return started;
+  }
+
+  #settle(error?: Error): void {
+    const waiting = this.#started;
+    this.#started = null;
+    if (error) waiting?.no(error);
+    else waiting?.ok();
   }
 
   pause(): void {
@@ -110,6 +129,7 @@ export class ReadSession {
     clearInterval(this.#tick);
     this.#deps.player.stop();
     this.#deps.device?.stop();
+    this.#settle();
     if (this.view.phase !== "idle" && this.view.phase !== "done" && this.view.phase !== "error") this.#set({ phase: "idle", done: 0 });
   }
 
@@ -138,6 +158,7 @@ export class ReadSession {
       this.#chunkLength = chunks[seq]!.length;
       this.#set({ phase: this.view.phase === "paused" ? "paused" : "playing" });
       this.#watch(generation);
+      this.#settle();
       // The next piece is asked for while this one plays, never while it is paused.
       if (seq + 1 < chunks.length && !pieces.has(seq + 1) && this.view.phase === "playing") void fetchPiece(seq + 1).catch(() => undefined);
       try {
@@ -166,12 +187,27 @@ export class ReadSession {
   #device(text: string, generation: number, why: string): void {
     clearInterval(this.#tick);
     const device = this.#deps.device;
-    if (!device?.available()) return void this.#set({ phase: "error", note: `${why} This device has no voice to read with.` });
+    if (!device?.available()) {
+      this.#set({ phase: "error", note: `${why} This device has no voice to read with.` });
+      return this.#settle(new Error("This device has no voice to read with."));
+    }
     this.#set({ phase: "playing", voice: "device", note: `${why} Reading in this device's voice.`, canPause: device.pause !== undefined });
-    device.speak(
-      text,
-      () => generation === this.#generation && this.#set({ phase: "done", done: this.view.total }),
-      (message) => generation === this.#generation && this.#set({ phase: "error", note: `Not read aloud. ${message}` }),
-    );
+    const failed = (message: string, code?: string): void => {
+      if (generation === this.#generation) this.#set({ phase: "error", note: `Not read aloud. ${message}`, ...(code ? { code } : {}) });
+    };
+    device
+      .speak(
+        text,
+        () => generation === this.#generation && this.#set({ phase: "done", done: this.view.total }),
+        failed,
+      )
+      .then(
+        () => generation === this.#generation && this.#settle(),
+        (error: unknown) => {
+          const code = (error as { code?: unknown } | null)?.code;
+          failed(error instanceof Error ? error.message : String(error), typeof code === "string" ? code : undefined);
+          this.#settle(Object.assign(new Error(this.view.note), code ? { code } : {}));
+        },
+      );
   }
 }
