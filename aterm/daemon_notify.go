@@ -56,13 +56,21 @@ func (d *daemon) notify(cl *client, message frame) error {
 	if !d.reserveNotify(sender.name, time.Now()) {
 		return withReason(reasonTooSoon, withExit(exitUsage, errors.New("this seat notified a moment ago, so try again after ten seconds")))
 	}
-	event, delivered := d.ping(sender, title, body, message.PageID)
-	return cl.c.write(frame{Type: "notified", ID: message.ID, NotifyID: event.ID, Session: event.Session, Delivered: delivered})
+	event, delivered, out := d.pingOutcome(sender, title, body, message.PageID)
+	push := out.Push.report(notifyPushWait)
+	d.logf("notify %s from %s: offered %d, broker %s, push %s (%d of %d)", event.ID, event.Session, delivered, out.Broker, push.State, push.Accepted, push.Tried)
+	return cl.c.write(frame{Type: "notified", ID: message.ID, NotifyID: event.ID, Session: event.Session, Delivered: delivered, Broker: out.Broker, PushLeg: &push})
 }
 
 // ping puts a coordinator seat's words in front of the person: attached clients, then
 // pushes. page is the Treehouse page a tap opens, empty for the seat.
 func (d *daemon) ping(sender *ptySession, title, body, page string) (notifyEvent, int) {
+	event, delivered, _ := d.pingOutcome(sender, title, body, page)
+	return event, delivered
+}
+
+// pingOutcome is ping, and also what the broker and Web Push legs did.
+func (d *daemon) pingOutcome(sender *ptySession, title, body, page string) (notifyEvent, int, pushOutcome) {
 	event := notifyEvent{
 		ID: randomID(8), Session: sender.name, Role: sender.role, Identity: sender.identity,
 		Title: title, Body: body, At: time.Now().UTC().Format(time.RFC3339), Page: page,
@@ -73,11 +81,11 @@ func (d *daemon) ping(sender *ptySession, title, body, page string) (notifyEvent
 	if page != "" {
 		tag = "treehouse-page-" + page
 	}
-	d.users.NotifyPush(pushPayload{
+	out := d.users.NotifyPush(pushPayload{
 		Kind: "notify", Session: event.Session, Role: event.Role, Identity: event.Identity,
 		Title: title, Body: body, Tag: tag, Page: page,
 	})
-	return event, delivered
+	return event, delivered, out
 }
 
 // pingPage says a coordinator seat published a page. It has its own slot, so a notify
@@ -116,4 +124,63 @@ func (d *daemon) subscriberCount() int {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	return len(d.subscribers)
+}
+
+// The broker leg of a notify: what brokerLink did with the event. brokerSent is handed to
+// the link, because the broker answers with no receipt.
+const (
+	brokerOff         = "off"
+	brokerSent        = "sent"
+	brokerNoLink      = "no_link"
+	brokerUnsupported = "unsupported"
+)
+
+// The Web Push leg: pushSending until the fan-out ends, then pushSettled with counts.
+const (
+	pushDisabled        = "disabled"
+	pushNoSubscriptions = "no_subscriptions"
+	pushSending         = "sending"
+	pushSettled         = "settled"
+	// pushPending is a fan-out still running when the reply had to go.
+	pushPending = "pending"
+)
+
+// notifyPushWait is how long a notify reply waits for the push services, a var for tests.
+var notifyPushWait = 3 * time.Second
+
+// pushCount is how many subscriptions took a fan-out, of those tried.
+type pushCount struct{ Accepted, Tried int }
+
+// pushLeg is the daemon's own Web Push for one payload. Settled receives once the fan-out
+// ends, and is nil unless State is pushSending.
+type pushLeg struct {
+	State   string
+	Settled <-chan pushCount
+}
+
+// pushOutcome is what NotifyPush did with a payload besides offering it to clients.
+type pushOutcome struct {
+	Broker string
+	Push   pushLeg
+}
+
+// pushReport is the Web Push leg of a `notified` reply.
+type pushReport struct {
+	State    string `json:"state"`
+	Tried    int    `json:"tried,omitempty"`
+	Accepted int    `json:"accepted,omitempty"`
+}
+
+// report waits up to wait for a running fan-out, so the reply names what the push
+// services answered, and falls back to pushPending when they are slow.
+func (l pushLeg) report(wait time.Duration) pushReport {
+	if l.Settled == nil {
+		return pushReport{State: l.State}
+	}
+	select {
+	case count := <-l.Settled:
+		return pushReport{State: pushSettled, Tried: count.Tried, Accepted: count.Accepted}
+	case <-time.After(wait):
+		return pushReport{State: pushPending}
+	}
 }

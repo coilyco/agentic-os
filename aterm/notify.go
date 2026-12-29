@@ -8,12 +8,17 @@ import (
 	"strings"
 )
 
-// notifyResult is what a notify answered: the id, and how many clients were offered it.
+// notifyResult is what a notify answered: the id, and what each leg did. Offered counts
+// attached clients, not display, and a daemon that predates the legs is unknown.
 type notifyResult struct {
-	ID        string `json:"id"`
-	Session   string `json:"session"`
-	Delivered int    `json:"delivered"`
+	ID      string     `json:"id"`
+	Session string     `json:"session"`
+	Offered int        `json:"offered"`
+	Broker  string     `json:"broker"`
+	Push    pushReport `json:"push"`
 }
+
+const legUnknown = "unknown"
 
 // notifyKai is the one path the MCP tool uses. A refusal returns as an error, with the
 // daemon's reason in front, so the seat reads why it was refused.
@@ -39,5 +44,13 @@ func notifyKai(title, body, page string) (notifyResult, error) {
 		}
 		return notifyResult{}, err
 	}
-	return notifyResult{ID: reply.NotifyID, Session: reply.Session, Delivered: reply.Delivered}, nil
+	result := notifyResult{ID: reply.NotifyID, Session: reply.Session, Offered: reply.Delivered,
+		Broker: legUnknown, Push: pushReport{State: legUnknown}}
+	if reply.Broker != "" {
+		result.Broker = reply.Broker
+	}
+	if reply.PushLeg != nil {
+		result.Push = *reply.PushLeg
+	}
+	return result, nil
 }

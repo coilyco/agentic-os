@@ -386,6 +386,9 @@ type frame struct {
 	// Notify is a `notify` event for clients, and NotifyID the id a `notified` reply names.
 	Notify   *notifyEvent `json:"notify,omitempty"`
 	NotifyID string       `json:"notify_id,omitempty"`
+	// Broker and PushLeg are the other two legs of a `notified` reply. See pushReport.
+	Broker  string      `json:"broker,omitempty"`
+	PushLeg *pushReport `json:"push_leg,omitempty"`
 	// Notes is the whole set of notes a `notes` frame carries, newest first, and NoteID the
 	// note a `noted` reply or a `note_dismiss` names. See daemon_notes.go.
 	Notes  *[]noteRecord `json:"notes,omitempty"`

@@ -199,6 +199,24 @@ func (s *brokerSession) renewLoop(ctx context.Context) {
 	}
 }
 
+// eventState is what emit will do with an event of this kind. The broker sends no
+// receipt, so brokerSent is handed to the link, not what the broker did next.
+func (l *brokerLink) eventState(kind string) string {
+	if l.sendEvent != nil {
+		return brokerSent
+	}
+	l.mu.Lock()
+	s := l.cur
+	l.mu.Unlock()
+	switch {
+	case s == nil:
+		return brokerNoLink
+	case kind == "notify" && !s.notifyKind:
+		return brokerUnsupported
+	}
+	return brokerSent
+}
+
 // emit tells the broker a seat is waiting. With no link up the event is dropped, and the
 // broker's reachable push covers the return.
 func (l *brokerLink) emit(e waitEvent) {
