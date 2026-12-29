@@ -18,6 +18,19 @@ interface Rig {
 // Delivery is a timer in jsdom, so a loaded CI worker needs more than a tick.
 const settle = () => new Promise((done) => setTimeout(done, 50));
 
+// Retries assertions until they hold, so a slow worker waits instead of failing.
+async function eventually(check: () => void, within = 3000): Promise<void> {
+  const stop = Date.now() + within;
+  for (;;) {
+    try {
+      return check();
+    } catch (error) {
+      if (Date.now() > stop) throw error;
+      await new Promise((done) => setTimeout(done, 25));
+    }
+  }
+}
+
 // The view posts to window.parent, which a top-level jsdom window is itself, so the test
 // listens on the window for what the view sends and answers as the host would.
 async function open(theme: "light" | "dark" = "light"): Promise<Rig> {
@@ -58,7 +71,7 @@ const bar = { kind: "bar", title: "Logins by hour", source: "accounts log", x_la
 describe("the chart view", () => {
   it("does the host handshake and takes its theme", async () => {
     const view = await open("dark");
-    expect(view.sent.map((message) => message.method)).toEqual(["ui/initialize", "ui/notifications/initialized"]);
+    await eventually(() => expect(view.sent.map((message) => message.method)).toEqual(["ui/initialize", "ui/notifications/initialized"]));
     expect(view.sent[0]?.params.protocolVersion).toBe("2026-01-26");
     expect(view.document.getElementById("root")?.getAttribute("data-theme")).toBe("dark");
     await view.context("light");
@@ -68,11 +81,13 @@ describe("the chart view", () => {
   it("draws 24 bars, a title, a source line and no legend for one series", async () => {
     const view = await open();
     await view.input(bar);
-    expect(view.document.querySelectorAll("path[data-i]")).toHaveLength(24);
-    expect(view.document.getElementById("title")?.textContent).toBe("Logins by hour");
-    expect(view.document.getElementById("source")?.textContent).toBe("Source: accounts log");
-    expect(view.document.getElementById("legend")?.hidden).toBe(true);
-    expect(view.sent.some((message) => message.method === "ui/notifications/size-changed")).toBe(true);
+    await eventually(() => {
+      expect(view.document.querySelectorAll("path[data-i]")).toHaveLength(24);
+      expect(view.document.getElementById("title")?.textContent).toBe("Logins by hour");
+      expect(view.document.getElementById("source")?.textContent).toBe("Source: accounts log");
+      expect(view.document.getElementById("legend")?.hidden).toBe(true);
+      expect(view.sent.some((message) => message.method === "ui/notifications/size-changed")).toBe(true);
+    });
   });
 
   it("reads each position with the arrow keys, in a readout and for a screen reader", async () => {
