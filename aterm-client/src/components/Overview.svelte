@@ -17,7 +17,7 @@
   import PagesList from "./PagesList.svelte";
   import SeatSearch from "./SeatSearch.svelte";
   import Widgets from "./Widgets.svelte";
-  import { app, askLineFor, openByPerson, openConfiguration, openLinear, openSeatOn, openSettings, pinnedNow, seatsOverview, selectedHost, showAllRoles, showLogo } from "../lib/app.svelte";
+  import { app, askLineFor, askTitleFor, openByPerson, openConfiguration, openLinear, openSeatOn, openSettings, pinnedNow, seatsOverview, selectedHost, showAllRoles, showLogo } from "../lib/app.svelte";
   import { ageText, stalledAtStart, stalledText } from "../lib/age";
   import { limitText } from "../lib/usage-limit";
   import { groupOf, type StateKey } from "../lib/overview";
@@ -105,7 +105,7 @@
 
   /** The summary under the name: what it says it is doing, else its last reply, else its state. */
   function summary(session: Session, key: StateKey): Summary {
-    const asking = key === "needs" ? askLineFor(session.id) : null;
+    const asking = key === "needs" ? (askTitleFor(session.id) ?? askLineFor(session.id)) : null;
     return seatSummary({
       failure: session.state === "failed" ? (session.failure ?? "It did not start.") : undefined,
       blocked: key !== "needs" && session.limit ? limitText(session.limit, now) : undefined,

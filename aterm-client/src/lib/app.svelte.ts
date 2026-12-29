@@ -30,7 +30,7 @@ import type { MachineKind } from "./machine-kind";
 import { decisions, dismissRows, noteSeatEnded, pageMemory, restoreRow, takeDismissals } from "./page-dismissals.svelte";
 import { addToShelf, removeFromShelf, unseenCount, type MediaItem } from "./media";
 import { upsertMessage } from "./messages";
-import { askerLine, pointerSeatOf } from "./relay";
+import { askerLine, askTitle, pointerSeatOf } from "./relay";
 import { askScope, cardMemo, memoKey } from "./card-memo.svelte";
 import { choiceFromAsk } from "./choices";
 import { deadSeatsFrom, MockHost, noticesFrom, terminalModeFrom } from "./mock-host";
@@ -1651,6 +1651,14 @@ export function askLineFor(sessionId: string): string | null {
   if (asks.length === 0) return null;
   const nameOf = (id: string) => app.sessions.find((session) => session.id === id)?.identity ?? id;
   return askerLine(asks, sessionId, liveIds(), nameOf);
+}
+
+/** The oldest open ask card's title for a row's seat, or null (COI-6293). */
+export function askTitleFor(sessionId: string): string | null {
+  const asks = Object.values(app.asks);
+  if (asks.length === 0) return null;
+  const nameOf = (id: string) => app.sessions.find((session) => session.id === id)?.identity ?? id;
+  return askTitle(asks, sessionId, liveIds(), nameOf, app.askAt);
 }
 
 export type Waiting = NeedsKai;

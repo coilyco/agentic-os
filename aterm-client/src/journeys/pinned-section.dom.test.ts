@@ -1,4 +1,4 @@
-// the Seats view gives pinned seats their own section above Needs you. A pinned
+// the Seats view gives pinned seats their own section above Waiting. A pinned
 // seat shows there once, whatever its state, and its card still says what it wants.
 import { afterEach, expect, it } from "vitest";
 import { fireEvent, screen, startBed, until, within, type Bed } from "./bed.ts";
@@ -35,7 +35,7 @@ const ask = (id: string, session: string) => ({
   ask: { id, session, header: "Merge", question: "Merge the fix?", options: [{ label: "Yes", description: "" }, { label: "No", description: "" }], allow_other: false, multi: false },
 });
 
-it.each(["desktop", "phone"] as const)("a pinned working seat and a pinned waiting seat both sit in Pinned above Needs you, once each, on a %s", async (device) => {
+it.each(["desktop", "phone"] as const)("a pinned working seat and a pinned waiting seat both sit in Pinned above Waiting, once each, on a %s", async (device) => {
   bed = await startBed({ device, sessions: ROSTER });
   localStorage.setItem("aterm.pins.v1", JSON.stringify({ pinned: ["eng-platform-pbsy0001", "eng-platform-pask0001"], unpinned: [] }));
   await bed.reload();
@@ -45,7 +45,7 @@ it.each(["desktop", "phone"] as const)("a pinned working seat and a pinned waiti
   await until(() => /^Pinned/.test(headings()[0] ?? ""), "Pinned to lead");
   bed.mock.push(ask("ask-1", "eng-platform-asks0001"));
   bed.mock.push(ask("ask-2", "eng-platform-pask0001"));
-  await until(() => /^Pinned 2/.test(headings()[0] ?? "") && /^Needs you 1/.test(headings()[1] ?? "") && /^Done 1/.test(headings()[2] ?? ""), "Pinned 2, Needs you 1, Done 1");
+  await until(() => /^Pinned 2/.test(headings()[0] ?? "") && /^Waiting 1/.test(headings()[1] ?? "") && /^Done 1/.test(headings()[2] ?? ""), "Pinned 2, Waiting 1, Done 1");
   expect(headings()).toHaveLength(3);
   const pinned = [...overview.querySelectorAll<HTMLElement>('section[data-group="pinned"] li')];
   expect(pinned).toHaveLength(2);
