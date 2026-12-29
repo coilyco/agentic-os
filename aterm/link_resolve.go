@@ -16,6 +16,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -43,6 +44,10 @@ const (
 
 // A variable so a test need not wait it out.
 var linkWait = 10 * time.Second
+
+// linkCoalesce is how long a ref due a call waits for others to share it. The gateway
+// meters calls, so one call for 20 refs costs 1 of its tokens and not 20 (COI-6364).
+var linkCoalesce = 25 * time.Millisecond
 
 // linkCloseWait is how long a stopping daemon gives a connector to end its session.
 const linkCloseWait = 2 * time.Second
@@ -106,7 +111,10 @@ type linkResolver struct {
 	logf     func(string, ...any)
 	slots    chan struct{}
 
-	mu                     sync.Mutex
+	mu sync.Mutex
+	// Refs due a call, held for linkCoalesce so one call can carry them all.
+	queue                  map[*linkSource][]linkDue
+	flushing               *time.Timer
 	cache                  *linkCache
 	path                   string // the snapshot, empty for none
 	saving                 *time.Timer
@@ -266,7 +274,7 @@ func (r *linkResolver) lookup(source *linkSource, key string) (linkResult, chan 
 	paused := now.Before(source.pausedUntil)
 	if entry.flight == nil && !paused && !source.probing && !now.Before(entry.next) {
 		entry.flight = make(chan struct{})
-		go r.fetch(source, key, entry, entry.flight)
+		r.enqueue(source, linkDue{key: key, entry: entry, flight: entry.flight})
 	}
 	if held, ok := entry.answer(now); ok {
 		return held, nil, entry
@@ -292,13 +300,51 @@ func (r *linkResolver) held(source *linkSource, key string, entry *linkEntry) li
 	return none
 }
 
-// fetch makes one call and files its outcome. A failure never replaces a good answer.
-func (r *linkResolver) fetch(source *linkSource, key string, entry *linkEntry, flight chan struct{}) {
+// linkDue is a ref whose entry is due a call, and the channel that call closes.
+type linkDue struct {
+	key    string
+	entry  *linkEntry
+	flight chan struct{}
+}
+
+// enqueue holds a due ref for the next flush. mu is held.
+func (r *linkResolver) enqueue(source *linkSource, due linkDue) {
+	if r.queue == nil {
+		r.queue = map[*linkSource][]linkDue{}
+	}
+	r.queue[source] = append(r.queue[source], due)
+	if r.flushing == nil {
+		r.flushing = time.AfterFunc(linkCoalesce, r.flush)
+	}
+}
+
+// flush starts one call per source and linkBatch refs, from every ref queued so far.
+func (r *linkResolver) flush() {
+	r.mu.Lock()
+	queue := r.queue
+	r.queue, r.flushing = nil, nil
+	r.mu.Unlock()
+	for source, due := range queue {
+		for len(due) > 0 {
+			size := min(len(due), linkBatch)
+			go r.fetch(source, due[:size])
+			due = due[size:]
+		}
+	}
+}
+
+// fetch makes one call for its refs and files each outcome. A failure never replaces
+// a good answer.
+func (r *linkResolver) fetch(source *linkSource, due []linkDue) {
 	defer func() {
 		r.mu.Lock()
-		entry.flight = nil
+		for _, one := range due {
+			one.entry.flight = nil
+		}
 		r.mu.Unlock()
-		close(flight)
+		for _, one := range due {
+			close(one.flight)
+		}
 	}()
 	ctx, cancel := context.WithTimeout(context.Background(), linkWait)
 	defer cancel()
@@ -321,10 +367,14 @@ func (r *linkResolver) fetch(source *linkSource, key string, entry *linkEntry, f
 	if held {
 		return
 	}
+	keys := make([]string, len(due))
+	for i, one := range due {
+		keys[i] = one.key
+	}
 	source.throttled.Store(0)
-	result, miss := source.linear(ctx, key, r.logf)
+	results, miss := source.linear(ctx, keys, r.logf)
 	asked, limited := rateLimit(miss.said)
-	if seen := source.throttled.Swap(0); seen > 0 && result.State == linkUnavailable {
+	if seen := source.throttled.Swap(0); seen > 0 && results[0].State == linkUnavailable {
 		asked, limited = max(asked, time.Duration(seen-1)*time.Second), true
 	}
 
@@ -337,7 +387,7 @@ func (r *linkResolver) fetch(source *linkSource, key string, entry *linkEntry, f
 		case miss.unasked:
 		case limited:
 			logf("links: %s probe after a pause: turned away again", source.config.Source)
-		case miss.down || result.State == linkUnavailable:
+		case miss.down || results[0].State == linkUnavailable:
 			logf("links: %s probe after a pause: failed", source.config.Source)
 		default:
 			logf("links: %s probe after a pause: answered", source.config.Source)
@@ -351,7 +401,17 @@ func (r *linkResolver) fetch(source *linkSource, key string, entry *linkEntry, f
 	case limited:
 		r.pause(source, asked, linkUnavailable)
 	case miss.down:
-		r.pause(source, 0, result.State)
+		r.pause(source, 0, results[0].State)
+	default:
+		for i, one := range due {
+			r.file(source, one.entry, results[i])
+		}
+	}
+}
+
+// file records one ref's answer. mu is held.
+func (r *linkResolver) file(source *linkSource, entry *linkEntry, result linkResult) {
+	switch {
 	case result.State == linkUnavailable:
 		entry.failures++
 		entry.next = linkNow().Add(backoff(entry.failures))
@@ -388,21 +448,29 @@ type linkMiss struct {
 // errLinkQueued is a call whose time ran out waiting behind another for the session.
 var errLinkQueued = errors.New("the time ran out before the connector was asked")
 
-// linear asks Linear's MCP server for one issue, once more if a held session had died.
-// A call turned away for volume is not repeated, since each try is charged.
-func (s *linkSource) linear(ctx context.Context, key string, logf func(string, ...any)) (linkResult, linkMiss) {
-	result := linkResult{Source: s.config.Source, Key: key, State: linkUnavailable}
+// linear asks Linear's MCP server for the issues in one call, once more if a held session
+// had died. A call turned away for volume is not repeated, each try being charged.
+func (s *linkSource) linear(ctx context.Context, keys []string, logf func(string, ...any)) ([]linkResult, linkMiss) {
+	results := make([]linkResult, len(keys))
+	for i, key := range keys {
+		results[i] = linkResult{Source: s.config.Source, Key: key, State: linkUnavailable}
+	}
+	failAll := func(state string) {
+		for i := range results {
+			results[i].State = state
+		}
+	}
 	for range 2 {
 		up, held, err := s.session(ctx, logf)
 		if errors.Is(err, errLinkQueued) {
-			return result, linkMiss{unasked: true}
+			return results, linkMiss{unasked: true}
 		}
 		if err != nil {
 			logf("links: %s did not connect: %v", s.config.Source, err)
-			result.State = failedState(err.Error())
-			return result, linkMiss{said: err.Error(), down: true}
+			failAll(failedState(err.Error()))
+			return results, linkMiss{said: err.Error(), down: true}
 		}
-		reply, err := up.session.CallTool(ctx, &mcp.CallToolParams{Name: "RetrieveEntities", Arguments: linearRetrieve(key)})
+		reply, err := up.session.CallTool(ctx, &mcp.CallToolParams{Name: "RetrieveEntities", Arguments: linearRetrieve(keys)})
 		if err != nil {
 			// A session turned away for volume is kept: closing and reopening are charged too.
 			if _, limited := rateLimit(err.Error()); !limited && s.throttled.Load() == 0 {
@@ -411,21 +479,55 @@ func (s *linkSource) linear(ctx context.Context, key string, logf func(string, .
 					continue
 				}
 			}
-			logf("links: %s did not answer for %s: %v", s.config.Source, key, err)
-			result.State = failedState(err.Error())
-			return result, linkMiss{said: err.Error()}
+			logf("links: %s did not answer for %s: %v", s.config.Source, keyList(keys), err)
+			failAll(failedState(err.Error()))
+			return results, linkMiss{said: err.Error()}
 		}
-		answer := linearIssue(result, reply, logf)
 		if reply.IsError {
 			said := replyText(reply)
-			if answer.State != linkNotFound {
-				logf("links: %s refused %s: %s", s.config.Source, key, linkText(said, 200))
+			if _, limited := rateLimit(said); !limited && len(keys) > 1 {
+				// One bad ref can fail the call for the rest, so each is asked alone.
+				every := make([]int, len(keys))
+				for i := range every {
+					every[i] = i
+				}
+				return results, s.eachAlone(ctx, results, every, logf)
 			}
-			return answer, linkMiss{said: said}
+			failAll(failedState(said))
+			if results[0].State != linkNotFound {
+				logf("links: %s refused %s: %s", s.config.Source, keyList(keys), linkText(said, 200))
+			}
+			return results, linkMiss{said: said}
 		}
-		return answer, linkMiss{}
+		alone := linearIssues(results, reply, logf)
+		if len(keys) == 1 {
+			// Asked alone already, so there is nothing narrower to ask.
+			return results, linkMiss{}
+		}
+		return results, s.eachAlone(ctx, results, alone, logf)
 	}
-	return result, linkMiss{}
+	return results, linkMiss{}
+}
+
+// eachAlone asks for the results at these places in a call of their own. A call that
+// failed as a whole, not for its one ref, ends the rest and is the miss.
+func (s *linkSource) eachAlone(ctx context.Context, results []linkResult, places []int, logf func(string, ...any)) linkMiss {
+	for _, i := range places {
+		one, miss := s.linear(ctx, []string{results[i].Key}, logf)
+		results[i] = one[0]
+		if _, limited := rateLimit(miss.said); miss.unasked || miss.down || limited {
+			return miss
+		}
+	}
+	return linkMiss{}
+}
+
+// keyList names the keys of a call for the log, without a line per ref of a burst.
+func keyList(keys []string) string {
+	if len(keys) <= 3 {
+		return strings.Join(keys, ",")
+	}
+	return fmt.Sprintf("%s and %d more", strings.Join(keys[:3], ","), len(keys)-3)
 }
 
 // replyData is the JSON a reply carries: Linear's gateway puts it only in
@@ -449,11 +551,15 @@ func replyText(reply *mcp.CallToolResult) string {
 	return text.String()
 }
 
-// linearRetrieve asks for one issue by identifier, selecting only what a link shows.
+// linearRetrieve asks for issues by identifier, selecting only what a link shows.
 // The gateway serves RetrieveEntities and not get_issue.
-func linearRetrieve(key string) map[string]any {
+func linearRetrieve(keys []string) map[string]any {
+	entities := make([]any, len(keys))
+	for i, key := range keys {
+		entities[i] = map[string]any{"type": "Issue", "id": key}
+	}
 	return map[string]any{
-		"entities": []any{map[string]any{"type": "Issue", "id": key}},
+		"entities": entities,
 		"selectByType": map[string]any{"Issue": map[string]any{
 			"identifier": true, "title": true, "url": true,
 			"status": true, "statusType": true, "assignee": true,
@@ -461,45 +567,84 @@ func linearRetrieve(key string) map[string]any {
 	}
 }
 
-func linearIssue(result linkResult, reply *mcp.CallToolResult, logf func(string, ...any)) linkResult {
-	text := replyText(reply)
-	if reply.IsError {
-		result.State = failedState(text)
-		return result
-	}
-	text = replyData(reply)
+// linearIssues fills results from the issues listed. A moved issue comes back under a new
+// key, told from one left out only when counts settle it, else its place is returned.
+func linearIssues(results []linkResult, reply *mcp.CallToolResult, logf func(string, ...any)) []int {
 	var answer struct {
 		Entities []struct {
 			Identifier, Title, URL, Status, StatusType string
 			Assignee                                   *struct{ Name string }
 		}
 	}
-	if err := json.Unmarshal([]byte(text), &answer); err != nil || answer.Entities == nil {
-		logf("links: %s answered %s in a shape this daemon does not read", result.Source, result.Key)
-		return result
+	if err := json.Unmarshal([]byte(replyData(reply)), &answer); err != nil || answer.Entities == nil {
+		logf("links: %s answered %s in a shape this daemon does not read", results[0].Source, keyList(resultKeys(results)))
+		return nil
 	}
-	// An issue the sign-in cannot find is left out of the list rather than refused.
-	if len(answer.Entities) == 0 {
-		result.State = linkNotFound
-		return result
+	taken := make([]bool, len(answer.Entities))
+	found := make([]int, len(results))
+	var unmatched []int
+	for i, result := range results {
+		found[i] = -1
+		for j, issue := range answer.Entities {
+			if !taken[j] && strings.EqualFold(issue.Identifier, result.Key) {
+				found[i], taken[j] = j, true
+				break
+			}
+		}
+		if found[i] < 0 {
+			unmatched = append(unmatched, i)
+		}
 	}
-	issue := answer.Entities[0]
-	if issue.Title == "" {
-		logf("links: %s answered %s in a shape this daemon does not read", result.Source, result.Key)
-		return result
+	var unclaimed []int
+	for j := range taken {
+		if !taken[j] {
+			unclaimed = append(unclaimed, j)
+		}
 	}
-	if linearBareKey.MatchString(issue.Identifier) {
-		result.Key = strings.ToUpper(issue.Identifier)
+	var alone []int
+	switch {
+	case len(unclaimed) == 0:
+	case len(unclaimed) == len(unmatched):
+		for n, i := range unmatched {
+			found[i] = unclaimed[n]
+		}
+	default:
+		alone, unmatched = unmatched, nil
 	}
-	result.State, result.URL = linkOK, httpsURL(issue.URL)
-	result.Title = linkText(issue.Title, 300)
-	if issue.Assignee != nil {
-		result.Assignee = linkText(issue.Assignee.Name, 100)
+	for i := range results {
+		if found[i] < 0 {
+			if !slices.Contains(alone, i) {
+				// An issue the sign-in cannot find is left out of the list rather than refused.
+				results[i].State = linkNotFound
+			}
+			continue
+		}
+		issue := answer.Entities[found[i]]
+		if issue.Title == "" {
+			logf("links: %s answered %s in a shape this daemon does not read", results[i].Source, results[i].Key)
+			continue
+		}
+		if linearBareKey.MatchString(issue.Identifier) {
+			results[i].Key = strings.ToUpper(issue.Identifier)
+		}
+		results[i].State, results[i].URL = linkOK, httpsURL(issue.URL)
+		results[i].Title = linkText(issue.Title, 300)
+		if issue.Assignee != nil {
+			results[i].Assignee = linkText(issue.Assignee.Name, 100)
+		}
+		if name := linkText(issue.Status, 60); name != "" {
+			results[i].Status = &linkStatus{Name: name, Type: linkText(issue.StatusType, 60)}
+		}
 	}
-	if name := linkText(issue.Status, 60); name != "" {
-		result.Status = &linkStatus{Name: name, Type: linkText(issue.StatusType, 60)}
+	return alone
+}
+
+func resultKeys(results []linkResult) []string {
+	keys := make([]string, len(results))
+	for i, result := range results {
+		keys[i] = result.Key
 	}
-	return result
+	return keys
 }
 
 // failedState reads a refusal out of a connector's words. Linear's own for a missing
@@ -577,6 +722,9 @@ func (r *linkResolver) close() {
 	r.mu.Lock()
 	if r.saving != nil {
 		r.saving.Stop()
+	}
+	if r.flushing != nil {
+		r.flushing.Stop()
 	}
 	r.mu.Unlock()
 	r.save()
