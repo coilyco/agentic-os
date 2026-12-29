@@ -36,7 +36,7 @@ it.each(["desktop", "phone"] as const)("an ask moves its seat into Waiting with 
   await bed.load();
   fireEvent.click(await bed.host());
   const overview = await screen.findByRole("region", { name: "Seats" });
-  const headings = () => within(overview).queryAllByRole("heading", { level: 2 }).map((each) => each.textContent ?? "");
+  const headings = () => within(overview).queryAllByRole("heading", { level: 2 }).map((each) => each.textContent ?? "").filter((text) => !/^Waiting on you/.test(text));
   const waiting = () => [...overview.querySelectorAll<HTMLElement>('section[data-group="needs"] li')];
   await until(() => /^Working/.test(headings()[0] ?? ""), "Working to lead while no one asks");
   expect(waiting()).toHaveLength(0);

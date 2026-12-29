@@ -19,6 +19,10 @@ The official plugin's Mac half posts through `NSUserNotificationCenter`, drops t
 * **Small icon** - on Android the notification names `ic_stat_treehouse`, a flat white canopy in `aterm-android/src-tauri/icons/android/drawable-*`, which `scripts/aterm-android-icons.sh` writes from the client's canopy and the build copies into `res/` with the launcher icons. Without it the plugin falls back to Android's circled "i" (COI-3613).
 * **Tap** - on Android a tap on a plain notification comes back as the plugin's `actionPerformed` event, but with no notification or extras in it: the plugin never fills `sourceJson` (checked in 2.7.0, 2.8.0 and 2.8.1, and seen on the emulator as `{actionId: "tap"}`). The page therefore gives each seat its own notification id, records what it raised in `aterm.notified.v1`, and on a tap asks the plugin what still shows (`get_active`). The newest raised notification that is gone is the one tapped, and that seat opens. Swiping away a newer notification and then tapping an older one can open the wrong seat.
 
+## Where a ping lives (COI-6385)
+
+A `notify` frame is sent once and the daemon keeps no copy, so a ping lives in three places: the system's own notification list (Notification Center, the Android shade, the browser's push tray), `app.notify` which holds only the latest, and, since COI-6385, the per-device list in `aterm.notices.v1` that the Seats page shows under Waiting on you. A client not attached at that moment holds nothing, and the system list is then the only copy.
+
 ## Not verified
 
 * The Mac app showing a banner, and a click opening its seat. The commands compile and their parsing is tested, and nothing has posted on a real desktop. An ad-hoc build resets macOS privacy grants (COI-3477).

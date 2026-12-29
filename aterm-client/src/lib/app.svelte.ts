@@ -19,6 +19,7 @@ import { APP_RETURN, HandoffError, isHandoffReturn, readReturn, startHandoff } f
 import { nativeTokenStore } from "./kept-session";
 import { browserSessionHost, trackRestore } from "./web-session";
 import { nativeCore } from "./native-notify";
+import { recordNotice } from "./notices.svelte";
 import { nativeProofStore } from "./resume-store";
 import { systemBrowser, type SystemBrowser } from "./system-browser";
 import { DaemonHost, DEFAULT_DAEMON_URL, askForPage, hostLabel, probe, listSeats } from "./daemon-host";
@@ -1163,7 +1164,12 @@ function attach(host: Host, connection: HostConnection): void {
     else if (event.type === "notice") app.notice = event.text;
     else if (event.type === "open_url") offerPage(event.session, event.url);
     else if (event.type === "staged") stageLine(event.label, { terminal: event.session, body: event.body, text: event.text });
-    else if (event.type === "notify") app.notify = event.notify;
+    else if (event.type === "notify") {
+      app.notify = event.notify;
+      // A notify is sent once and the slot holds the latest, so keep it until opened or
+      // cleared (COI-6385). A ping from the seat on screen is read there, so not kept.
+      if (event.notify.page || openSeat() !== event.notify.session) recordNotice(event.notify);
+    }
     else if (event.type === "input_refused") app.inputNotice = event.text;
     else if (event.type === "input_locked") app.inputLockedAt[event.session] = Date.now();
     else if (event.type === "input_unconfirmed") {

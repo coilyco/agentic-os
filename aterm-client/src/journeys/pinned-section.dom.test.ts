@@ -1,7 +1,7 @@
 // the Seats view gives pinned seats their own section above Waiting. A pinned
 // seat shows there once, whatever its state, and its card still says what it wants.
 import { afterEach, expect, it } from "vitest";
-import { fireEvent, screen, startBed, until, within, type Bed } from "./bed.ts";
+import { fireEvent, seatRows, screen, startBed, until, within, type Bed } from "./bed.ts";
 import type { SessionSpec } from "../testing/mock-daemon.ts";
 
 let bed: Bed;
@@ -41,7 +41,7 @@ it.each(["desktop", "phone"] as const)("a pinned working seat and a pinned waiti
   await bed.reload();
   fireEvent.click(await screen.findByRole("tab", { name: /^this Mac/ }));
   const overview = await screen.findByRole("region", { name: "Seats" });
-  const headings = () => within(overview).queryAllByRole("heading", { level: 2 }).map((each) => each.textContent ?? "");
+  const headings = () => within(overview).queryAllByRole("heading", { level: 2 }).map((each) => each.textContent ?? "").filter((text) => !/^Waiting on you/.test(text));
   await until(() => /^Pinned/.test(headings()[0] ?? ""), "Pinned to lead");
   bed.mock.push(ask("ask-1", "eng-platform-asks0001"));
   bed.mock.push(ask("ask-2", "eng-platform-pask0001"));
@@ -54,7 +54,7 @@ it.each(["desktop", "phone"] as const)("a pinned working seat and a pinned waiti
   expect(waiting.getAttribute("data-group")).toBe("needs");
   expect(pinned.find((each) => each.textContent?.includes("Pinbusy-Ox"))?.getAttribute("data-group")).toBe("working");
   for (const name of ["Pinask-Ox", "Pinbusy-Ox"]) {
-    expect(within(overview).getAllByRole("listitem").filter((each) => each.textContent?.includes(name)), `${name} shows more than once`).toHaveLength(1);
+    expect(seatRows(overview).filter((each) => each.textContent?.includes(name)), `${name} shows more than once`).toHaveLength(1);
   }
   expect(overview.querySelector('section[data-group="needs"] li')?.textContent).toContain("Asks-Ox");
 });
