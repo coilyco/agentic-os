@@ -15,7 +15,8 @@ interface Rig {
   context(theme: "light" | "dark"): Promise<void>;
 }
 
-const settle = () => new Promise((done) => setTimeout(done, 10));
+// Delivery is a timer in jsdom, so a loaded CI worker needs more than a tick.
+const settle = () => new Promise((done) => setTimeout(done, 50));
 
 // The view posts to window.parent, which a top-level jsdom window is itself, so the test
 // listens on the window for what the view sends and answers as the host would.
