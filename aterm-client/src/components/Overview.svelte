@@ -17,7 +17,7 @@
   import PagesList from "./PagesList.svelte";
   import SeatSearch from "./SeatSearch.svelte";
   import Widgets from "./Widgets.svelte";
-  import { app, askLineFor, askTitleFor, openByPerson, openConfiguration, openLinear, openSeatOn, openSettings, pinnedNow, seatsOverview, selectedHost, showAllRoles, showLogo } from "../lib/app.svelte";
+  import { app, askLineFor, askTitleFor, openByPerson, openConfiguration, openLinear, openSeatOn, openSettings, openWaiting, pinnedNow, seatsOverview, selectedHost, showAllRoles, showLogo } from "../lib/app.svelte";
   import { ageText, stalledAtStart, stalledText } from "../lib/age";
   import { limitText } from "../lib/usage-limit";
   import { groupOf, type StateKey } from "../lib/overview";
@@ -105,10 +105,12 @@
 
   /** The summary under the name: what it says it is doing, else its last reply, else its state. */
   function summary(session: Session, key: StateKey): Summary {
-    const asking = key === "needs" ? (askTitleFor(session.id) ?? askLineFor(session.id)) : null;
+    const title = key === "needs" ? askTitleFor(session.id) : null;
+    const asking = key === "needs" ? askLineFor(session.id) : null;
     return seatSummary({
       failure: session.state === "failed" ? (session.failure ?? "It did not start.") : undefined,
-      blocked: key !== "needs" && session.limit ? limitText(session.limit, now) : undefined,
+      // The ask title outranks the seat's own line, so Waiting says what the seat waits for.
+      blocked: title ?? (key !== "needs" && session.limit ? limitText(session.limit, now) : undefined),
       said: session.activity && { text: session.activity.text, old: activityFlag(session.activity, now, session.stateSince) },
       lastReply: session.lastReply,
       state: asking ?? (key === "working" ? `working ${since(session)}`.trim() : status(session, key)),
@@ -141,7 +143,7 @@
           {@const role = roleFor(session, app.roles)}
           {@const key = group.key === "pinned" ? groupOf(session, context) : group.key}
           <li class="row" data-group={key} data-seat={session.id} style:--accent={role.color}>
-            <button type="button" class="open" aria-label={name(session, key, group.title)} use:tip={about(session, key)} onclick={() => openByPerson(session.id)}>
+            <button type="button" class="open" aria-label={name(session, key, group.title)} use:tip={about(session, key)} onclick={() => (key === "needs" ? openWaiting(session.id) : openByPerson(session.id))}>
               <SeatCard name={session.identity} summary={summary(session, key)} waiting={key === "needs"}>
                 {#snippet creature()}<Creature role={role.slug} color={role.color} size={36} />{/snippet}
               </SeatCard>

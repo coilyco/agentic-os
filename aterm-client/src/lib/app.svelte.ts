@@ -30,7 +30,7 @@ import type { MachineKind } from "./machine-kind";
 import { decisions, dismissRows, noteSeatEnded, pageMemory, restoreRow, takeDismissals } from "./page-dismissals.svelte";
 import { addToShelf, removeFromShelf, unseenCount, type MediaItem } from "./media";
 import { upsertMessage } from "./messages";
-import { askerLine, askTitle, pointerSeatOf } from "./relay";
+import { askerLine, askTitle, oldestAsk, pointerSeatOf } from "./relay";
 import { askScope, cardMemo, memoKey } from "./card-memo.svelte";
 import { choiceFromAsk } from "./choices";
 import { deadSeatsFrom, MockHost, noticesFrom, terminalModeFrom } from "./mock-host";
@@ -1720,6 +1720,13 @@ export function showPage(id: number): void {
   }
   openByPerson(seat.id);
   app.pageToShow = { sessionId: seat.id, url: page.url, since: Date.now() };
+}
+
+/** A Waiting row opens its seat on the oldest ask, unfolded and focused (COI-6295). */
+export function openWaiting(id: string): void {
+  const ask = oldestAsk(asksOf(id), app.askAt);
+  if (ask) goToAsk(ask);
+  else openByPerson(id);
 }
 
 // A person opened this seat by click or tap, the only way one is selected.
