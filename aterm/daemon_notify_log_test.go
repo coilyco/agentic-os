@@ -1,6 +1,7 @@
 package main
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"testing"
@@ -129,5 +130,43 @@ func TestANoticeSeenIsJudgedAsAPinIs(t *testing.T) {
 	nextFrame(t, inside, "welcome")
 	if reply, err := inside.request(frame{Type: "notice_seen", NotifyID: "a1b2c3d4"}); err == nil || reply.Reason != reasonSessionDescendant {
 		t.Fatalf("a process inside a seat = %+v, %v, want %s", reply, err, reasonSessionDescendant)
+	}
+}
+
+// A client that subscribes while a notice is sent gets it once: from its replay if the
+// notice was kept first, live if the client was attached first. Never both (COI-6405).
+func TestANoticeSentWhileAClientSubscribesArrivesOnce(t *testing.T) {
+	t.Setenv(stateDirEnv, t.TempDir())
+	d, _ := wsDaemon(t)
+	for round := range 40 {
+		client := pipeClient(t, d, peerStanding{pids: []int{os.Getpid()}})
+		nextFrame(t, client, "welcome")
+		id := fmt.Sprintf("race-%02d", round)
+		sent := make(chan error, 1)
+		go func() {
+			sent <- d.keepAndShowNotice(notifyEvent{ID: id, Title: "t", Body: "b", At: time.Now().UTC().Format(time.RFC3339)})
+		}()
+		if _, err := client.request(frame{Type: "subscribe", Channel: "sessions"}); err != nil {
+			t.Fatalf("subscribe: %v", err)
+		}
+		if err := <-sent; err != nil {
+			t.Fatal(err)
+		}
+		copies := 0
+		for deadline := time.Now().Add(100 * time.Millisecond); time.Now().Before(deadline); {
+			_ = client.raw.SetReadDeadline(deadline)
+			got, err := client.read()
+			if err != nil {
+				break
+			}
+			if got.Type == "notify" && got.Notify != nil && got.Notify.ID == id {
+				copies++
+			}
+		}
+		_ = client.raw.SetReadDeadline(time.Time{})
+		if copies != 1 {
+			t.Fatalf("round %d: the notice reached the client %d times, want once", round, copies)
+		}
+		client.Close()
 	}
 }
