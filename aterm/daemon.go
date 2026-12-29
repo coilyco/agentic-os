@@ -73,6 +73,7 @@ type daemon struct {
 	// sizePolicy picks whose box a PTY takes, empty for the default. See daemon_size.go.
 	sizePolicy sizePolicy
 	pins       pinStore
+	notifyLog  notifyLog
 	widgets    widgetStore
 	timers     timerStore
 	watches    watchStore
@@ -600,6 +601,9 @@ func runDaemon(options daemonOptions, stderr io.Writer) error {
 		if err := d.pins.load(filepath.Join(filepath.Dir(d.ledgerDir), pinsFile)); err != nil {
 			logf("pins start empty: %v", err)
 		}
+		if err := d.notifyLog.load(filepath.Join(filepath.Dir(d.ledgerDir), notifyLogFile)); err != nil {
+			logf("notifications start empty: %v", err)
+		}
 		if err := d.widgets.load(filepath.Join(filepath.Dir(d.ledgerDir), widgetsFile)); err != nil {
 			logf("widgets start empty: %v", err)
 		}
@@ -948,7 +952,7 @@ func (d *daemon) serveConn(c *conn, peer peerStanding) {
 		return
 	}
 	defer d.unlink(cl)
-	welcome := frame{Type: "welcome", Format: daemonFormat, DaemonID: d.daemonID(), Node: d.node, Contained: d.contained, Version: version, PID: os.Getpid(), Features: []string{transcriptFeature, transcriptSearchFeature, transcriptSearchAllFeature, sendNewFeature, sendWaitFeature, sendIdleFeature, sendAlertFeature, sendInterruptFeature, sendOutcomeFeature, closeFeature, closeSelfFeature, holdFeature, statusFeature, meshStatusFeature, clearFeature, dropFeature, queueFeature, redirectFeature, contextFeature, claimFeature, typingGuardFeature, passkeyFeature, passkeyCheckFeature, approvalFeature, sessionsDeltaFeature, pingFeature, terminalsFeature, terminalLabelFeature, openURLFeature, artifactsFeature, artifactFocusFeature, mcpAppsFeature, inboxFeature, durableMailFeature, ptySizeFeature, deviceKeyFeature, githubTokenFeature, connLogFeature, githubWorkflowsFeature, askRelayFeature, askPendingFeature, stageFeature, composeFeature, inputIDFeature, stateAgeFeature, lastReplyFeature, activityFeature, backgroundFeature, closeUnpushedFeature, reopenFeature, dismissFeature, reloadFeature, originFeature, notifyFeature, hostKindFeature, hostKeepFeature, hostNameFeature, hostResolveFeature, pinsFeature, pageDismissalsFeature, notesFeature, noticesFeature, harnessFeature, placementFeature, loginFeature, sessionSizeFeature, timersFeature, watchesFeature, widgetsFeature, seatFilesFeature, pageReadFeature, draftStashFeature, pageViewsFeature, ackFeature, menusFeature, chartFeature, secretFormFeature, seatHintsFeature, autoResumeFeature, programStatusFeature}, HostKind: string(d.hostKind()), Placement: d.placementPointer(), SeatLimit: d.seatLimit, SeatRoles: d.seatRoles}
+	welcome := frame{Type: "welcome", Format: daemonFormat, DaemonID: d.daemonID(), Node: d.node, Contained: d.contained, Version: version, PID: os.Getpid(), Features: []string{transcriptFeature, transcriptSearchFeature, transcriptSearchAllFeature, sendNewFeature, sendWaitFeature, sendIdleFeature, sendAlertFeature, sendInterruptFeature, sendOutcomeFeature, closeFeature, closeSelfFeature, holdFeature, statusFeature, meshStatusFeature, clearFeature, dropFeature, queueFeature, redirectFeature, contextFeature, claimFeature, typingGuardFeature, passkeyFeature, passkeyCheckFeature, approvalFeature, sessionsDeltaFeature, pingFeature, terminalsFeature, terminalLabelFeature, openURLFeature, artifactsFeature, artifactFocusFeature, mcpAppsFeature, inboxFeature, durableMailFeature, ptySizeFeature, deviceKeyFeature, githubTokenFeature, connLogFeature, githubWorkflowsFeature, askRelayFeature, askPendingFeature, stageFeature, composeFeature, inputIDFeature, stateAgeFeature, lastReplyFeature, activityFeature, backgroundFeature, closeUnpushedFeature, reopenFeature, dismissFeature, reloadFeature, originFeature, notifyFeature, hostKindFeature, hostKeepFeature, hostNameFeature, hostResolveFeature, pinsFeature, notifyReplayFeature, pageDismissalsFeature, notesFeature, noticesFeature, harnessFeature, placementFeature, loginFeature, sessionSizeFeature, timersFeature, watchesFeature, widgetsFeature, seatFilesFeature, pageReadFeature, draftStashFeature, pageViewsFeature, ackFeature, menusFeature, chartFeature, secretFormFeature, seatHintsFeature, autoResumeFeature, programStatusFeature}, HostKind: string(d.hostKind()), Placement: d.placementPointer(), SeatLimit: d.seatLimit, SeatRoles: d.seatRoles}
 	if d.hostKind() == hostDurable {
 		welcome.Features = append(welcome.Features, pageStoreFeature, pageReplyFeature, typedPageFeature)
 	}
@@ -1406,6 +1410,8 @@ func (d *daemon) handle(cl *client, message frame) error {
 		return d.hostRouteFrame(cl, message)
 	case "pin", "pins_merge":
 		return d.pinFrame(cl, message)
+	case "notice_seen":
+		return d.noticeSeenFrame(cl, message)
 	case "page_dismiss", "page_dismissals_merge":
 		return d.dismissalFrame(cl, message)
 	case "github_token":
@@ -1448,6 +1454,9 @@ func (d *daemon) handle(cl *client, message frame) error {
 		}
 		pins := d.pins.snapshot()
 		if err := cl.c.write(frame{Type: "pins", Pins: &pins}); err != nil {
+			return err
+		}
+		if err := d.replayNotices(cl); err != nil {
 			return err
 		}
 		if err := d.replayWidgets(cl.c); err != nil {
