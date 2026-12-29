@@ -17,7 +17,7 @@
   import SeatPreview from "./SeatPreview.svelte";
   import Vine from "./Vine.svelte";
   import { spotSeed } from "../lib/vine";
-  import { app, startRoles, askLineFor, asksOf, colorOf, glowSeats, layout, needsKaiIds, overviewShown, pinnedNow, showAllRoles, openByPerson, openSettings, reconnecting, openSeatOn, selectHost, selectRole, sessionById, showHost, waitingSeats } from "../lib/app.svelte";
+  import { app, startRoles, askLineFor, asksOf, colorOf, glowSeats, layout, needsKaiIds, overviewShown, pinnedNow, showAllRoles, openByPerson, openSettings, reconnecting, openSeatOn, retryHost, selectHost, selectRole, sessionById, showHost, waitingSeats } from "../lib/app.svelte";
   import { previewFor } from "../lib/preview";
   import { tip } from "../lib/tip";
   import type { Host, Session } from "../lib/protocol";
@@ -28,6 +28,7 @@
   import { seatSummary, type Summary } from "../lib/seat-summary";
   import SeatCard from "./SeatCard.svelte";
   import NeedsYou from "./NeedsYou.svelte";
+  import RetryLaunch from "./RetryLaunch.svelte";
   import { splitHidden } from "../lib/hidden-roles";
   import { hostRunning, orderSessions, roleFor, seatsText, sessionCode, sessionLabel, splitSessions } from "../lib/sessions";
   import { tablistKeys } from "../lib/tabs";
@@ -229,6 +230,17 @@
   const kindOf = (host: Host): string => (reconnecting() && host.id === app.attachedHostId ? "reconnecting" : host.status.kind);
 
   // The kind leads, so a narrow row cuts the status before it cuts the kind.
+  // Hosts a Retry is asking, so the button stays up with its working word while the probe runs.
+  let retryingHosts = $state<string[]>([]);
+  async function askAgain(host: Host): Promise<void> {
+    retryingHosts = [...retryingHosts, host.id];
+    try {
+      await retryHost(host);
+    } finally {
+      retryingHosts = retryingHosts.filter((each) => each !== host.id);
+    }
+  }
+
   function hostDetail(row: MachineRow): string {
     const host = row.host;
     const status = hostStatus(row);
@@ -320,7 +332,7 @@
 </script>
 
 <!-- One tab stop per group: the selected tab, else the group's first. -->
-{#snippet seatTab(session: Session, group: Session[])}
+{#snippet seatTab(session: Session, group: Session[], row?: number)}
   {@const role = roleFor(session, app.roles)}
   {@const selected = app.selectedSession === session.id}
   <!-- The pool code shows only where a second seat answers to the same name. -->
@@ -337,6 +349,7 @@
     aria-label={sessionLabel(session, role, [pinned ? "pinned" : "", waiting(session, asking) && !asking && !opened.has(session.id) ? "needs you" : "", stateText(session, asking), activityWords(session.activity, now, session.stateSince)].filter(Boolean).join(", "))}
     tabindex={stop ? 0 : -1}
     class="tab seat"
+    style:grid-row={row}
     data-state={session.state}
     data-activity={activity(session, asking)}
     data-degraded={session.degraded.length > 0}
@@ -399,6 +412,9 @@
     {#each machines as row, index (row.host.id)}
       {#if row.stale[0]}
         <button type="button" class="button repair" style:grid-row={index + 1} aria-label={`Fix the direct route to ${row.label}`} onclick={() => fixRoute(row.stale[0]!)}>Fix</button>
+      {:else if row.host.status.kind === "unreachable" || retryingHosts.includes(row.host.id)}
+        {@const checking = retryingHosts.includes(row.host.id)}
+        <button type="button" class="button repair" style:grid-row={index + 1} aria-label={checking ? `Checking ${row.label}` : `Retry ${row.label}`} disabled={checking} onclick={() => askAgain(row.host)}>{checking ? "Checking" : "Retry"}</button>
       {/if}
     {/each}
   </div>
@@ -438,8 +454,14 @@
 {#snippet failedGroup()}
   {#if live.failed.length}
     <h2 id="failed-label">Launch failed <span class="count">{live.failed.length}</span></h2>
-    <div role="tablist" aria-labelledby="failed-label" aria-orientation="vertical" tabindex="-1" onkeydown={tablistKeys}>
-      {#each live.failed as session (session.id)}{@render seatTab(session, live.failed)}{/each}
+    <div class="failed-rows">
+      <div role="tablist" aria-labelledby="failed-label" aria-orientation="vertical" tabindex="-1" onkeydown={tablistKeys}>
+        {#each live.failed as session, index (session.id)}{@render seatTab(session, live.failed, index + 1)}{/each}
+      </div>
+      <!-- Beside its row on screen, and outside the tablist, which holds tabs only. -->
+      {#each live.failed as session, index (session.id)}
+        <span class="retry-cell" style:grid-row={index + 1}><RetryLaunch {session} /></span>
+      {/each}
     </div>
   {/if}
 {/snippet}
@@ -595,6 +617,10 @@
   .fold-note { flex: 1; min-width: 0; text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font: 400 12px var(--font-body); letter-spacing: 0; text-transform: none; color: var(--warn-text); }
   .fold-toggle .chevron { margin-left: auto; }
   /* A machine is one row, and what fixes its dead route sits at the end of that row. */
+  .failed-rows { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 6px; row-gap: 2px; align-items: center; }
+  .failed-rows [role="tablist"] { display: contents; }
+  .failed-rows .tab { grid-column: 1; }
+  .retry-cell { grid-column: 2; }
   .hosts { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 6px; row-gap: 2px; align-items: center; }
   .hosts [role="tablist"] { display: contents; }
   .hosts .tab { grid-column: 1; }

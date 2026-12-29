@@ -1368,6 +1368,24 @@ export function duplicateHeld(session: Session): string | null {
   return null;
 }
 
+/** Why Retry is held on a failed launch, in the words it carries, or null (COI-6296). */
+export function retryHeld(session: Session): string | null {
+  if (app.launches[session.role]?.state === "starting") return "Retrying.";
+  return duplicateHeld(session);
+}
+
+/** Runs the failed launch again: the same `launch` call Duplicate and Launch use. */
+export function retryLaunch(session: Session): void {
+  if (session.state !== "failed" || !app.connection?.canLaunch || retryHeld(session)) return;
+  app.connection.launch(session.role, session.seat);
+}
+
+/** Asks an unreachable host again, and says what came of it. */
+export async function retryHost(host: Host): Promise<void> {
+  await checkHost(host);
+  app.notice = host.status.kind === "online" ? `${host.label} answered.` : `${host.label} still did not answer.`;
+}
+
 /** Starts a fresh seat of the same role and harness on the attached host. */
 export function duplicateSeatNow(session: Session): void {
   if (!duplicable(session) || duplicateHeld(session)) return;
