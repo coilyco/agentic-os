@@ -17,6 +17,7 @@
   import PagesList from "./PagesList.svelte";
   import SeatSearch from "./SeatSearch.svelte";
   import Widgets from "./Widgets.svelte";
+  import NeedsYou from "./NeedsYou.svelte";
   import { app, askLineFor, askTitleFor, openByPerson, openConfiguration, openLinear, openSeatOn, openSettings, openWaiting, pinnedNow, seatsOverview, selectedHost, showAllRoles, showLogo } from "../lib/app.svelte";
   import { ageText, stalledAtStart, stalledText } from "../lib/age";
   import { limitText } from "../lib/usage-limit";
@@ -170,6 +171,7 @@
     </div>
     <!-- One row, and the row wraps whole under the title when 320px has no room beside it. -->
     <div class="entries">
+      {#if narrow}<NeedsYou />{/if}
       {#if linearOffered}<button type="button" class="button entry" onclick={openLinear}>Linear</button>{/if}
       <button type="button" class="button entry" onclick={openConfiguration}>Roles</button>
       <button type="button" class="button entry" onclick={openSettings}>Settings</button>
