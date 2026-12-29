@@ -11,7 +11,8 @@
   import PageReply from "./PageReply.svelte";
   import Unlock from "./Unlock.svelte";
   import QuoteButton from "./QuoteButton.svelte";
-  import { app, attachForReply, closeHostedPage, connectForReply, publishedPageAddress, replyMachineNear, sendPublishedReply } from "../lib/app.svelte";
+  import { app, attachForReply, closeHostedPage, connectForReply, openSeatOn, publishedPageAddress, replyMachineNear, sendPublishedReply } from "../lib/app.svelte";
+  import { publisherOf } from "../lib/page-seat";
   import { IN_APP } from "../lib/build";
   import { reloadHere } from "../lib/reload";
   import { focusComposer } from "../lib/page-ref.svelte";
@@ -24,6 +25,14 @@
   // Published over while it was open, as the page list now says.
   const stale = $derived(open?.updated !== undefined && app.hostedPages.list.some((each) => each.page === open.page && each.updated !== open.updated));
   const address = $derived(open ? publishedPageAddress(open.page) : null);
+  // The page list names the publishing seat and machine, which a page opened by link may lack.
+  const publisher = $derived(publisherOf(open ? app.hostedPages.list.find((each) => each.page === open.page) : undefined, app.hosts));
+  function openPublisher(): void {
+    const target = publisher;
+    if (!target) return;
+    closeHostedPage();
+    openSeatOn(target.host, target.seat);
+  }
   let failed = $state({ message: "", address: "" });
   // The public link panel, opened from the menu. It is the owner's, since the share token is.
   let sharing = $state(false);
@@ -117,6 +126,7 @@
     <header>
       <button type="button" class="button square" bind:this={back} aria-label="Back" use:tip={"Back"} onclick={closeHostedPage}><Icon name="back" /></button>
       <h2 id="hosted-title" class="th-heading th-heading--sm">{open.title}</h2>
+      {#if publisher}<button type="button" class="button" aria-label="Open the seat that published this page" onclick={openPublisher}>Open seat</button>{/if}
       <span role="status">
         {#if stale}<button type="button" class="updated" onclick={reload} disabled={reloading}>{reloading ? "Reloading" : "Updated, reload"}</button>{/if}
       </span>
