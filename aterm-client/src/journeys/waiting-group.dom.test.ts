@@ -22,7 +22,7 @@ const seat = (n: string, identity: string, extra: Partial<SessionSpec> = {}): Se
   background: 0,
   ...extra,
 });
-const ROSTER = [seat("ask10001", "First-Ox"), seat("ask20001", "Second-Ox"), seat("busy0001", "Busy-Ox", { ready: false, activity: "Rebuilding the gate", activity_age_seconds: 30 }), seat("calm0001", "Calm-Ox")];
+const ROSTER = [seat("ask10001", "First-Ox", { activity: "Rebuilding the gate", activity_age_seconds: 30, last_reply: "Pushed the branch." }), seat("ask20001", "Second-Ox"), seat("busy0001", "Busy-Ox", { ready: false, activity: "Rebuilding the gate", activity_age_seconds: 30 }), seat("calm0001", "Calm-Ox")];
 
 const ask = (id: string, session: string, question: string) => ({
   type: "ask",
