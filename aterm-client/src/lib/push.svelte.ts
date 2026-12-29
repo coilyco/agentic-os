@@ -1,7 +1,7 @@
 import { app, appRegistrar, applyRoute, beforeSignOut, brokeredHostOf, findPageHost, openByPerson, openHostedPage, openPage, openSeat, placeNow, refreshHostedPages, selectHost, signIn, signInThroughBrowser } from "./app.svelte";
 import { restoreUnderway } from "./web-session";
 import { IN_APP } from "./build";
-import { disableAppPush, enableAppPush, listenForPushTaps, listenForTokenRefresh, loadAppPushOn, reRegister, reRegisterRefusal, refusal, SIGNED_OUT, storeAppPushOn, takeTap, type PushTap } from "./app-push";
+import { disableAppPush, dueForRegistration, enableAppPush, listenForPushTaps, listenForTokenRefresh, loadAppPushOn, reRegister, reRegisterRefusal, refusal, SIGNED_OUT, storeAppPushOn, takeTap, type PushTap } from "./app-push";
 import { approvalIdOfTag } from "./approvals";
 import { focusApproval } from "./approvals.svelte";
 import { chime } from "./chime";
@@ -333,6 +333,7 @@ export async function setAppPush(want: boolean): Promise<void> {
 
 let registering: Promise<void> | null = null;
 let registerFailed = false;
+let registeredAt: number | null = null;
 
 /** On each sign-in with the switch on, the broker gets this launch's token. A failure
  * past the retries shows beside the switch, which alone reads on (COI-5280). */
@@ -349,6 +350,7 @@ export function registerOnSignIn(): Promise<void> {
           appPush.message = "";
         }
         registerFailed = false;
+        registeredAt = Date.now();
       } else if (appPush.on && app.accounts.status === "signed-in") {
         registerFailed = true;
         appPush.failed = true;
@@ -361,9 +363,10 @@ export function registerOnSignIn(): Promise<void> {
   return registering;
 }
 
-/** The app is on screen again: a registration that gave up tries once more. */
+/** The app is on screen again or its link came back: a registration that gave up tries
+ * once more, and an old one is sent again so a dropped token is put back. */
 export function retryRegistration(): void {
-  if (registerFailed) void registerOnSignIn();
+  if (registerFailed || dueForRegistration(registeredAt, Date.now())) void registerOnSignIn();
 }
 
 let pendingTap: PushTap | null = null;
