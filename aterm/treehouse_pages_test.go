@@ -40,14 +40,16 @@ type fakePages struct {
 	pages  map[string]map[string]string
 	titles map[string]string
 	pinned map[string]bool
-	share  fakeShares
+	// seats is the Treehouse-Seat header a publish carried, by page.
+	seats map[string]string
+	share fakeShares
 	// dismissed is the account's set, merged later-at-wins like the host. down answers 404.
 	dismissed map[string]pageDismissal
 	down      bool
 }
 
 func newFakePages(t *testing.T) *fakePages {
-	p := &fakePages{pages: map[string]map[string]string{}, titles: map[string]string{}, pinned: map[string]bool{}}
+	p := &fakePages{pages: map[string]map[string]string{}, titles: map[string]string{}, pinned: map[string]bool{}, seats: map[string]string{}}
 	p.server = httptest.NewServer(http.HandlerFunc(p.handle))
 	t.Cleanup(p.server.Close)
 	return p
@@ -119,8 +121,8 @@ func (p *fakePages) handle(w http.ResponseWriter, r *http.Request) {
 				p.titles[page] = string(body)
 			}
 		}
-		p.pages[page] = files
-		_ = json.NewEncoder(w).Encode(pageItem{Page: page, Title: p.titles[page], Files: len(files)})
+		p.pages[page], p.seats[page] = files, r.Header.Get("Treehouse-Seat")
+		_ = json.NewEncoder(w).Encode(pageItem{Page: page, Title: p.titles[page], Files: len(files), Seat: p.seats[page]})
 	default:
 		http.Error(w, `{"error":"not_found"}`, http.StatusNotFound)
 	}
@@ -160,6 +162,9 @@ func TestPublishPageSendsAFileOrADirectoryAsTheDaemon(t *testing.T) {
 	}
 	if got := pages.pages["pg_abcdefghijklmnopqrst"]; got["index.html"] != "<h1>one</h1>" || len(got) != 1 {
 		t.Fatalf("a single file is sent as index.html: %v", got)
+	}
+	if pages.seats["pg_abcdefghijklmnopqrst"] != "eng-platform-test" || reply.Page.Seat != "eng-platform-test" {
+		t.Fatalf("a publish names its seat to the host: %q, reply %+v", pages.seats["pg_abcdefghijklmnopqrst"], reply.Page)
 	}
 
 	dir := filepath.Join(cwd, "site")
