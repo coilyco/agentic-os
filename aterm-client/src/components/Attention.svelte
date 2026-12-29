@@ -6,7 +6,7 @@
   import { pageId } from "../lib/page-link";
   import { closeSeatNotifications } from "../lib/push";
   import { abandonSpot, currentSpot, restoreSpot, settleSpot, spot } from "../lib/spot.svelte";
-  import { askNativeOnce, handleNotify, listenForNativeTaps, openPageFromNotification, openSeatFromNotification, pageWait, registerOnSignIn, retryRegistration, settlePage, settlePushTap, settleSeat, startAppPush, syncPush, takeLaunchSeat } from "../lib/push.svelte";
+  import { askNativeOnce, handleNotify, listenForNativeTaps, openPageFromNotification, openSeatFromNotification, pageWait, registerOnSignIn, retryRegistration, settlePage, settlePushTap, settleSeat, startAppPush, syncPush, takeLaunchRoute, takeLaunchSeat } from "../lib/push.svelte";
 
   // A seat that starts waiting makes no sound here, only the glow and list cues.
   // The coordinator's own ping arrives as a notify frame.
@@ -78,7 +78,7 @@
   });
 
   onMount(() => {
-    if (takeLaunchSeat()) abandonSpot();
+    if (takeLaunchSeat() || takeLaunchRoute()) abandonSpot();
     else restoreSpot();
     let stopTaps = () => {};
     let stopAppPush = () => {};

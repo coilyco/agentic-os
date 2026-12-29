@@ -1,4 +1,4 @@
-import { app, appRegistrar, beforeSignOut, brokeredHostOf, findPageHost, openByPerson, openHostedPage, openPage, openSeat, placeNow, refreshHostedPages, selectHost, signIn, signInThroughBrowser } from "./app.svelte";
+import { app, appRegistrar, applyRoute, beforeSignOut, brokeredHostOf, findPageHost, openByPerson, openHostedPage, openPage, openSeat, placeNow, refreshHostedPages, selectHost, signIn, signInThroughBrowser } from "./app.svelte";
 import { restoreUnderway } from "./web-session";
 import { IN_APP } from "./build";
 import { disableAppPush, enableAppPush, listenForPushTaps, listenForTokenRefresh, loadAppPushOn, reRegister, reRegisterRefusal, refusal, SIGNED_OUT, storeAppPushOn, takeTap, type PushTap } from "./app-push";
@@ -10,6 +10,7 @@ import { noticeFor, SeenIds, wantsDesktopNotice } from "./notify";
 import { dropPage, hostFromLocation, keepPage, keptHost, keptPage, pageFromLocation, pagePath } from "./page-link";
 import type { Notify } from "./protocol";
 import { disablePush, enablePush, liveBrowser, loadPushHosts, lockedMessage, PushError, pushIsOn, pushUnavailable, resolveSeat, seatFromLocation, storePushHosts, type PendingSeat } from "./push";
+import { parseHash, type Route } from "./route";
 import { needsPasskey } from "./typing";
 
 /** The Web Push switch: reads on, a call in flight, and why the last one failed. */
@@ -186,8 +187,15 @@ async function seekPage(page: string): Promise<void> {
 
 const openTapped = (tapped: Tapped) => (tapped.page ? openPageFromNotification(tapped.page) : openSeatFromNotification(tapped.session));
 
+// A panel route waits for the machine to attach, which resets the panels as it does.
+let pendingRoute: Route | null = null;
+
 /** Run when the attached host or its sessions change. */
 export function settleSeat(): void {
+  if (pendingRoute && app.attachedHostId !== null) {
+    applyRoute(pendingRoute);
+    pendingRoute = null;
+  }
   const result = resolveSeat(
     pending,
     app.attachedHostId !== null,
@@ -211,6 +219,20 @@ export function takeLaunchSeat(): boolean {
     return seat !== null;
   }
   openPageFromNotification(page, host);
+  return true;
+}
+
+/** Shows the screen a linked address names, such as `#/settings`, and clears it. */
+export function takeLaunchRoute(): boolean {
+  const route = parseHash(location.hash);
+  if (!route) return false;
+  // Off the address first, so the screen's own entry is the one that writes it back.
+  history.replaceState(history.state, "", location.pathname + location.search);
+  if (route.kind === "seat") openSeatFromNotification(route.id);
+  else {
+    pendingRoute = route;
+    applyRoute(route);
+  }
   return true;
 }
 

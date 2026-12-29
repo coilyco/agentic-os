@@ -47,6 +47,7 @@ import type { StagedLine } from "./staged";
 import { closedWords, fullyIdle } from "./idle-close";
 import { flipHidden, loadHidden, splitHidden, storeHidden } from "./hidden-roles";
 import { groupSeats } from "./overview";
+import { hashOf, parseHash, routeOf, sameRoute, type Route } from "./route";
 import { hostRunning, nameSeats, orderSessions, splitSessions } from "./sessions";
 import { pageStep, pageTo } from "./seat-paging";
 import type { Widget } from "./widgets";
@@ -433,11 +434,36 @@ export function showHost(): void {
 }
 
 // --- Back and Escape (COI-3904): a seat on screen is one history entry above Seats ---
-// Seat to seat replaces the entry, so Back lands on Seats and never leaves the app.
+// Settings, Configuration, Linear and a role are entries too (COI-6366).
 
 interface SeatEntry {
   aterm: "seat";
   seat: string;
+}
+
+interface RouteEntry {
+  aterm: "route";
+  route: string;
+}
+
+function entryRoute(state: unknown): Route | null {
+  const seat = seatOf(state);
+  if (seat) return { kind: "seat", id: seat };
+  const entry = state as Partial<RouteEntry> | null;
+  return entry && entry.aterm === "route" && typeof entry.route === "string" ? parseHash(entry.route) : null;
+}
+
+/** Shows the screen a route names. False when it names a seat that is gone. */
+export function applyRoute(route: Route): boolean {
+  if (route.kind === "seat") {
+    if (!app.sessions.some((session) => session.id === route.id)) return false;
+    selectSession(route.id);
+  } else if (route.kind === "role") {
+    selectRole(route.slug);
+  } else if (route.kind === "settings") openSettings();
+  else if (route.kind === "configuration") openConfiguration();
+  else openLinear();
+  return true;
 }
 
 /** The seat a history entry holds, or null. */
@@ -452,15 +478,16 @@ let ownStepBack = false;
 if (typeof history !== "undefined" && typeof window !== "undefined") {
   $effect.root(() => {
     $effect(() => {
-      const seat = app.selectedSession;
-      const held = seatOf(history.state);
-      if (seat === held) return;
-      if (seat) {
-        const entry: SeatEntry = { aterm: "seat", seat };
-        if (held) history.replaceState(entry, "");
-        else history.pushState(entry, "");
+      const route = routeOf(app);
+      const held = entryRoute(history.state);
+      if (sameRoute(route, held)) return;
+      if (route) {
+        const entry: SeatEntry | RouteEntry = route.kind === "seat" ? { aterm: "seat", seat: route.id } : { aterm: "route", route: hashOf(route) };
+        const url = location.pathname + location.search + hashOf(route);
+        if (held) history.replaceState(entry, "", url);
+        else history.pushState(entry, "", url);
       } else if (held) {
-        // Left the seat some other way, so Back does not return to it.
+        // Left the screen some other way, so Back does not return to it.
         ownStepBack = true;
         history.back();
       }
@@ -471,11 +498,11 @@ if (typeof history !== "undefined" && typeof window !== "undefined") {
       ownStepBack = false;
       return;
     }
-    const seat = seatOf(event.state);
-    if (seat && app.sessions.some((session) => session.id === seat)) return selectSession(seat);
+    const route = entryRoute(event.state);
+    if (route && applyRoute(route)) return;
     // A seat that ended since is not returned to.
-    if (seat) history.replaceState(null, "");
-    if (app.selectedSession || app.selectedRole) showHost();
+    if (route) history.replaceState(null, "", location.pathname + location.search);
+    if (routeOf(app)) showHost();
   });
   // Capture, so a focused terminal never types Ctrl+Tab into the seat (COI-3946).
   window.addEventListener(
