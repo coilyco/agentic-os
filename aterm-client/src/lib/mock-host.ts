@@ -515,7 +515,27 @@ export class MockHost implements HostConnection {
     if (this.attached.has(sessionId)) this.emit({ type: "output", sessionId, data: redraw });
   }
 
+  // A role whose scripted launch failed fails once more on its first retry, then starts.
+  private readonly retried = new Set<string>();
+
   launch(role: string, seat: string): void {
+    const failed = this.sessions.find((each) => each.role === role && each.state === "failed");
+    if (failed) {
+      this.emit({ type: "launch", role, state: "starting", text: `Opening ${role} on ${seat}. Its window opens on the host.` });
+      setTimeout(() => {
+        if (this.retried.has(role)) return this.start(role, seat);
+        this.retried.add(role);
+        const why = `${seat} did not start again. Exit 4, ${seat} is not on this host's PATH.`;
+        this.sessions = this.sessions.map((each) => (each === failed ? { ...each, failure: why } : each));
+        this.emit({ type: "launch", role, state: "failed", text: why });
+        this.emit({ type: "sessions", sessions: this.sessions });
+      }, 900);
+      return;
+    }
+    this.start(role, seat);
+  }
+
+  private start(role: string, seat: string): void {
     const identity = this.roles.find((candidate) => candidate.slug === role)?.identity ?? role;
     const code = `${seat.slice(0, 2)}${String(this.sessions.length).padStart(2, "0")}`;
     const id = `${role}-${identity.toLowerCase()}-${code}`;

@@ -18,6 +18,7 @@
   import SeatSearch from "./SeatSearch.svelte";
   import Widgets from "./Widgets.svelte";
   import NeedsYou from "./NeedsYou.svelte";
+  import RetryLaunch from "./RetryLaunch.svelte";
   import { app, askLineFor, askTitleFor, openByPerson, openConfiguration, openLinear, openSeatOn, openSettings, openWaiting, pinnedNow, seatsOverview, selectedHost, showAllRoles, showLogo } from "../lib/app.svelte";
   import { ageText, stalledAtStart, stalledText } from "../lib/age";
   import { limitText } from "../lib/usage-limit";
@@ -150,6 +151,7 @@
               </SeatCard>
             </button>
             {#if key === "done"}<CloseSeat {session} needsKai={needs.has(session.id)} where="row" />{/if}
+            {#if session.state === "failed"}<div class="retry-line"><RetryLaunch {session} /></div>{/if}
           </li>
         {/each}
       </ul>
@@ -247,6 +249,8 @@
   .row:has(> :global(.icon-button)) .open :global(.title) { padding-right: 44px; }
   .open { flex: 1; min-width: 0; min-height: 54px; display: flex; padding: 8px 12px; border: none; border-radius: 9px; background: transparent; color: var(--text); text-align: left; font: inherit; }
   /* The same faint tint and thin outline a waiting seat gets in the list, so the two read as one thing. */
+  /* Retry sits under the reason, at the right, so the reason keeps the card's width. */
+  .retry-line { flex: 1 0 100%; display: flex; justify-content: flex-end; padding: 0 8px 8px; }
   .row[data-group="needs"] { background: var(--warn-fill); box-shadow: inset 0 0 0 1px var(--warn); }
   .row[data-group="needs"] :global(.summary[data-tone="quiet"] .words) { color: var(--warn-text); }
   /* On a phone the host and role rows follow straight on, so the list does not end in a hole. */

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { addHost, app, checkHost, lockNow, overviewShown, noticePlace, reconnecting, refreshMachines, removeHost, saveFoundHost, selectHost, selectedHost } from "../lib/app.svelte";
+  import { addHost, app, retryHost, lockNow, overviewShown, noticePlace, reconnecting, refreshMachines, removeHost, saveFoundHost, selectHost, selectedHost } from "../lib/app.svelte";
   import AccountPanel from "../components/AccountPanel.svelte";
   import PagesList from "../components/PagesList.svelte";
   import Unlock from "../components/Unlock.svelte";
@@ -47,10 +47,7 @@
     app.notice = `${target.label} is saved to this device.`;
   }
 
-  async function retry(target: Host): Promise<void> {
-    await checkHost(target);
-    app.notice = target.status.kind === "online" ? `${target.label} answered.` : `${target.label} still did not answer.`;
-  }
+  const retry = retryHost;
 </script>
 
 {#if home}
