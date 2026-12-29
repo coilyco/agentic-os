@@ -1,5 +1,7 @@
 # The treehouse MCP Apps gateway
 
+The daemon's own views, such as [charts](charts.md), need no gateway.
+
 The [daemon](../../../../docs/aterm-daemon.md) fronts each session's MCP servers and pushes any `ui://` view a tool returns to the clients, which draw it in the Views panel. Its `welcome.features` carries `mcp-apps`.
 
 **The daemon fronts each session's MCP servers so a tool that returns a view shows it on the client.** The harness is the MCP client, so nothing else sees a tool result. The session registers a server with `gateway_add` (its `token`, a `server` name, and a `gateway` that is a stdio `command`, `args`, `env`, `cwd` or an http `url`, `headers`), and `gateway_added` answers the `path` to point the harness at, `/mcp/<token>/<server>` on the loopback address (`http://127.0.0.1:7419` by default). **It is off unless the launch opts in:** a session whose environment lacks `ATERM_MCP_APPS=1` at launch has `gateway_add` refused (error code 2), and nothing routes any harness's MCP registry through it by default (Kai, COI-2492). A browser may not register one, since a stdio spec is a command the daemon runs. Re-adding a name replaces it, and a session ending closes its servers and views.

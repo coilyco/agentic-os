@@ -54,10 +54,12 @@ type viewUpdate struct {
 }
 
 type liveView struct {
+	d       *daemon
 	session string
-	server  *gatewayServer
-	frame   viewFrame
-	update  *viewUpdate
+	// server is nil for a view the daemon made itself, such as a chart.
+	server *gatewayServer
+	frame  viewFrame
+	update *viewUpdate
 	// holder is the session's holder, which keeps the view across a daemon restart.
 	holder *conn
 }
@@ -68,8 +70,8 @@ func (v *liveView) keep(message frame) {
 	if v.holder == nil {
 		return
 	}
-	if err := v.holder.write(message); err != nil && message.Type != "view_drop" {
-		v.server.d.logf("view %s/%s: the holder could not keep it, so a daemon restart would drop it: %v", v.session, v.frame.ID, err)
+	if err := v.holder.write(message); err != nil && message.Type != "view_drop" && v.d != nil {
+		v.d.logf("view %s/%s: the holder could not keep it, so a daemon restart would drop it: %v", v.session, v.frame.ID, err)
 	}
 }
 
@@ -135,18 +137,23 @@ func (d *daemon) gatewayServer(session, name string) *gatewayServer {
 }
 
 func (d *daemon) addView(g *gatewayServer, view viewFrame) *liveView {
+	return d.addViewFor(g.session, g, view)
+}
+
+// addViewFor adds a view to a session. g is the gateway server behind it, or nil.
+func (d *daemon) addViewFor(session string, g *gatewayServer, view viewFrame) *liveView {
 	view.ID = randomID(6)
-	live := &liveView{session: g.session, server: g, frame: view}
+	live := &liveView{d: d, session: session, server: g, frame: view}
 	// Looked up before the apps lock, which the session table never waits on.
-	if s := d.session(g.session); s != nil {
+	if s := d.session(session); s != nil {
 		live.holder = s.holder
 	}
 	d.apps.mu.Lock()
 	defer d.apps.mu.Unlock()
 	d.apps.views = append(d.apps.views, live)
-	d.apps.emit(frame{Type: "view", Session: g.session, View: &live.frame})
+	d.apps.emit(frame{Type: "view", Session: session, View: &live.frame})
 	live.keep(frame{Type: "view_set", View: &live.frame})
-	d.trimViewsLocked(g.session)
+	d.trimViewsLocked(session)
 	return live
 }
 
@@ -176,12 +183,21 @@ func (d *daemon) restoreView(s *ptySession, message frame) {
 		return
 	}
 	g := d.gatewayServer(s.name, message.View.Server)
+	if message.View.ResourceURI == chartResourceURI {
+		// A chart is the daemon's own, with no server to come back.
+		d.apps.mu.Lock()
+		defer d.apps.mu.Unlock()
+		d.apps.views = append(d.apps.views, &liveView{d: d, session: s.name, frame: *message.View, holder: s.holder})
+		d.apps.emit(frame{Type: "view", Session: s.name, View: &d.apps.views[len(d.apps.views)-1].frame})
+		d.trimViewsLocked(s.name)
+		return
+	}
 	if g == nil {
 		d.logf("view %s/%s names the gateway server %s, which did not come back, so it is dropped", s.name, message.View.ID, message.View.Server)
 		_ = s.holder.write(frame{Type: "view_drop", ViewID: message.View.ID})
 		return
 	}
-	live := &liveView{session: s.name, server: g, frame: *message.View, holder: s.holder}
+	live := &liveView{d: d, session: s.name, server: g, frame: *message.View, holder: s.holder}
 	d.apps.mu.Lock()
 	defer d.apps.mu.Unlock()
 	d.apps.views = append(d.apps.views, live)
@@ -361,6 +377,9 @@ func (d *daemon) viewCall(cl *client, message frame) error {
 	view := d.viewByID(message.ViewID)
 	if view == nil {
 		return withExit(exitOffRoster, fmt.Errorf("no view %q", message.ViewID))
+	}
+	if view.server == nil {
+		return withExit(exitUsage, errors.New("this view has no server to call, since the daemon drew it"))
 	}
 	if message.Method != "tools/call" && message.Method != "resources/read" {
 		return withExit(exitUsage, fmt.Errorf("a view may call tools/call or resources/read, not %q", message.Method))
