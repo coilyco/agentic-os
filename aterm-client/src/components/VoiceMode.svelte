@@ -11,6 +11,8 @@
   import { newSendId } from "../lib/compose";
   import { pinnedLine, replyKey } from "../lib/last-reply";
   import { app } from "../lib/app.svelte";
+  import { reading, unlockVoice } from "../lib/voice.svelte";
+  import { voiceModeSpeaker } from "../lib/voice-speaker";
   import type { HostConnection, Session } from "../lib/protocol";
 
   // Hands-free talk with the open seat on the Android app (COI-6045): the phone hears a
@@ -32,7 +34,7 @@
     ? new VoiceLoop(
         {
           listener,
-          speaker,
+          speaker: voiceModeSpeaker(speaker),
           replyKey: () => replyKey(session.id, session.lastReplyAt, pinnedLine(session.lastReply)),
           replyText: async () => {
             try {
@@ -78,6 +80,7 @@
   async function toggle(): Promise<void> {
     if (!loop) return;
     if (loop.running) return void (await loop.stop("Stopped."));
+    unlockVoice();
     clearInterval(beat);
     beat = setInterval(() => void loop.step(), 500);
     await loop.start();
@@ -89,6 +92,9 @@
     <button type="button" class="button quiet" aria-pressed={running} aria-label="Talk hands-free" use:tip={running ? "Stop talking hands-free" : "Talk hands-free"} onclick={toggle}>
       <Icon name={running ? "stop" : "mic"} filled={running} /><span>{running ? "Stop voice" : "Voice mode"}</span>
     </button>
+    {#if running && reading.key?.startsWith("voice:") && (reading.view.note || reading.view.used > 0)}
+      <span class="cost" role="status">{reading.view.used > 0 ? `${reading.view.used} characters used by ElevenLabs. ` : ""}{reading.view.note}</span>
+    {/if}
     {#if note && phase !== "starting"}<span class="note" class:stopped={phase === "stopped"} role="status">{note}</span>{/if}
   </div>
 {/if}
@@ -97,5 +103,6 @@
   .voice { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 2px 12px 0; }
   .button { gap: 6px; }
   .note { font-size: 13px; color: var(--muted-text, inherit); }
+  .cost { font-size: 13px; color: var(--muted-text, inherit); }
   .note.stopped { color: var(--danger-text); }
 </style>

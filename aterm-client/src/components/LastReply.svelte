@@ -11,6 +11,8 @@
   import type { HostConnection, Session } from "../lib/protocol";
   import InlineText from "./InlineText.svelte";
   import Markdown from "./Markdown.svelte";
+  import ReadAloudButton from "./ReadAloudButton.svelte";
+  import { speakable } from "../lib/read-aloud";
   import Vine from "./Vine.svelte";
 
   let { session, connection, hidden = false }: { session: Session; connection: HostConnection; hidden?: boolean } = $props();
@@ -83,6 +85,7 @@
     </header>
     <div class="body">
       {#if whole}
+        <ReadAloudButton id={`reply:${key}`} text={() => speakable(whole.text)} source="reply" subject="reply" />
         <!-- Focusable so a long reply scrolls by keyboard. -->
         <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
         <div class="text" tabindex="0" role="region" aria-label="Full text of the last reply"><Markdown source={whole.text} onlink={(href) => void follow(href)} at={session.lastReplyAt} /></div>
