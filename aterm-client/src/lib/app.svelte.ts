@@ -196,6 +196,8 @@ export const app = $state({
   logoHome: false,
   // The latest coordinator ping. Attention turns it into a chime and a notice.
   notify: null as Notify | null,
+  // A notify no system notice showed, so the page says it itself.
+  noticeToast: null as Notify | null,
   /** Pages seats put on her desk, by id. One marked waiting is a seat that needs her. */
   artifacts: {} as Record<string, SeatArtifact>,
   /** The page the reader has open, by id (COI-3330). Dropped with the host's pages. */

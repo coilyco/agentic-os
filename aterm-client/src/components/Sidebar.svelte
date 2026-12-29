@@ -364,7 +364,7 @@
     data-tip-side="right"
     use:tip={glowing.has(session.id) ? "" : `${icons ? `${session.identity} // ` : ""}${about(session, asking)}`}
   >
-    <SeatCard name={session.identity} {code} summary={summary(session, asking)} waiting={waiting(session, asking)}>
+    <SeatCard name={session.identity} {code} machine={others.groups.length ? hereLabel : ""} summary={summary(session, asking)} waiting={waiting(session, asking)}>
       {#snippet creature()}
         <span class="avatar">
           <Creature role={role.slug} color={role.color} size={icons || (narrow && !sheet) ? 36 : 28} />
@@ -707,7 +707,7 @@
   /* A phone has no sidebar, and half a screen of bark reads as a fault. */
   .sidebar[data-mode="narrow"] { background-image: none; }
   .sidebar[data-mode="icons"] { padding-top: calc(8px + var(--top-clear)); }
-  .sidebar[data-mode="icons"] :is(h2, .text, .row-vine, .waiting, .note-actions), .sidebar[data-mode="icons"] .seat :global(:is(.title, .summary)) { display: none; }
+  .sidebar[data-mode="icons"] :is(h2, .text, .row-vine, .waiting, .note-actions), .sidebar[data-mode="icons"] .seat :global(:is(.title, .summary, .machine)) { display: none; }
   .sidebar[data-mode="icons"] .seat :global(.card) { display: flex; flex: none; }
   .sidebar[data-mode="icons"] :is(.shrink, .rail-button) { align-self: center; flex: none; }
   .sidebar[data-mode="icons"] .shrink { margin: 0 auto 4px; }

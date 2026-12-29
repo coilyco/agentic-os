@@ -96,6 +96,7 @@
       "purpose": "Keep intake and the tracker true, and carry each decision to the Portfolio Director and each outward action to the human's own hands.",
       "identity": {"name": "Heron"},
       "seats": [
+        {"key": "claude", "harness": "claude", "name": "Heron", "tier": "frontier"},
         {"key": "goose", "harness": "goose", "name": "Heron"}
       ]
     },
@@ -107,6 +108,7 @@
       "identity": {"name": "Badger"},
       "opens_on": "terminal",
       "seats": [
+        {"key": "claude", "harness": "claude", "name": "Badger", "tier": "frontier"},
         {"key": "codex", "harness": "codex", "name": "Badger", "tier": "frontier"},
         {"key": "goose", "harness": "goose", "name": "Badger"}
       ]
