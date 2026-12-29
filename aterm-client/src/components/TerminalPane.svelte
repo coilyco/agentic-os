@@ -4,7 +4,7 @@
   import { onMount, tick, untrack } from "svelte";
   import Terminal from "./Terminal.svelte";
   import { startsWithBang, TERMINAL_HINT, trackLine } from "../lib/bang";
-  import { app, clearStaged, closeTerminal, colorOf, openTerminal } from "../lib/app.svelte";
+  import { app, clearStaged, closeTerminal, colorOf, openTerminal, unlockTerminal } from "../lib/app.svelte";
   import { clearsLine } from "../lib/staged";
   import type { Session } from "../lib/protocol";
   import { exitText, paneState, paneText, shouldOpen, terminalFor } from "../lib/terminals";
@@ -164,6 +164,9 @@
       {#if view.kind === "opening" || view.kind === "waiting"}<Vine seed={4113} shape="sprig" growing />{/if}
       {#if view.kind === "ready" || view.kind === "closed"}
         <button type="button" class="button primary" bind:this={primary} onclick={reopen}>Open terminal</button>
+      {:else if view.kind === "refused" && app.terminalUnlock[session.id] && app.connection?.passkey}
+        <button type="button" class="button primary" bind:this={primary} disabled={app.terminalUnlock[session.id] === "asking"} onclick={() => void unlockTerminal(session.id)}>Unlock with passkey</button>
+        {#if app.terminalUnlockNote[session.id]}<p class="th-empty__body" role="alert">{app.terminalUnlockNote[session.id]}</p>{/if}
       {:else if view.kind === "refused"}
         <button type="button" class="button primary" bind:this={primary} onclick={reopen}>Try again</button>
       {/if}

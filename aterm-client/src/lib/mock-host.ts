@@ -12,7 +12,7 @@ import { mediaRefusal } from "./media";
 import type { PreviewChannel } from "./link-preview";
 import { demoLinear, mockLinearChannel } from "../testing/mock-linear";
 import type { LinearChannel } from "./linear";
-import type { Ask, ContextReading, DeadSeat, DiscordChannel, HostConnection, FeedbackChannel, HostEvent, FileChannel, ImageChannel, LinkedSeat, MachineKindChannel, MediaChannel, PeerMessage, Session, TerminalChannel, TranscriptChannel } from "./protocol";
+import type { Ask, ContextReading, DeadSeat, DiscordChannel, HostConnection, FeedbackChannel, HostEvent, FileChannel, ImageChannel, LinkedSeat, MachineKindChannel, MediaChannel, PasskeyChannel, PeerMessage, Session, TerminalChannel, TranscriptChannel } from "./protocol";
 import type { TranscriptItem } from "./transcript";
 import type { MachineKind } from "./machine-kind";
 import { Refusal, typingNotice } from "./typing";
@@ -196,6 +196,9 @@ export class MockHost implements HostConnection {
     : undefined;
   readonly publishedReply = this.pageReply;
   readonly terminals?: TerminalChannel;
+  // The remote mode has a passkey that, once asserted, lets the next shell open.
+  private proven = false;
+  readonly passkey?: PasskeyChannel;
   readonly transcripts?: TranscriptChannel = mockTranscriptOn()
     ? {
         read: async (sessionId, options) => {
@@ -297,6 +300,7 @@ export class MockHost implements HostConnection {
     this.canReopen = withDead;
     this.canDismiss = withDead;
     if (withDead) this.dead = [{ name: "eng-platform-sturdy-imp-ox", ref: "5e1f0a2b", role: "eng-platform", identity: "Sturdy-Imp", seat: "claude", endedAt: Date.now() - 3 * 3600_000 - 300_000 }];
+    if (terminalMode === "remote") this.passkey = { enroll: async () => {}, assert: async () => void (this.proven = true) };
     if (terminalMode !== "off") this.terminals = { open: (label) => this.openShell(label), close: (id) => this.endShell(id, null) };
     for (const each of this.sessions) this.buffers.set(each.id, this.drawn(each.id) ?? (scripts[each.role] ?? []).join("\r\n") + PROMPT);
     this.timers.push(setTimeout(() => this.deliverScriptedMessage(), delayMs));
@@ -608,9 +612,9 @@ export class MockHost implements HostConnection {
           this.emit({ type: "terminal_refused", label, text: "The mock host has no login shell to start." });
           return;
         }
-        // The real daemon answers every remote device this, passkey or not (COI-2488).
-        if (this.terminalMode === "remote") {
-          this.emit({ type: "terminal_refused", label, text: terminalRefusal("remote_terminal", undefined) });
+        // The real daemon wants a fresh passkey assertion from a remote one (COI-6224).
+        if (this.terminalMode === "remote" && !this.proven) {
+          this.emit({ type: "terminal_refused", label, text: terminalRefusal("remote_terminal", undefined), unlock: true });
           return;
         }
         const id = `terminal-${++this.nextShell}`;

@@ -624,7 +624,7 @@ export function launchRefusal(code: number | undefined, error: string | undefine
 
 /** What a person reads when the daemon refuses to open a terminal. */
 export function terminalRefusal(reason: unknown, error: string | undefined): string {
-  if (reason === "remote_terminal") return "This device cannot open a terminal on the host yet. Open one from the host's own browser.";
+  if (reason === "remote_terminal") return "A terminal on the host needs this device's passkey first.";
   return error ?? "The host would not open a terminal.";
 }
 
@@ -2353,7 +2353,7 @@ export class DaemonHost implements HostConnection {
         const seat = frame.id ? this.pendingOpens.get(frame.id) : undefined;
         if (seat !== undefined && frame.id) {
           this.pendingOpens.delete(frame.id);
-          this.emit({ type: "terminal_refused", label: seat, text: refused ? typingNotice(refused) : terminalRefusal(frame.reason, frame.error) });
+          this.emit({ type: "terminal_refused", label: seat, text: refused ? typingNotice(refused) : terminalRefusal(frame.reason, frame.error), ...(frame.reason === "remote_terminal" ? { unlock: true as const } : {}) });
           return;
         }
         if (role !== undefined && frame.id) {
