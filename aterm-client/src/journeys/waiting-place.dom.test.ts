@@ -77,7 +77,9 @@ it("keeps a ping after a reload until it is cleared, and a row opens its seat an
   bed.mock.push(ping("n1"));
   bed.mock.push(ping("n2", { session: SEATS.turtle.id, role: "sysadmin-senior", identity: "Turtle-Ox", title: "Deploy held", body: "Needs a yes" }));
   await until(() => count(overview) === "2", "both pings");
-  expect(JSON.parse(localStorage.getItem("aterm.notices.v1") ?? "[]")).toHaveLength(2);
+  const stored = JSON.parse(localStorage.getItem("aterm.notices.v1") ?? "[]") as { host?: string }[];
+  expect(stored).toHaveLength(2);
+  expect(stored.every((each) => !!each.host), "each ping names the machine it came from").toBe(true);
 
   await bed.reload();
   await bed.pickHost();
@@ -97,4 +99,17 @@ it("shows the count on the pill inside a seat, from the same list", async () => 
   await until(() => document.querySelector("button.needs .count")?.textContent === "1", "the pill to say 1");
   bed.mock.push(ask("ask-1", SEATS.turtle.id, "Restart the daemon now?"));
   await until(() => document.querySelector("button.needs .count")?.textContent === "2", "the pill to say 2");
+}, 30_000);
+
+it("gives every row an Open seat button that goes to the seat, a page ping's too (COI-6385)", async () => {
+  const overview = await toOverview("phone", [SEATS.beetle.id]);
+  await until(() => listed(overview).length > 0, "the pinned seat");
+  bed.mock.push(ping("n1", { page: `pg_${"a".repeat(20)}` }));
+  await until(() => count(overview) === "1", "the ping");
+  const row = card(overview).querySelector("li")!;
+  expect(within(row).getAllByRole("button").map((each) => each.textContent?.trim())).toContain("Open seat");
+  fireEvent.click(within(row).getByRole("button", { name: `Open ${SEATS.griffin.name}'s seat` }));
+  const { app } = await import("../lib/app.svelte");
+  await until(() => app.selectedSession === SEATS.griffin.id, "the seat on screen");
+  expect(JSON.parse(localStorage.getItem("aterm.notices.v1") ?? "[]"), "a page ping stays until its page is opened").toHaveLength(1);
 }, 30_000);

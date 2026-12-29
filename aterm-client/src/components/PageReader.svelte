@@ -5,7 +5,7 @@
   import { tip } from "../lib/tip";
   import { backCloses } from "../lib/back.svelte";
   import { tick } from "svelte";
-  import { app, closePage, keptPageAddress, showHost, unlockAgain } from "../lib/app.svelte";
+  import { app, closePage, keptPageAddress, openByPerson, showHost, unlockAgain } from "../lib/app.svelte";
   import { fromText, PAGE_SANDBOX, pageDocument, pageRows } from "../lib/artifact-pages";
   import { bridgedDocument, PageBridge, PageStoreRefused } from "../lib/page-bridge";
   import { openExternal } from "../lib/open-external";
@@ -120,6 +120,12 @@
     if (y > 0) frame?.contentWindow?.postMessage({ treehouse: "scroll-to", y }, "*");
   }
 
+  // The page is gone from `page` once closed, so the seat is read first.
+  function openPublisher(session: string): void {
+    closePage();
+    openByPerson(session);
+  }
+
   function keys(event: KeyboardEvent): void {
     if (event.key !== "Tab" || !dialog) return;
     // The page behind stays out of the tab order while this is open.
@@ -149,6 +155,8 @@
         {#if row}<p class="from">{fromText(row)}</p>{/if}
       </div>
       {#if row?.waiting}<span class="chip">Waiting</span>{/if}
+      <!-- The seat that published it, one tap away, on the machine that keeps the page (COI-6385). -->
+      {#if page && row && !row.seatEnded}<button type="button" class="button" aria-label={`Open ${row.from}'s seat`} onclick={() => openPublisher(page.session)}>Open seat</button>{/if}
       {#if row}<PageMenu {address} title={row.title} onfail={(message, address) => (menuFailed = { message, address })} />{/if}
     </header>
     <PageLinks {frame} onfail={(message, address) => (menuFailed = { message, address })} />

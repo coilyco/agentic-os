@@ -63,9 +63,9 @@ it("a waiting page leads the overview, and it opens as its source in a script-on
   expect(doc).toContain("connect-src 'none'");
 });
 
-it("Open on claude.ai is a secondary link to the real address, beside only Back and More", async () => {
+it("Open on claude.ai is a secondary link to the real address, beside Back, Open seat and More", async () => {
   const open = await openDesk();
-  expect(within(open).getAllByRole("button").map((button) => button.getAttribute("aria-label"))).toEqual(["Back", "More"]);
+  expect(within(open).getAllByRole("button").map((button) => button.getAttribute("aria-label"))).toEqual(["Back", expect.stringMatching(/^Open .+'s seat$/), "More"]);
   expect(within(open).getByRole("link", { name: "Open on claude.ai" }).getAttribute("href")).toBe("https://claude.ai/artifact/desk-1");
 });
 

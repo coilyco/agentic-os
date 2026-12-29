@@ -1168,7 +1168,7 @@ function attach(host: Host, connection: HostConnection): void {
       app.notify = event.notify;
       // A notify is sent once and the slot holds the latest, so keep it until opened or
       // cleared (COI-6385). A ping from the seat on screen is read there, so not kept.
-      if (event.notify.page || openSeat() !== event.notify.session) recordNotice(event.notify);
+      if (event.notify.page || openSeat() !== event.notify.session) recordNotice(event.notify, host.id);
     }
     else if (event.type === "input_refused") app.inputNotice = event.text;
     else if (event.type === "input_locked") app.inputLockedAt[event.session] = Date.now();

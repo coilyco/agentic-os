@@ -105,3 +105,12 @@ it("opens the page a daemon's own address names, with nothing to tap", async () 
   await until(() => screen.queryByRole("dialog", { name: "Balance calls" }), "the reader to open by itself");
   expect(window.location.search, "the address no longer names it").toBe("");
 });
+
+it("opens the seat that published the page from the reader, in one tap (COI-6385)", async () => {
+  await onAHost(kept);
+  const reader = await reading(PAGE, "Balance calls");
+  fireEvent.click(within(reader).getByRole("button", { name: `Open ${SEATS.imp.name}'s seat` }));
+  await until(() => !screen.queryByRole("dialog", { name: "Balance calls" }), "the reader to close");
+  const { app } = await import("../lib/app.svelte");
+  await until(() => app.selectedSession === SEATS.imp.id, "the publishing seat on screen");
+});

@@ -23,6 +23,7 @@ describe("seat selection", () => {
       "components/AlsoWaiting.svelte", // a tapped name on a question's sheet
       "components/AskNotice.svelte", // the tapped Open button on a question's notice
       "components/Overview.svelte",
+      "components/PageReader.svelte", // a tapped Open seat beside a page's title
       "components/RelayNotice.svelte",
       "components/SeatSearch.svelte", // a tapped result in the every-seat search
       "components/SeatToast.svelte",

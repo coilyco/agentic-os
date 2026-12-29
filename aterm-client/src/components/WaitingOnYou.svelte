@@ -38,7 +38,11 @@
               <span class="what">{item.what}</span>
             </span>
           </button>
-          {#if item.clear}<button type="button" class="clear" aria-label={`Clear the note from ${item.identity}`} onclick={item.clear}><Icon name="close" /></button>{/if}
+          <!-- One tap to the seat, whatever the row itself opens (COI-6385). -->
+          <span class="side">
+            <button type="button" class="seat" aria-label={`Open ${item.identity}'s seat`} onclick={item.openSeat}>Open seat</button>
+            {#if item.clear}<button type="button" class="clear" aria-label={`Clear the note from ${item.identity}`} onclick={item.clear}><Icon name="close" /></button>{/if}
+          </span>
         </li>
       {/each}
     </ul>
@@ -56,14 +60,18 @@
   .n { margin-left: 4px; font-weight: 400; }
   .empty { margin: 0 4px; font-size: 14px; color: var(--muted); }
   ul { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; }
-  .row { display: flex; align-items: stretch; min-width: 0; border-radius: 10px; border: 1px solid var(--warn-line); background: var(--warn-fill); box-shadow: inset 0 0 0 1px var(--warn); }
+  .row { display: flex; flex-wrap: wrap; align-items: stretch; min-width: 0; border-radius: 10px; border: 1px solid var(--warn-line); background: var(--warn-fill); box-shadow: inset 0 0 0 1px var(--warn); }
   .row:has(.open:hover) { border-color: var(--brand); }
-  .open { flex: 1; min-width: 0; min-height: 52px; display: flex; align-items: center; gap: 10px; padding: 8px 12px; border: none; border-radius: 9px; background: transparent; color: var(--text); text-align: left; font: inherit; }
+  .open { flex: 1 1 200px; min-width: 0; min-height: 52px; display: flex; align-items: center; gap: 10px; padding: 8px 12px; border: none; border-radius: 9px; background: transparent; color: var(--text); text-align: left; font: inherit; }
   .open:focus-visible, .clear:focus-visible, .tool:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
   .text { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
   .name { display: flex; align-items: baseline; gap: 8px; font-weight: 600; font-size: 16px; }
   .when { flex: none; font-weight: 400; font-size: 12px; color: var(--muted); }
   .what { font-size: 13px; color: var(--warn-text); overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
+  .side { flex: none; margin-left: auto; display: flex; align-items: center; gap: 2px; padding-right: 4px; }
+  .seat { flex: none; min-height: 44px; padding: 0 10px; border: none; border-radius: 9px; background: transparent; color: var(--brand); font: 600 13px/1 var(--font-body); text-decoration: underline; }
+  .seat:hover { background: var(--hover); }
+  .seat:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
   .clear { flex: none; width: 44px; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; padding: 0; border: none; border-radius: 9px; background: transparent; color: var(--muted); }
   .clear:hover { background: var(--hover); color: var(--text); }
   .tool { align-self: flex-start; min-height: 44px; padding: 0 8px; border: none; border-radius: 8px; background: transparent; color: var(--text-soft); font: inherit; font-size: 13px; text-decoration: underline; }

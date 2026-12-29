@@ -17,6 +17,8 @@ export interface WaitingItem {
   /** When a note arrived. Others have no time worth showing. */
   at: number | null;
   open: () => void;
+  /** The seat it came from, whatever `open` goes to (COI-6385). */
+  openSeat: () => void;
   /** Present on a note only: the others leave when what they wait for is answered. */
   clear?: () => void;
 }
@@ -29,34 +31,38 @@ export function waitingItems(now: number): WaitingItem[] {
   const items: WaitingItem[] = [];
   for (const note of notices.list) {
     const text = note.body ? `${note.title}: ${note.body}` : note.title;
+    // The machine it came from, so a ping opens its seat there when attached elsewhere.
+    const there = note.host && note.host !== app.attachedHostId ? app.hosts.find((host) => host.id === note.host) : undefined;
+    const toSeat = () => (there ? openSeatOn(there, note.session) : openSeatFromNotification(note.session));
     items.push({
       key: `notice:${note.id}`, kind: "notice", role: note.role, identity: note.identity || note.session, what: text, at: note.at,
       open: () => {
         clearNotice(note.id);
         if (note.page) openPageFromNotification(note.page);
-        else openSeatFromNotification(note.session);
+        else toSeat();
       },
+      openSeat: toSeat,
       clear: () => clearNotice(note.id),
     });
   }
   for (const ask of Object.values(app.asks)) {
     const asker = seat(ask.session);
-    if (asker) items.push({ key: `ask:${ask.id}`, kind: "ask", role: asker.role, identity: asker.identity, what: (ask.question || ask.header).trim(), at: null, open: () => goToAsk(ask) });
+    if (asker) items.push({ key: `ask:${ask.id}`, kind: "ask", role: asker.role, identity: asker.identity, what: (ask.question || ask.header).trim(), at: null, open: () => goToAsk(ask), openSeat: () => openByPerson(ask.session) });
   }
   for (const page of Object.values(app.artifacts)) {
     const owner = seat(page.session);
-    if (page.waiting && !page.seatEnded && owner) items.push({ key: `page:${page.id}`, kind: "page", role: owner.role, identity: owner.identity, what: page.title, at: null, open: () => openPage(page.id) });
+    if (page.waiting && !page.seatEnded && owner) items.push({ key: `page:${page.id}`, kind: "page", role: owner.role, identity: owner.identity, what: page.title, at: null, open: () => openPage(page.id), openSeat: () => openByPerson(page.session) });
   }
   for (const page of app.openedPages) {
     const owner = seat(page.sessionId);
-    if (owner) items.push({ key: `opened:${page.id}`, kind: "opened", role: owner.role, identity: owner.identity, what: "Opened a page", at: null, open: () => showPage(page.id) });
+    if (owner) items.push({ key: `opened:${page.id}`, kind: "opened", role: owner.role, identity: owner.identity, what: "Opened a page", at: null, open: () => showPage(page.id), openSeat: () => openByPerson(page.sessionId) });
   }
   for (const each of app.sessions) {
-    if (stalledAtStart(each, now)) items.push({ key: `seat:${each.id}`, kind: "seat", role: each.role, identity: each.identity, what: stalledText(each), at: null, open: () => openByPerson(each.id) });
+    if (stalledAtStart(each, now)) items.push({ key: `seat:${each.id}`, kind: "seat", role: each.role, identity: each.identity, what: stalledText(each), at: null, open: () => openByPerson(each.id), openSeat: () => openByPerson(each.id) });
   }
   for (const group of remote) {
     for (const each of group.sessions.filter(atPrompt)) {
-      items.push({ key: `seat:${group.host.id}:${each.id}`, kind: "seat", role: each.role, identity: each.identity, what: `Waiting on a prompt, on ${group.label}`, at: null, open: () => openSeatOn(group.host, each.id) });
+      items.push({ key: `seat:${group.host.id}:${each.id}`, kind: "seat", role: each.role, identity: each.identity, what: `Waiting on a prompt, on ${group.label}`, at: null, open: () => openSeatOn(group.host, each.id), openSeat: () => openSeatOn(group.host, each.id) });
     }
   }
   return items;
