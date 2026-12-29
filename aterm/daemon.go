@@ -234,7 +234,10 @@ type daemon struct {
 	// loopbackUnlock makes a browser on this host unlock before it types. COI-3569.
 	loopbackUnlock bool
 	// pushMu orders roster pushes, so a delta never overtakes the one before it.
-	pushMu     sync.Mutex
+	pushMu sync.Mutex
+	// noticeMu makes a notice's keep and fanout one step, and a subscriber's register and
+	// unseen snapshot one step, so a notice is live or replayed, never both.
+	noticeMu   sync.Mutex
 	conns      int
 	lastActive time.Time
 	processes  func() ([]processEntry, error)
@@ -1446,9 +1449,12 @@ func (d *daemon) handle(cl *client, message frame) error {
 		if message.Delta {
 			cl.remember(views, terminals, dead)
 		}
+		d.noticeMu.Lock()
 		d.mu.Lock()
 		d.subscribers[cl.c] = cl
 		d.mu.Unlock()
+		missed := d.notifyLog.unseen()
+		d.noticeMu.Unlock()
 		err := cl.c.write(frame{Type: "sessions", ID: message.ID, Channel: "sessions", Sessions: views, Terminals: terminals, Dead: dead})
 		d.pushMu.Unlock()
 		if err != nil {
@@ -1458,7 +1464,7 @@ func (d *daemon) handle(cl *client, message frame) error {
 		if err := cl.c.write(frame{Type: "pins", Pins: &pins}); err != nil {
 			return err
 		}
-		if err := d.replayNotices(cl); err != nil {
+		if err := d.replayNotices(cl, missed); err != nil {
 			return err
 		}
 		if err := d.replayWidgets(cl.c); err != nil {

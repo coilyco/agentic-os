@@ -158,10 +158,20 @@ func (d *daemon) noticeSeenFrame(cl *client, message frame) error {
 	return cl.c.write(frame{Type: "notice_seen", ID: message.ID, Unseen: unseen})
 }
 
+// keepAndShowNotice keeps a notice and offers it to attached clients under noticeMu, so
+// a client subscribing meanwhile gets it from its replay or from here, never both.
+func (d *daemon) keepAndShowNotice(event notifyEvent) error {
+	d.noticeMu.Lock()
+	defer d.noticeMu.Unlock()
+	err := d.notifyLog.add(event)
+	d.broadcast(frame{Type: "notify", Notify: &event})
+	return err
+}
+
 // replayNotices sends a new subscriber every unseen notice, oldest first. The replay
 // flag tells it to skip the chime and the system notice it showed when the ping was live.
-func (d *daemon) replayNotices(cl *client) error {
-	for _, event := range d.notifyLog.unseen() {
+func (d *daemon) replayNotices(cl *client, unseen []notifyEvent) error {
+	for _, event := range unseen {
 		if err := cl.c.write(frame{Type: "notify", Notify: &event, Replay: true}); err != nil {
 			return err
 		}

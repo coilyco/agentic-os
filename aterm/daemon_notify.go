@@ -76,10 +76,9 @@ func (d *daemon) pingOutcome(sender *ptySession, title, body, page string) (noti
 		Title: title, Body: body, At: time.Now().UTC().Format(time.RFC3339), Page: page,
 	}
 	delivered := d.subscriberCount()
-	if err := d.notifyLog.add(event); err != nil {
+	if err := d.keepAndShowNotice(event); err != nil {
 		d.logf("notify %s was not kept: %v", event.ID, err)
 	}
-	d.broadcast(frame{Type: "notify", Notify: &event})
 	tag := "aterm-" + event.Session
 	if page != "" {
 		tag = "treehouse-page-" + page
