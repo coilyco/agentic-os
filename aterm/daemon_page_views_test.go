@@ -46,6 +46,17 @@ func TestAPublishedPageShowsZeroViewsThenOneAfterAPersonOpensIt(t *testing.T) {
 	}
 }
 
+func TestAPageListLineNamesItsSeatAndDaemonWhenTheHostDoes(t *testing.T) {
+	views := 2
+	full := pageListLine(pageItem{Page: "pg_a", Updated: "u", Title: "T", Pinned: true, Seat: "eng-platform-x", Daemon: "dmn_abc", Views: &views, LastViewed: "never"})
+	if want := "pg_a  u  T  pinned  seat=eng-platform-x  daemon=dmn_abc  views=2 last_viewed=never"; full != want {
+		t.Fatalf("list line = %q, want %q", full, want)
+	}
+	if line := pageListLine(pageItem{Page: "pg_a", Updated: "u", Title: "T"}); line != "pg_a  u  T" {
+		t.Fatalf("an older page lists no seat or daemon: %q", line)
+	}
+}
+
 func TestOpeningAPageAgainWithinAMinuteIsOneView(t *testing.T) {
 	d, _ := wsDaemon(t)
 	d.artifactDir = filepath.Join(t.TempDir(), "artifacts")
