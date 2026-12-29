@@ -9,10 +9,13 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
 	"github.com/urfave/cli/v3"
+
+	"github.com/coilyco/agentic-os/aos-cli/roles"
 )
 
 func TestLoadHarnessLaunchProfilesUsesRoleAgents(t *testing.T) {
@@ -32,6 +35,30 @@ roles:
 	}
 	if document.DefaultAgents["director"] != "claude" {
 		t.Fatalf("default agent was not decoded: %+v", document.DefaultAgents)
+	}
+}
+
+// treehouse drops a profile default that the roster does not list and launches the
+// roster's first seat instead, which was codex on a host with no codex (COI-6384).
+func TestEveryLaunchDefaultIsASeatTheRosterLists(t *testing.T) {
+	profiles, err := loadConfiguredHarnessLaunchProfiles()
+	if err != nil {
+		t.Fatal(err)
+	}
+	listed, err := roles.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	seats := map[string][]string{}
+	for _, role := range listed.Roles {
+		for _, seat := range role.Seats {
+			seats[role.Slug] = append(seats[role.Slug], seat.Harness)
+		}
+	}
+	for role, agent := range profiles.DefaultAgents {
+		if have, ok := seats[role]; ok && !slices.Contains(have, agent) {
+			t.Errorf("role %s launches on %s by default, but roles.json lists only %v", role, agent, have)
+		}
 	}
 }
 
