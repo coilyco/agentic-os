@@ -592,6 +592,7 @@ func (d *daemon) startTreehouse(ctx context.Context, o treehouseOptions) {
 		link.settings = newSettingsReader(dir)
 	}
 	users.brokerEvent = link.emit
+	users.brokerState = link.eventState
 	users.brokerEnroll = link.emitEnroll
 	if len(o.RemoteSeats) > 0 {
 		link.remote = &remoteMCP{d: d, verify: users.brokered.verifier.checkMCP, seats: o.RemoteSeats}

@@ -317,11 +317,15 @@ func askerName(ask choiceAsk) string {
 
 // pushWaiting sends to every subscription without blocking, page open or not,
 // since a sleeping phone's socket looks live. docs/aterm-daemon.md
-func (u *localUsers) pushWaiting(payload pushPayload) {
+func (u *localUsers) pushWaiting(payload pushPayload) pushLeg {
 	if !u.push.enabled() {
-		return
+		return pushLeg{State: pushDisabled}
 	}
-	u.pushFanOut(payload, nil)
+	settled := make(chan pushCount, 1)
+	if !u.pushFanOut(payload, func(accepted, tried int) { settled <- pushCount{Accepted: accepted, Tried: tried} }) {
+		return pushLeg{State: pushNoSubscriptions}
+	}
+	return pushLeg{State: pushSending, Settled: settled}
 }
 
 // pushFanOut sends to every subscription in the background and hands done the count

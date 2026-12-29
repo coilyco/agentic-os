@@ -323,10 +323,15 @@ func newMCPServer(backend mcpBackend) *mcp.Server {
 		Name: "notify_kai",
 		Description: "Ping Kai on her Treehouse client: a chime and a desktop notification, and a push on her phone " +
 			"when the app is closed. Only a coordinator seat may call it, and any other is refused. Use it " +
-			"for a real decision or a result that needs her, never for routine status, progress, or a step " +
+			"for a real decision or a result that needs her, or the answer to a question of hers that fits a " +
+			"title and body (a URL, a path, a short fact), never for routine status, progress, or a step " +
 			"that finished. One per ten seconds per seat. Tapping it opens your seat, or the page `page` names, " +
 			"which is how another seat's page reaches the owner. Your own new page pings by itself. Give a `title` of at " +
-			"most 60 characters and a `body` of at most 140. Returns the notify id and how many clients were offered it.",
+			"most 60 characters and a `body` of at most 140, both with content. Returns the notify id and three legs. " +
+			"`offered` is the attached clients that were sent it, and says nothing of display. `broker` is sent " +
+			"(handed to the broker link, which sends no receipt), no_link, unsupported, or off. `push` is the daemon's " +
+			"Web Push: disabled, no_subscriptions, pending, or settled with how many subscriptions it tried and the " +
+			"push services accepted. Report only what those say, never that Kai saw it.",
 	}, func(_ context.Context, _ *mcp.CallToolRequest, input notifyKaiInput) (*mcp.CallToolResult, any, error) {
 		result, err := backend.notify(input.Title, input.Body, input.Page)
 		if err != nil {
