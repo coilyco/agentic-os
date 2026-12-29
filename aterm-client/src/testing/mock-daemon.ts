@@ -130,6 +130,11 @@ export interface Mock {
   setLastReply(session: string, reply: { text: string; ageSeconds?: number; truncated?: boolean }): void;
   /** Send one daemon frame to every client, as the daemon would push it. */
   push(frame: Record<string, unknown>): void;
+  /** A notify the daemon keeps until a client marks it seen, sent live to whoever is
+   * attached. Needs `noticeLog`. */
+  keepNotice(notify: Record<string, unknown>): void;
+  /** The `notify_id` of every `notice_seen` heard, in order. */
+  noticesSeen: string[];
   /** A seat's agent loads a page, which every later `browser_state` for it carries. */
   loadPage(session: string, page: { url: string; title?: string; cloudflareCheck?: boolean }): void;
   /** The seat's agent acts on its page. Refused while a person holds control, as the
@@ -291,13 +296,17 @@ export interface MockRepo {
   files: Record<string, string>;
 }
 
-export type MockOptions = { passkey?: boolean; autoResume?: boolean; dismissals?: boolean; notes?: boolean; secrets?: boolean; sessions?: SessionSpec[]; port?: number; lock?: boolean; images?: boolean; files?: number; fileBudget?: number; thumbs?: boolean; feedback?: boolean; version?: string; transcript?: boolean; seatFiles?: boolean; transcriptSearch?: boolean; transcriptSearchAll?: boolean; media?: boolean; artifacts?: boolean; pageStore?: boolean; publishedReply?: boolean; noPublisher?: boolean; offsets?: boolean; webPush?: boolean; launchDelayMs?: number; pinnedRoles?: string[]; pins?: boolean; deadSeats?: number; approvals?: boolean; noBrowser?: boolean; browserClose?: boolean; compose?: boolean; inputId?: boolean; links?: MockLinks; linear?: MockLinear; linked?: { name: string; host: string; role: string; identity: string; seat: string; state?: string }[]; daemonId?: string; node?: string; contained?: boolean; previews?: MockPreviews; channels?: { id: string; name: string; server: string; url: string }[]; hints?: { commands: { name: string; arg?: "mcp-server"; summary?: string }[]; servers: string[] } };
+export type MockOptions = { noticeLog?: boolean; passkey?: boolean; autoResume?: boolean; dismissals?: boolean; notes?: boolean; secrets?: boolean; sessions?: SessionSpec[]; port?: number; lock?: boolean; images?: boolean; files?: number; fileBudget?: number; thumbs?: boolean; feedback?: boolean; version?: string; transcript?: boolean; seatFiles?: boolean; transcriptSearch?: boolean; transcriptSearchAll?: boolean; media?: boolean; artifacts?: boolean; pageStore?: boolean; publishedReply?: boolean; noPublisher?: boolean; offsets?: boolean; webPush?: boolean; launchDelayMs?: number; pinnedRoles?: string[]; pins?: boolean; deadSeats?: number; approvals?: boolean; noBrowser?: boolean; browserClose?: boolean; compose?: boolean; inputId?: boolean; links?: MockLinks; linear?: MockLinear; linked?: { name: string; host: string; role: string; identity: string; seat: string; state?: string }[]; daemonId?: string; node?: string; contained?: boolean; previews?: MockPreviews; channels?: { id: string; name: string; server: string; url: string }[]; hints?: { commands: { name: string; arg?: "mcp-server"; summary?: string }[]; servers: string[] } };
 export async function startMock(options: MockOptions = {}): Promise<Mock> {
   const roster = JSON.parse(readFileSync(ROSTER, "utf8")) as { roles: { slug: string; pinned_by_default?: boolean }[] };
   // Roles the roster marks pinned by default, as a daemon with the attribute would.
   for (const role of roster.roles) if (options.pinnedRoles?.includes(role.slug)) role.pinned_by_default = true;
   // A daemon with no browser to stream does not list the feature.
-  const served = () => (options.noBrowser ? FEATURES.filter((feature) => feature !== "browser") : options.browserClose ? [...FEATURES, "browser-close"] : FEATURES);
+  const base = () => (options.noBrowser ? FEATURES.filter((feature) => feature !== "browser") : options.browserClose ? [...FEATURES, "browser-close"] : FEATURES);
+  const served = () => (options.noticeLog ? [...base(), "notify_replay"] : base());
+  // A daemon with the notice log keeps each notify until a client marks it seen.
+  const noticeLog: { frame: Record<string, unknown>; id: string; seen: boolean }[] = [];
+  const unseenNotices = () => noticeLog.filter((each) => !each.seen).map((each) => each.frame);
   const live = new Map<string, Live>();
   const typedBy = new Map<string, string[]>();
   const inputIdsHeard: (string | undefined)[] = [];
@@ -342,7 +351,7 @@ export async function startMock(options: MockOptions = {}): Promise<Mock> {
     return entry;
   };
   const storeFeatures = () => [...(options.artifacts ? ["artifacts"] : []), ...(options.pageStore ? ["page-store", "page-reply"] : []), ...(options.publishedReply ? ["published-reply"] : [])];
-  const mock = { autoResumes: [] as { session: string; on: boolean }[], answers: [] as Mock["answers"], launches: [] as Mock["launches"], closes: [] as string[], forced: [] as string[], reopens: [] as string[], reloads: [] as string[], noticeDismissals: [] as Mock["noticeDismissals"], approvalAnswers: [] as Mock["approvalAnswers"], browserCalls: [] as Mock["browserCalls"], pushCalls: [] as Mock["pushCalls"], resumes: [] as string[], enrollCodes: [] as string[], uploads: [] as Mock["uploads"], fileUploads: [] as Mock["fileUploads"], fileAborts: [] as string[], thumbReads: [] as Mock["thumbReads"], feedbacks: [] as Mock["feedbacks"], feedbackFrames: [] as string[], mediaReads: [] as Mock["mediaReads"], transcriptCalls: [] as Mock["transcriptCalls"], previewCalls: [] as string[], pageFinds: [] as string[], linkCalls: [] as Mock["linkCalls"], linearCalls: [] as Mock["linearCalls"], searchCalls: [] as Mock["searchCalls"], attachCalls: [] as Mock["attachCalls"], publishedReplies: [] as { page: string; body: string }[], publishedMisses: [] as string[] };
+  const mock = { autoResumes: [] as { session: string; on: boolean }[], answers: [] as Mock["answers"], launches: [] as Mock["launches"], closes: [] as string[], forced: [] as string[], reopens: [] as string[], reloads: [] as string[], noticeDismissals: [] as Mock["noticeDismissals"], approvalAnswers: [] as Mock["approvalAnswers"], browserCalls: [] as Mock["browserCalls"], pushCalls: [] as Mock["pushCalls"], resumes: [] as string[], enrollCodes: [] as string[], uploads: [] as Mock["uploads"], fileUploads: [] as Mock["fileUploads"], fileAborts: [] as string[], thumbReads: [] as Mock["thumbReads"], feedbacks: [] as Mock["feedbacks"], feedbackFrames: [] as string[], mediaReads: [] as Mock["mediaReads"], transcriptCalls: [] as Mock["transcriptCalls"], previewCalls: [] as string[], pageFinds: [] as string[], linkCalls: [] as Mock["linkCalls"], linearCalls: [] as Mock["linearCalls"], searchCalls: [] as Mock["searchCalls"], attachCalls: [] as Mock["attachCalls"], publishedReplies: [] as { page: string; body: string }[], publishedMisses: [] as string[], noticesSeen: [] as string[] };
   const shared = new Map<string, { session: string; name: string; mime: string; kind: string; bytes: Buffer; at: number; unreadable?: boolean }>();
   const mediaFrame = (id: string) => {
     const file = shared.get(id)!;
@@ -543,6 +552,7 @@ export async function startMock(options: MockOptions = {}): Promise<Mock> {
           if (frame.channel === "sessions" && options.pins) send(socket, pinsFrame());
           if (frame.channel === "sessions" && options.dismissals) send(socket, dismissalsFrame());
           if (frame.channel === "sessions" && options.notes) send(socket, notesFrame());
+          if (frame.channel === "sessions" && options.noticeLog) for (const note of unseenNotices()) send(socket, { type: "notify", notify: note, replay: true });
           if (frame.channel === "sessions" && options.secrets) for (const row of secretRows.values()) send(socket, { type: "secret_ask", secret_ask: row });
           if (frame.channel === "media") for (const id of shared.keys()) send(socket, mediaFrame(id));
           if (frame.channel === "views") for (const page of artifactFrames.values()) send(socket, page);
@@ -918,6 +928,14 @@ export async function startMock(options: MockOptions = {}): Promise<Mock> {
           broadcast({ type: "secret_settled", ask_id: frame.ask_id });
           return;
         }
+        case "notice_seen": {
+          const kept = noticeLog.find((each) => each.id === frame.notify_id);
+          if (kept) kept.seen = true;
+          mock.noticesSeen.push(String(frame.notify_id));
+          send(socket, { type: "notice_seen", id: frame.id, unseen: unseenNotices() });
+          if (kept) for (const other of clients) if (other !== socket) send(other, { type: "notice_seen", unseen: unseenNotices() });
+          return;
+        }
         case "note_dismiss": {
           if (!unlocked.has(socket)) return void send(socket, { type: "error", id: frame.id, error: "unlock this device before it dismisses a note", reason: "passkey_required" });
           const at = noteRows.findIndex((each) => each.id === frame.note_id);
@@ -1110,6 +1128,11 @@ export async function startMock(options: MockOptions = {}): Promise<Mock> {
       broadcast(sessionsFrame());
     },
     push: broadcast,
+    keepNotice: (notify) => {
+      noticeLog.push({ frame: notify, id: String(notify.id), seen: false });
+      broadcast({ type: "notify", notify });
+    },
+    noticesSeen: mock.noticesSeen,
     loadPage(session, page) {
       closedPages.delete(session);
       pages.set(session, { holder: pages.get(session)?.holder ?? null, ...page });

@@ -23,6 +23,8 @@ The official plugin's Mac half posts through `NSUserNotificationCenter`, drops t
 
 A `notify` frame is sent once and the daemon keeps no copy, so a ping lives in three places: the system's own notification list (Notification Center, the Android shade, the browser's push tray), `app.notify` which holds only the latest, and, since COI-6385, the per-device list in `aterm.notices.v1` that the Seats page shows under Waiting on you. A client not attached at that moment holds nothing, and the system list is then the only copy.
 
+A daemon that lists `notify_replay` (COI-6389) keeps each ping with a `session` for 7 days, newest 50, and sends every unseen one again, oldest first, as `notify` with `replay: true` when a client subscribes. The client lists a replay and makes no sound or banner. Opening or clearing a kept note sends `notice_seen` with `notify_id`, the daemon marks it seen for every device and answers `unseen`, and other attached clients get the same frame with no id, which empties their lists. A note put away while that daemon is out of reach waits in `aterm.notices-seen.v1` and is sent when it attaches, so a replay never lists it again.
+
 ## Not verified
 
 * The Mac app showing a banner, and a click opening its seat. The commands compile and their parsing is tested, and nothing has posted on a real desktop. An ad-hoc build resets macOS privacy grants (COI-3477).
