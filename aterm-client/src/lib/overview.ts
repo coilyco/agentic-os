@@ -1,5 +1,5 @@
 // The seat overview: seats sorted by what they want of Kai, not by role.
-// Pinned, then needs you, then working, then done. The host is a label, never a group.
+// Pinned, then waiting, then working, then done. The host is a label, never a group.
 import { stalledAtStart } from "./age";
 import type { Session } from "./protocol";
 
@@ -8,7 +8,7 @@ export type StateKey = "needs" | "working" | "done";
 
 export type GroupKey = "pinned" | StateKey;
 
-export const GROUP_TITLES: Record<GroupKey, string> = { pinned: "Pinned", needs: "Needs you", working: "Working", done: "Done" };
+export const GROUP_TITLES: Record<GroupKey, string> = { pinned: "Pinned", needs: "Waiting", working: "Working", done: "Done" };
 
 export interface SeatGroup {
   key: GroupKey;

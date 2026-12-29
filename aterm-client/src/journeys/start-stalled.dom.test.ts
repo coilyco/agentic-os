@@ -27,7 +27,7 @@ it("says a seat held past the start grace is waiting at its start screen, and a 
   expect(row("Fresh-Ox").textContent).toMatch(/working/i);
 });
 
-it("groups a stalled start under Needs you and stops the open composer working, while a fresh start keeps both", async () => {
+it("groups a stalled start under Waiting and stops the open composer working, while a fresh start keeps both", async () => {
   bed = await startBed({ sessions: [seat("park0001", "Parked-Ox", 21 * 3600), seat("new00001", "Fresh-Ox", 20)] as never });
   await bed.load();
   fireEvent.click(await bed.host());
