@@ -263,15 +263,22 @@ export async function listenForNativeTaps(): Promise<() => void> {
 export async function handleNotify(note: Notify): Promise<void> {
   if (!seenNotes.first(note.id)) return;
   if (app.alerts.sound) chime();
+  const seen = { focused: typeof document !== "undefined" && document.hasFocus(), openSeat: openSeat() };
+  if (!wantsDesktopNotice(seen, note)) return;
+  // No system notice, whether it was refused or never allowed, leaves the page to say it.
+  const sayHere = () => void (app.noticeToast = note);
   const core = nativeCore();
   if (core) {
     // The app shows it through the system, only while the person is not on that seat.
-    const seen = { focused: typeof document !== "undefined" && document.hasFocus(), openSeat: openSeat() };
-    if (wantsDesktopNotice(seen, note) && (await permissionOf(core)) === "granted") await showNative(core, note);
+    try {
+      if ((await permissionOf(core)) === "granted") await showNative(core, note);
+      else sayHere();
+    } catch {
+      sayHere();
+    }
     return;
   }
-  if (typeof Notification === "undefined" || Notification.permission !== "granted") return;
-  if (!wantsDesktopNotice({ focused: typeof document !== "undefined" && document.hasFocus(), openSeat: openSeat() }, note)) return;
+  if (typeof Notification === "undefined" || Notification.permission !== "granted") return sayHere();
   const { title, options } = noticeFor(note);
   try {
     const registration = await navigator.serviceWorker?.getRegistration();
@@ -285,7 +292,7 @@ export async function handleNotify(note: Notify): Promise<void> {
       openTapped(note);
     };
   } catch {
-    // A refused notice leaves the chime, which already played.
+    sayHere();
   }
 }
 
