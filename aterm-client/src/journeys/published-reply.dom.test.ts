@@ -13,6 +13,8 @@ afterEach(async () => {
   await bed.stop();
   vi.restoreAllMocks();
   vi.unstubAllEnvs();
+  vi.doUnmock("../lib/build");
+  Reflect.deleteProperty(navigator, "credentials");
 });
 
 const PAGE = `pg_${"b".repeat(20)}`;
@@ -57,15 +59,17 @@ type Opening = {
   link?: boolean;
   /** Every machine is down. */
   down?: boolean;
+  /** The machine starts locked, as a browser's does until a passkey unlocks it. */
+  locked?: boolean;
 };
 
 /** Signs in through the accounts hop, then opens the page. */
-async function openPublished({ publishedReply, tap = false, brokered = false, fallback = false, link = false, down = false }: Opening): Promise<HTMLElement> {
+async function openPublished({ publishedReply, tap = false, brokered = false, fallback = false, link = false, down = false, locked = false }: Opening): Promise<HTMLElement> {
   vi.stubEnv("VITE_TREEHOUSE_ACCOUNTS_URL", ACCOUNTS);
   vi.stubEnv("VITE_TREEHOUSE_BROKER_URL", BROKER);
   vi.stubEnv("VITE_TREEHOUSE_PAGES_URL", PAGES);
   vi.stubEnv("VITE_TREEHOUSE_SIGNIN", "hop");
-  bed = await startBed({ device: "phone", publishedReply, noPublisher: fallback });
+  bed = await startBed({ device: "phone", publishedReply, noPublisher: fallback, lock: locked, passkey: locked });
   const second = fallback ? await bed.another({ publishedReply: true }) : null;
   services(second ? [second.mock.url.replace(/^http/, "ws")] : brokered ? [bed.mock.url.replace(/^http/, "ws")] : []);
   other = second?.mock ?? null;
@@ -145,4 +149,23 @@ it("keeps the box too, and says so, while no machine is answering", async () => 
   await within(reader).findByRole("textbox", { name: /^Reply to / });
   await until(() => reader.textContent?.includes("No machine is answering, so a reply cannot be sent"), "the reason");
   expect(within(reader).getByRole<HTMLButtonElement>("button", { name: "Send" }).disabled).toBe(true);
+});
+
+it("a locked browser unlocks inside the reader, and the draft it kept then reaches the publishing seat (COI-6342)", async () => {
+  // The coilyco.dev page, where a passkey can run. A browser is locked until it does.
+  Object.defineProperty(navigator, "credentials", { value: { create: async () => null, get: async () => null }, configurable: true });
+  vi.stubGlobal("isSecureContext", true);
+  vi.doMock("../lib/build", async (original) => ({ ...(await original<typeof import("../lib/build")>()), CAN_PASSKEY: true }));
+  const reader = await openPublished({ publishedReply: true, tap: true, locked: true });
+  const field = await within(reader).findByRole<HTMLTextAreaElement>("textbox", { name: /^Reply to / });
+  await until(() => reader.textContent?.includes("This device is locked"), "the locked note");
+  await fireEvent.input(field, { target: { value: "typed while locked" } });
+  expect(within(reader).getByRole<HTMLButtonElement>("button", { name: "Send" }).disabled, "locked, so Send waits").toBe(true);
+  expect(within(reader).getByRole("button", { name: "Unlock with passkey" }), "the way out is in the reader, not on a page behind it").toBeTruthy();
+  bed.mock.unlockAll();
+  await until(() => reader.textContent?.includes("Reply here."), "the box to turn on once unlocked");
+  expect(field.value, "the draft stays").toBe("typed while locked");
+  fireEvent.click(within(reader).getByRole("button", { name: "Send" }));
+  await until(() => reader.textContent?.includes("Sent to keen-beetle@ser8."), "the receipt naming the seat");
+  expect(bed.mock.publishedReplies).toEqual([{ page: PAGE, body: "typed while locked" }]);
 });

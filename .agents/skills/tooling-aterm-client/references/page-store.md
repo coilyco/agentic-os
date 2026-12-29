@@ -54,6 +54,8 @@ Every hosted page has a free-text box under it, which the page's author does not
 
 **A published page** (COI-5274) has no bridge, and its frame is cross-origin, so the pages server's nginx adds the same selection script (see treehouse-servers `docs/pages.md`) and `QuoteButton.svelte` takes it the same way. The reply box under it is the same `PageReply`, behind the welcome feature `published-reply`, which a daemon with a pages host or in the mesh offers. It sends `page_reply` with the published page's id.
 
+**A locked device unlocks inside the reader** (COI-6342). A browser is locked until a passkey unlocks it, and the reader covers the host page, so a locked published page draws the same `Unlock` the host page does under its note (the account's button, the passkey button, or the code steps), and the draft stays while it runs. A note pointing at a page behind the reader left a browser with a disabled Send and no way to lift it.
+
 **Any daemon routes it** (COI-5573). Each daemon keeps which seat published each page from it (`artifacts/published/<page>.json`, written on every publish, dropped on `page_remove`). The one the client uses asks every linked host, the latest publish wins, and that daemon delivers as above.
 
 **The receipt says where it went.** `page_replied` carries `delivered`, `session` (`name@host` from a linked host) and `state`, where `queued` means the seat has not read it. A queued reply whose seat ends goes on the same way. Nothing is stored for a published page, so every miss answers the client, which keeps the draft. `no_publisher` names the hosts that were asked and those that could not be, such as one on an older daemon.
