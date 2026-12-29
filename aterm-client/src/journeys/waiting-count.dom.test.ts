@@ -46,7 +46,7 @@ it.each(["desktop", "phone"] as const)("names the 3 that need her among 20, and 
   bed.mock.push(page(true));
   await until(() => /^\(3\) /.test(document.title), "the title to say 3");
   await until(() => badge === 3, "the app badge to say 3");
-  if (device === "phone") await until(() => /3/.test(document.querySelector(".elsewhere")?.textContent ?? ""), "the chip to say 3");
+  if (device === "phone") await until(() => /3/.test(document.querySelector("button.needs")?.textContent ?? ""), "the control to say 3");
 
   bed.mock.push({ type: "artifact_update", session: "eng-platform-seat-9", artifact_id: "page-9", waiting: false });
   await until(() => /^\(2\) /.test(document.title), "the title to say 2");

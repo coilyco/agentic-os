@@ -27,6 +27,7 @@
   import { activityFlag, activityWords } from "../lib/seat-activity";
   import { seatSummary, type Summary } from "../lib/seat-summary";
   import SeatCard from "./SeatCard.svelte";
+  import NeedsYou from "./NeedsYou.svelte";
   import { splitHidden } from "../lib/hidden-roles";
   import { hostRunning, orderSessions, roleFor, seatsText, sessionCode, sessionLabel, splitSessions } from "../lib/sessions";
   import { tablistKeys } from "../lib/tabs";
@@ -507,9 +508,11 @@
           >
             {#if currentRole}<Creature role={currentRole.slug} color={currentRole.color} size={28} />{/if}
             <span class="who">{current?.identity ?? `Start ${currentRole?.displayName ?? "a seat"}`}</span>
-            {#if waitingElsewhere}<span class="elsewhere" aria-hidden="true">{waitingElsewhere}<span class="word">&nbsp;waiting</span></span>{/if}
+            {#if waitingElsewhere && reading}<span class="elsewhere" aria-hidden="true">{waitingElsewhere}<span class="word">&nbsp;waiting</span></span>{/if}
             <svg class="chevron" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M3 6l5 5 5-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></svg>
           </button>
+          <!-- Every seat waiting on Kai, one tap from the seat she is in (COI-6294). -->
+          {#if !reading}<NeedsYou />{/if}
           <!-- The seat's view, Send feedback and the rest sit in the sidebar this opens (COI-4088). -->
           <SidebarToggle />
         {:else if app.attachedHostId}
