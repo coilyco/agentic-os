@@ -6,6 +6,7 @@
   import PageMenu from "./PageMenu.svelte";
   import PageFormNotice from "./PageFormNotice.svelte";
   import PageLinks from "./PageLinks.svelte";
+  import PageRefs from "./PageRefs.svelte";
   import HostedPageShare from "./HostedPageShare.svelte";
   import PageReply from "./PageReply.svelte";
   import Unlock from "./Unlock.svelte";
@@ -114,6 +115,7 @@
     {:else}
       {#if sharing}<HostedPageShare />{/if}
       <PageLinks {frame} onfail={(message, address) => (failed = { message, address })} />
+      <PageRefs {frame} />
       <PageFormNotice {frame} replyBelow={!!reply} />
       {#if app.hostedPages.openError}
         <p class="failure" role="alert">{app.hostedPages.openError}</p>

@@ -12,6 +12,7 @@
   import { focusComposer } from "../lib/page-ref.svelte";
   import PageFormNotice from "./PageFormNotice.svelte";
   import PageLinks from "./PageLinks.svelte";
+  import PageRefs from "./PageRefs.svelte";
   import QuoteButton from "./QuoteButton.svelte";
   import { PAGE_REMOVED } from "../lib/treehouse-pages";
   import { noteScroll, takeScroll } from "../lib/spot.svelte";
@@ -151,6 +152,7 @@
       {#if row}<PageMenu {address} title={row.title} onfail={(message, address) => (menuFailed = { message, address })} />{/if}
     </header>
     <PageLinks {frame} onfail={(message, address) => (menuFailed = { message, address })} />
+    <PageRefs {frame} />
     <PageFormNotice {frame} replyBelow={!!reply} />
     {#if menuFailed.message}
       <p class="warn" role="alert">{menuFailed.message}</p>
