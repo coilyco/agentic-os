@@ -10,7 +10,7 @@
   import PageReply from "./PageReply.svelte";
   import Unlock from "./Unlock.svelte";
   import QuoteButton from "./QuoteButton.svelte";
-  import { app, attachForReply, closeHostedPage, publishedPageAddress, replyMachineNear, sendPublishedReply } from "../lib/app.svelte";
+  import { app, attachForReply, closeHostedPage, connectForReply, publishedPageAddress, replyMachineNear, sendPublishedReply } from "../lib/app.svelte";
   import { IN_APP } from "../lib/build";
   import { reloadHere } from "../lib/reload";
   import { focusComposer } from "../lib/page-ref.svelte";
@@ -42,6 +42,18 @@
     for (const host of app.hosts) void host.status.kind;
     untrack(() => attachForReply());
   });
+  // The Connect button under a reply that has no machine to go through (COI-6366).
+  let connecting = $state(false);
+  let unanswered = $state(false);
+  async function connect(): Promise<void> {
+    connecting = true;
+    unanswered = false;
+    try {
+      unanswered = !(await connectForReply());
+    } finally {
+      connecting = false;
+    }
+  }
   let refusedLocked = $state(false);
   const locked = $derived(refusedLocked || !app.typing.allowed);
   let frame = $state<HTMLIFrameElement>();
@@ -125,10 +137,18 @@
         <iframe bind:this={frame} title={open.title} src={open.url} sandbox={PAGE_SANDBOX} referrerpolicy="no-referrer"></iframe>
       {/key}
       <QuoteButton {frame} within={dialog} active={!!reply} onquote={(text) => void replyBox?.quote(text)} />
+      {#snippet connectButton(label: string)}
+        <div class="connect">
+          <button type="button" class="button primary" disabled={connecting} onclick={() => void connect()}>{connecting ? "Connecting" : label}</button>
+          {#if unanswered && !connecting}<p class="note" role="alert">No machine answered. Check that one is on, then try again.</p>{/if}
+        </div>
+      {/snippet}
       {#if !reply}
         <p class="note" role="status">{app.connection ? "This machine cannot pass a reply to the seat that published this page. Update it, or answer in that seat's chat. Your draft stays here." : replyMachineNear() ? "Connecting to a machine so the reply can go. Your draft stays here." : "No machine is answering, so a reply cannot be sent. Your draft stays here until one does."}</p>
+        {@render connectButton(app.connection ? "Try another machine" : "Connect to a machine")}
       {:else if offline}
         <p class="note" role="status">The machine is offline. Your draft stays here, and sending is back once it reconnects.</p>
+        {@render connectButton("Reconnect")}
       {:else if locked}
         <p class="note" role="status">This device is locked, so a reply cannot be sent. Unlock it here, and your draft stays.</p>
         <Unlock />
@@ -147,6 +167,8 @@
     position: fixed; inset: 0; z-index: 70; display: flex; flex-direction: column; gap: 10px; background: var(--ground); color: var(--text);
     padding: max(var(--top-clear), calc(var(--safe-top) + var(--stamp-row) + 8px)) calc(var(--safe-right) + 12px) calc(var(--bottom-clear) + 8px) calc(var(--safe-left) + 12px);
   }
+  .connect { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+  .connect .note { margin: 0; }
   header { display: flex; align-items: center; gap: 10px; }
   h2 { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .note { margin: 0; font-size: 13px; color: var(--muted); }

@@ -59,19 +59,22 @@ type Opening = {
   link?: boolean;
   /** Every machine is down. */
   down?: boolean;
+  /** The first machine cannot relay a reply and the account lists a second that can. */
+  relayless?: boolean;
   /** The machine starts locked, as a browser's does until a passkey unlocks it. */
   locked?: boolean;
 };
 
 /** Signs in through the accounts hop, then opens the page. */
-async function openPublished({ publishedReply, tap = false, brokered = false, fallback = false, link = false, down = false, locked = false }: Opening): Promise<HTMLElement> {
+async function openPublished({ publishedReply, tap = false, brokered = false, fallback = false, link = false, down = false, locked = false, relayless = false }: Opening): Promise<HTMLElement> {
   vi.stubEnv("VITE_TREEHOUSE_ACCOUNTS_URL", ACCOUNTS);
   vi.stubEnv("VITE_TREEHOUSE_BROKER_URL", BROKER);
   vi.stubEnv("VITE_TREEHOUSE_PAGES_URL", PAGES);
   vi.stubEnv("VITE_TREEHOUSE_SIGNIN", "hop");
   bed = await startBed({ device: "phone", publishedReply, noPublisher: fallback, lock: locked, passkey: locked });
-  const second = fallback ? await bed.another({ publishedReply: true }) : null;
-  services(second ? [second.mock.url.replace(/^http/, "ws")] : brokered ? [bed.mock.url.replace(/^http/, "ws")] : []);
+  const second = fallback || relayless ? await bed.another({ publishedReply: true }) : null;
+  const ws = (url: string) => url.replace(/^http/, "ws");
+  services(second ? (relayless ? [ws(bed.mock.url), ws(second.mock.url)] : [ws(second.mock.url)]) : brokered ? [ws(bed.mock.url)] : []);
   other = second?.mock ?? null;
   const origin = location.origin;
   if (link) jsdom.reconfigure({ url: `${origin}/p/${PAGE}` });
@@ -168,4 +171,26 @@ it("a locked browser unlocks inside the reader, and the draft it kept then reach
   fireEvent.click(within(reader).getByRole("button", { name: "Send" }));
   await until(() => reader.textContent?.includes("Sent to keen-beetle@ser8."), "the receipt naming the seat");
   expect(bed.mock.publishedReplies).toEqual([{ page: PAGE, body: "typed while locked" }]);
+});
+
+it("offers Connect when no machine answers, says so when none does, and keeps the draft", async () => {
+  const reader = await openPublished({ publishedReply: false, down: true });
+  const field = await within(reader).findByRole<HTMLTextAreaElement>("textbox", { name: /^Reply to / });
+  await fireEvent.input(field, { target: { value: "kept for later" } });
+  fireEvent.click(await within(reader).findByRole("button", { name: "Connect to a machine" }));
+  await until(() => reader.textContent?.includes("No machine answered"), "the answer that none did");
+  expect(within(reader).getByRole("button", { name: "Connect to a machine" }), "and it can be tried again").toBeTruthy();
+  expect(field.value, "the draft stays").toBe("kept for later");
+});
+
+it("offers another machine where the attached one cannot relay, and the reply goes through it", async () => {
+  const reader = await openPublished({ publishedReply: false, relayless: true });
+  const field = await within(reader).findByRole<HTMLTextAreaElement>("textbox", { name: /^Reply to / });
+  await until(() => reader.textContent?.includes("This machine cannot pass a reply"), "the reason");
+  await fireEvent.input(field, { target: { value: "through the other one" } });
+  fireEvent.click(within(reader).getByRole("button", { name: "Try another machine" }));
+  await until(() => reader.textContent?.includes("Reply here."), "the box to turn on through the second machine");
+  fireEvent.click(within(reader).getByRole("button", { name: "Send" }));
+  await until(() => reader.textContent?.includes("Sent to keen-beetle@ser8."), "the receipt naming the seat");
+  expect(other!.publishedReplies).toEqual([{ page: PAGE, body: "through the other one" }]);
 });
