@@ -1,0 +1,133 @@
+package main
+
+import (
+	"os"
+	"path/filepath"
+	"testing"
+	"time"
+)
+
+func logEvent(id string, at time.Time) notifyEvent {
+	return notifyEvent{ID: id, Session: "eng-platform-beetle-ox", Role: "eng-platform", Identity: "Beetle-Ox",
+		Title: "Decision needed", Body: "Ship it?", At: at.UTC().Format(time.RFC3339)}
+}
+
+func TestTheNotifyLogKeepsUnseenNoticesThroughARestart(t *testing.T) {
+	path := filepath.Join(t.TempDir(), notifyLogFile)
+	now := time.Date(2026, 12, 29, 21, 0, 0, 0, time.UTC)
+	var log notifyLog
+	if err := log.load(path); err != nil {
+		t.Fatalf("a missing file is an empty log: %v", err)
+	}
+	log.now = func() time.Time { return now }
+	for _, id := range []string{"a1", "b2", "c3"} {
+		if err := log.add(logEvent(id, now)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := log.markSeen("b2"); err != nil {
+		t.Fatal(err)
+	}
+	if info, err := os.Stat(path); err != nil || info.Mode().Perm() != 0o600 {
+		t.Fatalf("the log is kept 0600: %v, %v", info, err)
+	}
+	restarted := notifyLog{now: log.now}
+	if err := restarted.load(path); err != nil {
+		t.Fatal(err)
+	}
+	got := restarted.unseen()
+	if len(got) != 2 || got[0].ID != "a1" || got[1].ID != "c3" {
+		t.Fatalf("a restart keeps the unseen ones, oldest first: %+v", got)
+	}
+	_ = os.WriteFile(path, []byte(`{"format":"other"}`), 0o600)
+	if err := restarted.load(path); err == nil || len(restarted.unseen()) != 0 {
+		t.Fatal("a file in another format starts empty and says so")
+	}
+}
+
+func TestTheNotifyLogKeepsTheNewestFiftyForSevenDays(t *testing.T) {
+	now := time.Date(2026, 12, 29, 21, 0, 0, 0, time.UTC)
+	log := notifyLog{now: func() time.Time { return now }}
+	if err := log.add(logEvent("old", now.Add(-7*24*time.Hour-time.Minute))); err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; i < notifyLogKeep+5; i++ {
+		if err := log.add(logEvent(randomID(8), now)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	got := log.unseen()
+	if len(got) != notifyLogKeep {
+		t.Fatalf("kept %d, want the newest %d", len(got), notifyLogKeep)
+	}
+	for _, event := range got {
+		if event.ID == "old" {
+			t.Fatal("a notice past 7 days is dropped")
+		}
+	}
+}
+
+func TestAPingWithNoClientAttachedIsFoundOnTheNextSubscribeOnceWithNoChime(t *testing.T) {
+	t.Setenv(stateDirEnv, t.TempDir())
+	coordinator, _ := notifyRig(t, daemonOptions{})
+	reply, err := notifyFrame(t, coordinator, "Decision needed", "Ship it?")
+	if err != nil || reply.NotifyID == "" {
+		t.Fatalf("notify = %+v, %v", reply, err)
+	}
+	phone := subscribedClient(t)
+	replayed := nextFrame(t, phone, "notify")
+	if !replayed.Replay || replayed.Notify == nil || replayed.Notify.ID != reply.NotifyID || replayed.Notify.Title != "Decision needed" {
+		t.Fatalf("the replay = %+v, want a replay of the missed ping", replayed)
+	}
+
+	desktop := subscribedClient(t)
+	if again := nextFrame(t, desktop, "notify"); !again.Replay || again.Notify.ID != reply.NotifyID {
+		t.Fatalf("a second device finds it too: %+v", again)
+	}
+	cleared, err := phone.request(frame{Type: "notice_seen", NotifyID: reply.NotifyID})
+	if err != nil || cleared.Type != "notice_seen" || len(cleared.Unseen) != 0 {
+		t.Fatalf("notice_seen = %+v, %v, want an empty unseen list", cleared, err)
+	}
+	if heard := nextFrame(t, desktop, "notice_seen"); len(heard.Unseen) != 0 {
+		t.Fatalf("the other device hears the clear: %+v", heard)
+	}
+	fresh := subscribedClient(t)
+	for deadline := time.Now().Add(400 * time.Millisecond); time.Now().Before(deadline); {
+		_ = fresh.raw.SetReadDeadline(deadline)
+		got, err := fresh.read()
+		if err != nil {
+			break
+		}
+		if got.Type == "notify" {
+			t.Fatalf("a cleared ping comes back on subscribe: %+v", got)
+		}
+	}
+	_ = fresh.raw.SetReadDeadline(time.Time{})
+}
+
+func TestALiveNotifyIsNotMarkedAReplay(t *testing.T) {
+	t.Setenv(stateDirEnv, t.TempDir())
+	coordinator, _ := notifyRig(t, daemonOptions{})
+	client := subscribedClient(t)
+	if _, err := notifyFrame(t, coordinator, "Decision needed", "Ship it?"); err != nil {
+		t.Fatal(err)
+	}
+	if live := nextFrame(t, client, "notify"); live.Replay {
+		t.Fatalf("a ping sent to an attached client is not a replay: %+v", live)
+	}
+}
+
+func TestANoticeSeenIsJudgedAsAPinIs(t *testing.T) {
+	d, _ := wsDaemon(t)
+	device := pipeClient(t, d, peerStanding{web: true, remote: true})
+	nextFrame(t, device, "welcome")
+	if reply, err := device.request(frame{Type: "notice_seen", NotifyID: "a1b2c3d4"}); err == nil || reply.Reason != reasonPasskeyRequired {
+		t.Fatalf("a locked device's notice_seen = %+v, %v, want %s", reply, err, reasonPasskeyRequired)
+	}
+	wsSession(t, d, true)
+	inside := pipeClient(t, d, peerStanding{pids: []int{os.Getpid()}})
+	nextFrame(t, inside, "welcome")
+	if reply, err := inside.request(frame{Type: "notice_seen", NotifyID: "a1b2c3d4"}); err == nil || reply.Reason != reasonSessionDescendant {
+		t.Fatalf("a process inside a seat = %+v, %v, want %s", reply, err, reasonSessionDescendant)
+	}
+}
