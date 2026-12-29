@@ -862,6 +862,33 @@ export async function sendPublishedReply(page: string, text: string): Promise<Re
 
 const REPLY_ATTACH_MS = 8_000;
 
+/** The reply box's Connect button: attaches each machine in turn until one can pass a
+ * reply on, false when none can (COI-6366). */
+export async function connectForReply(): Promise<boolean> {
+  if (app.connection?.publishedReply) return true;
+  if (app.connection && app.link.state !== "live") {
+    retryNow();
+    return true;
+  }
+  if (app.hosts.some((host) => host.brokered)) await refreshMachines().catch(() => {});
+  await Promise.all(app.hosts.filter((host) => host.kind === "daemon" && !host.brokered && host.status.kind !== "online").map((host) => checkHost(host)));
+  // The one attached already said it cannot, so it is not asked again.
+  const tried = new Set<string>(app.attachedHostId && app.connection ? [app.attachedHostId] : []);
+  for (;;) {
+    const pick = replyMachines().find((host) => !tried.has(host.id));
+    if (!pick) return false;
+    tried.add(pick.id);
+    if (app.attachedHostId !== pick.id) selectHost(pick);
+    // Its welcome lists what it can do, so its answer waits for it.
+    for (let waited = 0; waited < CONNECT_WAIT_MS; waited += 50) {
+      if (app.attachedHostId === pick.id && app.connection?.publishedReply) return true;
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    }
+  }
+}
+
+const CONNECT_WAIT_MS = 4_000;
+
 /** Whether a machine is on its way, which the reply box's note says. */
 export function replyMachineNear(): boolean {
   const picked = app.hosts.find((host) => host.id === app.selectedHostId);
