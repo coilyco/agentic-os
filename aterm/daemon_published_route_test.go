@@ -248,10 +248,8 @@ func TestAReplyWithNoSeatUpOpensOneOfThePublishersRole(t *testing.T) {
 }
 
 func TestAReplyNoSeatOpensForIsAnErrorAndIsNotKeptForLater(t *testing.T) {
-	wait := replyOpen
-	t.Cleanup(func() { replyOpen = wait })
-	replyOpen = 500 * time.Millisecond
 	mac, pod := linkedPair(t)
+	pod.d.replyOpen = 500 * time.Millisecond
 	closedOn(pod, routedPage, "scientist-gone", "scientist")
 	// A launch goroutine can outlive its subtest, so d.launch is set once and each
 	// subtest swaps what it calls, or the next write would race that read.
