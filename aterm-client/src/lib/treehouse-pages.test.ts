@@ -53,6 +53,13 @@ describe("PagesClient", () => {
     expect(calls).toEqual([{ method: "GET", path: "/v1/pages", auth: "Bearer read-1" }]);
   });
 
+  it("reads a page's text with a read token", async () => {
+    const TEXT = { page: PAGE, text: "Plan\n\nOne & two", truncated: false };
+    const { pages, calls } = client([{ status: 200, body: TEXT }]);
+    expect(await pages.text(PAGE)).toEqual(TEXT);
+    expect(calls).toEqual([{ method: "GET", path: `/v1/pages/${PAGE}/text`, auth: "Bearer read-1" }]);
+  });
+
   it("reuses a view URL while it has more than a minute left", async () => {
     let now = NOW;
     const { pages, calls } = client([{ status: 200, body: VIEW }, { status: 200, body: { ...VIEW, expires: VIEW.expires + 900 } }], () => now);
