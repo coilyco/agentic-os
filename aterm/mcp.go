@@ -42,7 +42,9 @@ type mcpBackend struct {
 	artifactAdd func(address, title, source string, waiting, standing, focus bool) (frame, error)
 	artifact    func(frame) (frame, error)
 	showMedia   func(path, title string, focus bool) (frame, error)
-	focusMedia  func(id string) (frame, error)
+	// showChart draws a chart under the seat's step, and answers its data as a text table.
+	showChart  func(chartSpec) (frame, error)
+	focusMedia func(id string) (frame, error)
 	// publishPage and page reach the Treehouse pages host through the daemon.
 	publishPage func(title, path, html, page string, public *publicAsk) (frame, error)
 	page        func(frame) (frame, error)
@@ -82,6 +84,7 @@ var liveBackend = mcpBackend{
 	artifactAdd: addArtifact,
 	artifact:    artifactCall,
 	showMedia:   showMedia,
+	showChart:   chartRequest,
 	focusMedia:  focusMedia,
 	publishPage: publishPage,
 	page:        pageCall,
@@ -551,6 +554,23 @@ func newMCPServer(backend mcpBackend) *mcp.Server {
 			return nil, nil, err
 		}
 		return textResult(describeShown(reply), false)
+	})
+
+	mcp.AddTool(server, &mcp.Tool{
+		Name: "show_chart",
+		Description: "Show a chart inline in Kai's Treehouse transcript, under this step, from data you send and never " +
+			"markup. Kind bar (columns, grouped for up to 4 series), line (up to 4 series) or stat (1 to 6 headline " +
+			"numbers). A bar or line takes series of {name, points: [{x, y}]}, at most 200 points a series and 800 in all, " +
+			"with a title, a source line, axis labels and a unit. The client draws one fixed renderer, light and dark, " +
+			"with a readout on each mark and a table view. A client that cannot draw it shows the text table this " +
+			"returns, so the data is in the step either way. Use it for numbers a person should see at a glance, " +
+			"not for a page that needs markup.",
+	}, func(_ context.Context, _ *mcp.CallToolRequest, input chartSpec) (*mcp.CallToolResult, any, error) {
+		reply, err := backend.showChart(input)
+		if err != nil {
+			return nil, nil, err
+		}
+		return textResult(reply.Text, false)
 	})
 
 	mcp.AddTool(server, &mcp.Tool{

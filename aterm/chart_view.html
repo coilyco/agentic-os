@@ -1,0 +1,451 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chart</title>
+<style>
+/* Treehouse chart view (COI-6373). Palette and marks follow the dataviz reference. */
+.viz-root {
+  color-scheme: light;
+  --surface: #ffffff; --ink: #191919; --ink-2: #666666;
+  --grid: #e7e7e7; --axis: #c2c2c2; --ring: rgba(11,11,11,0.10);
+  --s1: #257de0; --s2: #f47230; --s3: #00b894; --s4: #f2a600;
+}
+.viz-root[data-theme="dark"] {
+  color-scheme: dark;
+  --surface: #191919; --ink: #efefef; --ink-2: #9c9c9c;
+  --grid: #303030; --axis: #474747; --ring: rgba(255,255,255,0.10);
+  --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05;
+}
+html, body { margin: 0; background: transparent; }
+.viz-root {
+  position: relative; box-sizing: border-box; padding: 12px 12px 10px;
+  background: var(--surface); color: var(--ink);
+  font: 13px/1.35 system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+.viz-head { display: flex; align-items: flex-start; gap: 8px; justify-content: space-between; }
+.viz-title { margin: 0; font-size: 15px; font-weight: 600; overflow-wrap: anywhere; }
+.viz-toggle { display: flex; flex: none; border: 1px solid var(--axis); border-radius: 6px; overflow: hidden; }
+.viz-toggle button {
+  font: inherit; font-size: 12px; padding: 3px 9px; border: 0; background: transparent;
+  color: var(--ink-2); cursor: pointer;
+}
+.viz-toggle button[aria-pressed="true"] { background: var(--ink); color: var(--surface); }
+.viz-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 8px 0 2px; color: var(--ink-2); }
+.viz-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.viz-key { display: inline-block; width: 10px; height: 10px; border-radius: 2px; }
+.viz-key.line { height: 2px; width: 14px; border-radius: 1px; }
+.viz-plot { position: relative; margin-top: 6px; }
+.viz-plot svg { display: block; width: 100%; outline: none; }
+.viz-plot svg:focus-visible { outline: 2px solid var(--ink-2); outline-offset: 2px; }
+.viz-plot text { fill: var(--ink-2); font: 11px system-ui, -apple-system, "Segoe UI", sans-serif; }
+.viz-plot text.value { fill: var(--ink); font-weight: 600; }
+.viz-tip {
+  position: absolute; z-index: 2; pointer-events: none; padding: 6px 8px; border-radius: 6px;
+  background: var(--surface); border: 1px solid var(--axis); box-shadow: 0 2px 8px var(--ring);
+  max-width: 220px; font-size: 12px;
+}
+.viz-tip[hidden] { display: none; }
+.viz-tip .at { color: var(--ink-2); margin-bottom: 2px; overflow-wrap: anywhere; }
+.viz-tip .row { display: flex; align-items: center; gap: 6px; }
+.viz-tip .row b { font-weight: 600; color: var(--ink); }
+.viz-tip .row em { font-style: normal; color: var(--ink-2); overflow-wrap: anywhere; }
+.viz-source { margin: 6px 0 0; color: var(--ink-2); font-size: 11px; overflow-wrap: anywhere; }
+.viz-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; margin-top: 8px; }
+.viz-stat { border: 1px solid var(--grid); border-radius: 8px; padding: 8px 10px; }
+.viz-stat .label { color: var(--ink-2); overflow-wrap: anywhere; }
+.viz-stat .value { font-size: 24px; font-weight: 600; overflow-wrap: anywhere; }
+.viz-stat .note { color: var(--ink-2); font-size: 12px; overflow-wrap: anywhere; }
+.viz-table { overflow-x: auto; margin-top: 8px; }
+.viz-table table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
+.viz-table caption { text-align: left; color: var(--ink-2); padding-bottom: 4px; }
+.viz-table th, .viz-table td { text-align: left; padding: 3px 10px 3px 0; border-bottom: 1px solid var(--grid); }
+.viz-table td.n { text-align: right; padding-right: 0; }
+.viz-table th { color: var(--ink-2); font-weight: 600; }
+.viz-live { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+</style>
+</head>
+<body>
+<div class="viz-root" id="root" data-theme="light">
+  <div class="viz-head">
+    <h1 class="viz-title" id="title"></h1>
+    <div class="viz-toggle" id="toggle" hidden>
+      <button type="button" id="show-chart" aria-pressed="true">Chart</button>
+      <button type="button" id="show-table" aria-pressed="false">Table</button>
+    </div>
+  </div>
+  <div class="viz-legend" id="legend" hidden></div>
+  <div id="chart"></div>
+  <div class="viz-table" id="table" hidden></div>
+  <p class="viz-source" id="source" hidden></p>
+  <div class="viz-live" id="live" aria-live="polite"></div>
+</div>
+<script>
+(function () {
+  "use strict";
+  var SVG = "http://www.w3.org/2000/svg";
+  var root = document.getElementById("root");
+  var spec = null;
+  var shown = "chart";
+  var focusAt = -1;
+  var plotState = null;
+
+  // Every string the model sent reaches the page through textContent or setAttribute.
+  function el(tag, attrs, text) {
+    var node = document.createElement(tag);
+    for (var k in attrs || {}) node.setAttribute(k, attrs[k]);
+    if (text !== undefined) node.textContent = text;
+    return node;
+  }
+  function svg(tag, attrs, text) {
+    var node = document.createElementNS(SVG, tag);
+    for (var k in attrs || {}) node.setAttribute(k, String(attrs[k]));
+    if (text !== undefined) node.textContent = text;
+    return node;
+  }
+
+  // ---- the ext-apps handshake: JSON-RPC over postMessage to the host ----
+  var nextId = 1, pending = {};
+  function post(message) {
+    message.jsonrpc = "2.0";
+    window.parent.postMessage(message, "*");
+  }
+  function request(method, params) {
+    return new Promise(function (resolve) {
+      var id = nextId++;
+      pending[id] = resolve;
+      post({ id: id, method: method, params: params });
+    });
+  }
+  window.addEventListener("message", function (event) {
+    if (event.source && event.source !== window.parent) return;
+    var m = event.data;
+    if (!m || m.jsonrpc !== "2.0") return;
+    if (m.id !== undefined && !m.method) {
+      var done = pending[m.id];
+      if (done) { delete pending[m.id]; done(m.result || {}); }
+      return;
+    }
+    if (m.method === "ui/notifications/tool-input") draw((m.params || {}).arguments);
+    else if (m.method === "ui/notifications/host-context-changed") applyContext(m.params || {});
+    else if (m.method === "ui/resource-teardown" && m.id !== undefined) post({ id: m.id, result: {} });
+  });
+
+  function applyContext(context) {
+    var theme = context.theme;
+    if (theme !== "light" && theme !== "dark") {
+      theme = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+    }
+    root.setAttribute("data-theme", theme);
+  }
+
+  var lastHeight = -1;
+  function reportSize() {
+    var height = Math.ceil(root.getBoundingClientRect().height);
+    if (height === lastHeight) return;
+    lastHeight = height;
+    post({ method: "ui/notifications/size-changed", params: { width: Math.ceil(root.getBoundingClientRect().width), height: height } });
+  }
+
+  // ---- numbers ----
+  var plain = new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 });
+  var compact = new Intl.NumberFormat(undefined, { notation: "compact", maximumFractionDigits: 1 });
+  function fmt(n) { return plain.format(n); }
+  function withUnit(text) {
+    var unit = spec.unit || "";
+    if (!unit) return text;
+    return unit.length <= 1 ? text + unit : text + " " + unit;
+  }
+  function tick(n, big) { return big ? compact.format(n) : plain.format(n); }
+
+  function niceStep(span, count) {
+    var raw = span / count, mag = Math.pow(10, Math.floor(Math.log10(raw))), norm = raw / mag;
+    return (norm <= 1 ? 1 : norm <= 2 ? 2 : norm <= 5 ? 5 : 10) * mag;
+  }
+  function niceScale(lo, hi, zero) {
+    if (zero) { lo = Math.min(lo, 0); hi = Math.max(hi, 0); }
+    if (lo === hi) { hi = lo + 1; }
+    var step = niceStep(hi - lo, 5);
+    var min = Math.floor(lo / step) * step, max = Math.ceil(hi / step) * step;
+    var ticks = [];
+    for (var v = min; v <= max + step / 2; v += step) ticks.push(Math.round(v / step) * step);
+    return { min: min, max: max, ticks: ticks };
+  }
+
+  // ---- the page ----
+  function colorOf(index) { return "var(--s" + (index + 1) + ")"; }
+
+  function draw(input) {
+    if (!input || typeof input !== "object") return;
+    spec = input;
+    focusAt = -1;
+    document.getElementById("title").textContent = spec.title || "";
+    var source = document.getElementById("source");
+    source.textContent = spec.source ? "Source: " + spec.source : "";
+    source.hidden = !spec.source;
+    document.getElementById("toggle").hidden = false;
+    paint();
+  }
+
+  function paint() {
+    var legend = document.getElementById("legend");
+    var chart = document.getElementById("chart");
+    var table = document.getElementById("table");
+    legend.textContent = "";
+    chart.textContent = "";
+    table.textContent = "";
+    plotState = null;
+    var series = spec.series || [];
+    legend.hidden = !(spec.kind !== "stat" && series.length >= 2);
+    if (!legend.hidden) {
+      series.forEach(function (s, i) {
+        var item = el("span");
+        item.appendChild(el("i", { class: "viz-key" + (spec.kind === "line" ? " line" : ""), style: "background:" + colorOf(i) }));
+        item.appendChild(document.createTextNode(s.name));
+        legend.appendChild(item);
+      });
+    }
+    chart.hidden = shown !== "chart";
+    table.hidden = shown !== "table";
+    legend.style.display = shown === "chart" && !legend.hidden ? "" : "none";
+    document.getElementById("show-chart").setAttribute("aria-pressed", String(shown === "chart"));
+    document.getElementById("show-table").setAttribute("aria-pressed", String(shown === "table"));
+    drawTable(table);
+    if (spec.kind === "stat") drawStats(chart);
+    else drawPlot(chart);
+    reportSize();
+  }
+
+  function drawStats(into) {
+    var grid = el("div", { class: "viz-stats" });
+    (spec.stats || []).forEach(function (stat) {
+      var tile = el("div", { class: "viz-stat" });
+      tile.appendChild(el("div", { class: "label" }, stat.label));
+      tile.appendChild(el("div", { class: "value" }, stat.value));
+      if (stat.note) tile.appendChild(el("div", { class: "note" }, stat.note));
+      grid.appendChild(tile);
+    });
+    into.appendChild(grid);
+  }
+
+  function categories() {
+    var seen = [], index = {};
+    (spec.series || []).forEach(function (s) {
+      s.points.forEach(function (p) { if (!(p.x in index)) { index[p.x] = seen.length; seen.push(p.x); } });
+    });
+    return { labels: seen, index: index };
+  }
+
+  function drawTable(into) {
+    var grid = el("table");
+    grid.appendChild(el("caption", {}, spec.title || "Data"));
+    var head = el("tr");
+    if (spec.kind === "stat") {
+      ["Measure", "Value", "Note"].forEach(function (name) { head.appendChild(el("th", { scope: "col" }, name)); });
+      grid.appendChild(el("thead")).appendChild(head);
+      var body = el("tbody");
+      (spec.stats || []).forEach(function (stat) {
+        var row = el("tr");
+        row.appendChild(el("th", { scope: "row" }, stat.label));
+        row.appendChild(el("td", { class: "n" }, stat.value));
+        row.appendChild(el("td", {}, stat.note || ""));
+        body.appendChild(row);
+      });
+      grid.appendChild(body);
+    } else {
+      head.appendChild(el("th", { scope: "col" }, spec.x_label || ""));
+      spec.series.forEach(function (s) { head.appendChild(el("th", { scope: "col" }, s.name)); });
+      grid.appendChild(el("thead")).appendChild(head);
+      var cats = categories(), rows = el("tbody");
+      cats.labels.forEach(function (label) {
+        var row = el("tr");
+        row.appendChild(el("th", { scope: "row" }, label));
+        spec.series.forEach(function (s) {
+          var found = s.points.filter(function (p) { return p.x === label; })[0];
+          row.appendChild(el("td", { class: "n" }, found ? withUnit(fmt(found.y)) : ""));
+        });
+        rows.appendChild(row);
+      });
+      grid.appendChild(rows);
+    }
+    into.appendChild(grid);
+  }
+
+  // ---- bar and line ----
+  function drawPlot(into) {
+    var cats = categories(), n = cats.labels.length, series = spec.series;
+    var width = Math.max(240, Math.floor(into.clientWidth || root.clientWidth - 24 || 320));
+    var height = width < 480 ? 210 : 250;
+    var bar = spec.kind === "bar";
+    var all = [];
+    series.forEach(function (s) { s.points.forEach(function (p) { all.push(p.y); }); });
+    var scale = niceScale(Math.min.apply(null, all), Math.max.apply(null, all), bar);
+    var big = Math.max(Math.abs(scale.min), Math.abs(scale.max)) >= 10000;
+    var widest = scale.ticks.reduce(function (w, t) { return Math.max(w, tick(t, big).length); }, 1);
+    var pad = { l: 12 + widest * 6.4, r: 12, t: 16 + (spec.y_label ? 12 : 0), b: 34 + (spec.x_label ? 14 : 0) };
+    var plotW = width - pad.l - pad.r, plotH = height - pad.t - pad.b;
+    function yOf(v) { return pad.t + plotH - ((v - scale.min) / (scale.max - scale.min)) * plotH; }
+    var slot = plotW / n;
+    function xOf(i) { return pad.l + slot * (i + 0.5); }
+
+    var root2 = svg("svg", { viewBox: "0 0 " + width + " " + height, width: width, height: height, role: "group", tabindex: "0",
+      "aria-label": (spec.title || "Chart") + ". Use the arrow keys to read each position." });
+    scale.ticks.forEach(function (t) {
+      var y = yOf(t);
+      root2.appendChild(svg("line", { x1: pad.l, x2: width - pad.r, y1: y, y2: y, stroke: t === 0 && bar ? "var(--axis)" : "var(--grid)", "stroke-width": 1 }));
+      root2.appendChild(svg("text", { x: pad.l - 6, y: y + 4, "text-anchor": "end" }, tick(t, big)));
+    });
+    // thin the x labels to what fits
+    var every = Math.max(1, Math.ceil(n / Math.max(2, Math.floor(plotW / 44))));
+    cats.labels.forEach(function (label, i) {
+      if (i % every !== 0) return;
+      var shortLabel = label.length > 12 ? label.slice(0, 11) + "…" : label;
+      root2.appendChild(svg("text", { x: xOf(i), y: height - pad.b + 15, "text-anchor": "middle" }, shortLabel));
+    });
+    if (spec.x_label) root2.appendChild(svg("text", { x: pad.l + plotW / 2, y: height - 4, "text-anchor": "middle" }, spec.x_label));
+    if (spec.y_label) root2.appendChild(svg("text", { x: 4, y: 11, "text-anchor": "start" }, spec.y_label));
+
+    var marks = svg("g");
+    root2.appendChild(marks);
+    var zeroY = yOf(Math.max(scale.min, Math.min(0, scale.max)));
+    if (bar) {
+      var group = Math.min(slot - 2, series.length * 24 + (series.length - 1) * 2);
+      var each = (group - (series.length - 1) * 2) / series.length;
+      series.forEach(function (s, si) {
+        s.points.forEach(function (p) {
+          var i = cats.index[p.x];
+          var x = xOf(i) - group / 2 + si * (each + 2);
+          var top = yOf(p.y), y = Math.min(top, zeroY), h = Math.max(1, Math.abs(zeroY - top));
+          var r = Math.min(4, each / 2, h);
+          // square at the baseline, rounded at the data end
+          var up = p.y >= 0;
+          var d = up
+            ? "M" + x + "," + (y + h) + "V" + (y + r) + "Q" + x + "," + y + " " + (x + r) + "," + y + "H" + (x + each - r) + "Q" + (x + each) + "," + y + " " + (x + each) + "," + (y + r) + "V" + (y + h) + "Z"
+            : "M" + x + "," + y + "V" + (y + h - r) + "Q" + x + "," + (y + h) + " " + (x + r) + "," + (y + h) + "H" + (x + each - r) + "Q" + (x + each) + "," + (y + h) + " " + (x + each) + "," + (y + h - r) + "V" + y + "Z";
+          var path = svg("path", { d: d, fill: colorOf(si), "data-i": i });
+          marks.appendChild(path);
+        });
+      });
+    } else {
+      series.forEach(function (s, si) {
+        var ordered = s.points.slice().sort(function (a, b) { return cats.index[a.x] - cats.index[b.x]; });
+        var d = ordered.map(function (p, k) { return (k ? "L" : "M") + xOf(cats.index[p.x]) + "," + yOf(p.y); }).join("");
+        marks.appendChild(svg("path", { d: d, fill: "none", stroke: colorOf(si), "stroke-width": 2, "stroke-linejoin": "round", "stroke-linecap": "round" }));
+        var last = ordered[ordered.length - 1];
+        marks.appendChild(svg("circle", { cx: xOf(cats.index[last.x]), cy: yOf(last.y), r: 4, fill: colorOf(si), stroke: "var(--surface)", "stroke-width": 2 }));
+      });
+    }
+    // direct labels, sparing: the largest bar, or the end of each line that has room
+    if (bar) {
+      var best = null;
+      series.forEach(function (s, si) { s.points.forEach(function (p) { if (!best || p.y > best.p.y) best = { p: p, si: si }; }); });
+      if (best) {
+        marks.appendChild(svg("text", { class: "value", x: xOf(cats.index[best.p.x]), y: yOf(best.p.y) - 5, "text-anchor": "middle" }, fmt(best.p.y)));
+      }
+    } else {
+      var taken = [];
+      series.forEach(function (s) {
+        var last = s.points.slice().sort(function (a, b) { return cats.index[a.x] - cats.index[b.x]; }).slice(-1)[0];
+        var y = yOf(last.y);
+        if (taken.some(function (t) { return Math.abs(t - y) < 14; })) return;
+        taken.push(y);
+        marks.appendChild(svg("text", { class: "value", x: Math.min(xOf(cats.index[last.x]), width - pad.r - 2), y: y - 8, "text-anchor": "end" }, fmt(last.y)));
+      });
+    }
+
+    var cross = svg("line", { y1: pad.t, y2: pad.t + plotH, stroke: "var(--axis)", "stroke-width": 1, visibility: "hidden" });
+    root2.insertBefore(cross, marks);
+    var hit = svg("rect", { x: pad.l, y: pad.t, width: plotW, height: plotH, fill: "transparent" });
+    root2.appendChild(hit);
+    into.textContent = "";
+    var holder = el("div", { class: "viz-plot" });
+    holder.appendChild(root2);
+    var tip = el("div", { class: "viz-tip", hidden: "" });
+    holder.appendChild(tip);
+    into.appendChild(holder);
+
+    function show(i, pointerX) {
+      i = Math.max(0, Math.min(n - 1, i));
+      focusAt = i;
+      var label = cats.labels[i];
+      tip.textContent = "";
+      tip.appendChild(el("div", { class: "at" }, label));
+      var spoken = [label];
+      series.forEach(function (s, si) {
+        var found = s.points.filter(function (p) { return p.x === label; })[0];
+        if (!found) return;
+        var row = el("div", { class: "row" });
+        row.appendChild(el("i", { class: "viz-key line", style: "background:" + colorOf(si) }));
+        row.appendChild(el("b", {}, withUnit(fmt(found.y))));
+        if (series.length > 1) row.appendChild(el("em", {}, s.name));
+        tip.appendChild(row);
+        spoken.push((series.length > 1 ? s.name + " " : "") + withUnit(fmt(found.y)));
+      });
+      document.getElementById("live").textContent = spoken.join(", ");
+      tip.hidden = false;
+      var x = xOf(i);
+      cross.setAttribute("x1", x);
+      cross.setAttribute("x2", x);
+      cross.setAttribute("visibility", bar ? "hidden" : "visible");
+      Array.prototype.forEach.call(marks.querySelectorAll("path[data-i]"), function (p) {
+        p.setAttribute("opacity", Number(p.getAttribute("data-i")) === i ? "1" : "0.55");
+      });
+      var scaleX = holder.clientWidth / width;
+      var left = (pointerX === undefined ? x : pointerX) * scaleX;
+      var tipW = tip.offsetWidth || 140;
+      tip.style.left = Math.max(0, Math.min(holder.clientWidth - tipW, left - tipW / 2)) + "px";
+      tip.style.top = Math.max(0, (pad.t - 4) * scaleX) + "px";
+    }
+    function hide() {
+      tip.hidden = true;
+      cross.setAttribute("visibility", "hidden");
+      Array.prototype.forEach.call(marks.querySelectorAll("path[data-i]"), function (p) { p.removeAttribute("opacity"); });
+    }
+    function indexAt(clientX) {
+      var box = root2.getBoundingClientRect();
+      var local = (clientX - box.left) * (width / box.width);
+      return Math.round((local - pad.l) / slot - 0.5);
+    }
+    hit.addEventListener("pointermove", function (e) {
+      var i = indexAt(e.clientX);
+      var box = root2.getBoundingClientRect();
+      show(i, (e.clientX - box.left) * (width / box.width));
+    });
+    hit.addEventListener("pointerleave", hide);
+    root2.addEventListener("focus", function () { show(focusAt < 0 ? 0 : focusAt); });
+    root2.addEventListener("blur", hide);
+    root2.addEventListener("keydown", function (e) {
+      var step = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : e.key === "Home" ? -n : e.key === "End" ? n : 0;
+      if (!step) return;
+      e.preventDefault();
+      show(Math.max(0, Math.min(n - 1, (focusAt < 0 ? 0 : focusAt) + step)));
+    });
+    plotState = { show: show, hide: hide };
+  }
+
+  document.getElementById("show-chart").addEventListener("click", function () { shown = "chart"; if (spec) paint(); });
+  document.getElementById("show-table").addEventListener("click", function () { shown = "table"; if (spec) paint(); });
+
+  var resizeTimer = 0, lastWidth = 0;
+  new ResizeObserver(function () {
+    var width = Math.round(root.getBoundingClientRect().width);
+    if (spec && width !== lastWidth && shown === "chart" && spec.kind !== "stat") {
+      clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(function () { lastWidth = width; paint(); }, 80);
+    } else {
+      lastWidth = width;
+      reportSize();
+    }
+  }).observe(root);
+
+  applyContext({});
+  request("ui/initialize", { appInfo: { name: "treehouse-chart", version: "1" }, appCapabilities: {}, protocolVersion: "2026-01-26" })
+    .then(function (result) {
+      applyContext(result.hostContext || {});
+      post({ method: "ui/notifications/initialized" });
+    });
+})();
+</script>
+</body>
+</html>

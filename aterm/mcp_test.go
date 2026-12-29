@@ -16,7 +16,7 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
-var mcpToolNames = []string{"add_artifact", "ask_choice", "ask_page", "ask_secret", "clear_session", "close_session", "focus_artifact", "focus_media", "host_page", "list_agents", "list_pages", "list_widgets", "notify_kai", "pin_page", "publish_page", "read_messages", "read_page_store", "read_typed_page", "remove_artifact", "remove_page", "remove_widget", "save_widget", "send_message", "send_note", "send_user_question", "session_status", "set_artifact_waiting", "set_widget_data", "show_media", "stage_command", "stash_draft", "typed_page", "unpin_page", "unshare_page", "withdraw_question", "write_page_store"}
+var mcpToolNames = []string{"add_artifact", "ask_choice", "ask_page", "ask_secret", "clear_session", "close_session", "focus_artifact", "focus_media", "host_page", "list_agents", "list_pages", "list_widgets", "notify_kai", "pin_page", "publish_page", "read_messages", "read_page_store", "read_typed_page", "remove_artifact", "remove_page", "remove_widget", "save_widget", "send_message", "send_note", "send_user_question", "session_status", "set_artifact_waiting", "set_widget_data", "show_chart", "show_media", "stage_command", "stash_draft", "typed_page", "unpin_page", "unshare_page", "withdraw_question", "write_page_store"}
 
 func fakeBackend() mcpBackend {
 	return mcpBackend{
@@ -71,6 +71,12 @@ func fakeBackend() mcpBackend {
 				return frame{Media: &mediaView{ID: "m1", Kind: "image", Name: filepath.Base(path), Size: 2048}, Delivered: 2}, nil
 			}
 			return frame{Media: &mediaView{ID: "m2", Kind: "image", Name: filepath.Base(path), Size: 2048}, Delivered: 1}, nil
+		},
+		showChart: func(spec chartSpec) (frame, error) {
+			if err := spec.validate(); err != nil {
+				return frame{}, err
+			}
+			return frame{Type: "chart_shown", ViewID: "v1", Text: spec.text()}, nil
 		},
 		focusMedia: func(id string) (frame, error) {
 			if id != "m1" {
@@ -225,6 +231,9 @@ func TestMCPCallsEveryTool(t *testing.T) {
 		{"show_media", map[string]any{"path": "/work/frame.png", "title": "T"}, `image "frame.png", 2048 bytes, shown to 2 clients, id m1`},
 		{"show_media", map[string]any{"path": "/work/frame.png", "focus": true}, `shown to 1 clients, id m2`},
 		{"focus_media", map[string]any{"media_id": "m1"}, "focused m1, shown to 1 clients"},
+		{"show_chart", map[string]any{"kind": "bar", "title": "Logins by hour", "x_label": "Hour", "unit": "logins",
+			"series": []any{map[string]any{"name": "Logins", "points": []any{map[string]any{"x": "00", "y": 3}, map[string]any{"x": "01", "y": 5.5}}}}},
+			"Logins by hour (bar)\nHour | Logins\n00 | 3 logins\n01 | 5.5 logins"},
 		{"set_artifact_waiting", map[string]any{"artifact": "abc", "waiting": true}, "waiting true"},
 		{"remove_artifact", map[string]any{"artifact": "abc"}, "removed"},
 		{"focus_artifact", map[string]any{"artifact": "abc"}, "focused abc, taken by 1 clients"},
@@ -267,6 +276,7 @@ func TestMCPReportsToolFailuresAsOutputNotProtocolErrors(t *testing.T) {
 		{"bad artifact address", "add_artifact", map[string]any{"url": "https://example.com/x", "title": "T", "source": "/x"}, "an artifact address is exactly"},
 		{"show outside the roots", "show_media", map[string]any{"path": "/outside/x.png"}, "the file must be under this seat's working directory"},
 		{"show needs a path", "show_media", map[string]any{"title": "T"}, "path"},
+		{"a chart of no kind", "show_chart", map[string]any{"kind": "pie", "title": "T"}, "kind is bar, line or stat"},
 		{"focus an unknown id", "focus_media", map[string]any{"media_id": "gone"}, "no shared file"},
 		{"unknown artifact", "remove_artifact", map[string]any{"artifact": "missing"}, `no artifact "missing"`},
 		{"focus an unknown artifact", "focus_artifact", map[string]any{"artifact": "missing"}, `no artifact "missing"`},

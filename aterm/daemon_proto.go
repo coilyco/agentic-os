@@ -311,9 +311,11 @@ type frame struct {
 	Picks []int       `json:"picks,omitempty"`
 	// Menu is a seat's select menu on the menus channel, MenuID its id for one session,
 	// and Note the note that goes with a previewed pick (COI-5892).
-	Menu   *menu         `json:"menu,omitempty"`
-	MenuID string        `json:"menu_id,omitempty"`
-	Note   string        `json:"note,omitempty"`
+	Menu   *menu  `json:"menu,omitempty"`
+	MenuID string `json:"menu_id,omitempty"`
+	Note   string `json:"note,omitempty"`
+	// Chart is what chart_show asks a view of, and chart_shown answers with its ViewID.
+	Chart  *chartSpec    `json:"chart,omitempty"`
 	Text   string        `json:"text,omitempty"`
 	State  string        `json:"state,omitempty"`
 	Answer *choiceAnswer `json:"answer,omitempty"`
