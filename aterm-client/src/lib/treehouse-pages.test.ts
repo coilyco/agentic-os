@@ -9,9 +9,10 @@ const PAGE = VIEW.page as string;
 const NOW = VIEW.expires * 1000 - 15 * 60_000;
 
 vi.mock("./app.svelte", () => ({
-  app: { hosts: [], hostedPages: { open: { page: "pg_abcdefghijklmnopqrst", title: "Pick a launch date", url: "https://pages.example/s/1/sig/pg_abcdefghijklmnopqrst/index.html", expires: 1, load: 1 }, opening: "", openError: "", share: { available: false, links: [], findings: [], expires: "7d" } } },
+  app: { hosts: [], hostedPages: { list: [], open: { page: "pg_abcdefghijklmnopqrst", title: "Pick a launch date", url: "https://pages.example/s/1/sig/pg_abcdefghijklmnopqrst/index.html", expires: 1, load: 1 }, opening: "", openError: "", share: { available: false, links: [], findings: [], expires: "7d" } } },
   closeHostedPage: () => {},
   openHostedPage: () => {},
+  openSeatOn: () => {},
   publishedPageAddress: () => null,
   attachForReply: () => {},
   replyMachineNear: () => false,

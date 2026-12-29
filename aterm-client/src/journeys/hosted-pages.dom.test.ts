@@ -2,7 +2,7 @@
 // The sign-in, the broker and the sandbox the browser enforces on what runs inside are
 // not here: the build that names them, and a real engine, are what they need.
 import { afterEach, expect, it } from "vitest";
-import { fireEvent, screen, startBed, until, within, type Bed } from "./bed.ts";
+import { fireEvent, screen, SEATS, startBed, until, within, type Bed } from "./bed.ts";
 
 let bed: Bed;
 afterEach(() => bed.stop());
@@ -72,3 +72,22 @@ it("drops a removed page from the list without a reload, and the open reader say
   within(reader).getByText("This page was removed. Go Back to the list.");
   expect(reader.querySelector("iframe"), "no stale copy stays framed").toBeNull();
 });
+
+it("opens the seat that published a page, on its machine, and shows no button when the page names none", async () => {
+  bed = await startBed({ daemonId: "dmn_test" });
+  await bed.load();
+  fireEvent.click(await bed.host());
+  const { app } = await import("../lib/app.svelte");
+  await until(() => app.hosts.some((each) => each.daemonId === "dmn_test"), "the machine to say who it is");
+  const named = { ...published("pg_1", "Join address"), seat: SEATS.imp.id, daemon: "dmn_test" };
+  await signedIn([named, published("pg_2", "Older page")]);
+  Object.assign(app.hostedPages, { open: { page: "pg_1", title: "Join address", url: "https://pages.invalid/s/1/sig/pg_1/index.html", load: 1 } });
+  const reader = await screen.findByRole("dialog", { name: "Join address" });
+  fireEvent.click(within(reader).getByRole("button", { name: "Open the seat that published this page" }));
+  await until(() => app.selectedSession === SEATS.imp.id, "the publishing seat");
+  await until(() => !screen.queryByRole("dialog", { name: "Join address" }), "the reader to close");
+
+  Object.assign(app.hostedPages, { open: { page: "pg_2", title: "Older page", url: "https://pages.invalid/s/2/sig/pg_2/index.html", load: 2 } });
+  const older = await screen.findByRole("dialog", { name: "Older page" });
+  expect(within(older).queryByRole("button", { name: "Open the seat that published this page" }), "no publisher named").toBeNull();
+}, 30_000);
