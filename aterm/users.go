@@ -241,11 +241,15 @@ func (u *localUsers) Handles(frameType string) bool {
 	return false
 }
 
+// brokeredAssert are the only passkey frames an unlocked brokered channel runs. The
+// assertion is the proof a remote shell asks for beyond the accounts token (COI-6224).
+var brokeredAssert = map[string]bool{"passkey_assert_begin": true, "passkey_assert_finish": true}
+
 func (u *localUsers) Frame(cl *client, message frame) error {
 	if message.Type == "unlock" {
 		return u.brokered.unlockFrame(cl, message)
 	}
-	if cl.brokered {
+	if cl.brokered && !(cl.asserted && brokeredAssert[message.Type]) {
 		return withExit(exitUsage, errors.New("a brokered channel unlocks with an accounts token, not "+message.Type))
 	}
 	switch message.Type {
