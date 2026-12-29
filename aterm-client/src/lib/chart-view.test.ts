@@ -1,13 +1,14 @@
 // COI-6373: the shipped chart renderer (aterm/chart_view.html), run as a view is.
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
+// @ts-expect-error jsdom ships no types here
 import { JSDOM } from "jsdom";
 import { describe, expect, it } from "vitest";
 
 const html = readFileSync(resolve(__dirname, "../../../aterm/chart_view.html"), "utf8");
 
 interface Rig {
-  dom: JSDOM;
+  dom: any;
   document: Document;
   sent: Record<string, any>[];
   input(args: unknown): Promise<void>;
@@ -19,18 +20,18 @@ const settle = () => new Promise((done) => setTimeout(done, 10));
 // The view posts to window.parent, which a top-level jsdom window is itself, so the test
 // listens on the window for what the view sends and answers as the host would.
 async function open(theme: "light" | "dark" = "light"): Promise<Rig> {
-  const dom = new JSDOM(html, {
+  const dom: any = new JSDOM(html, {
     runScripts: "dangerously",
     pretendToBeVisual: true,
-    beforeParse(window) {
-      (window as any).ResizeObserver = class {
+    beforeParse(window: any) {
+      window.ResizeObserver = class {
         observe() {}
       };
-      window.matchMedia = (() => ({ matches: false })) as unknown as typeof window.matchMedia;
+      window.matchMedia = () => ({ matches: false });
     },
   });
   const sent: Record<string, any>[] = [];
-  dom.window.addEventListener("message", (event) => {
+  dom.window.addEventListener("message", (event: MessageEvent) => {
     const message = event.data as Record<string, any>;
     if (message?.method) sent.push(message);
   });
