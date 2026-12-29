@@ -11,6 +11,9 @@ export interface PageEntry {
   /** Who last published the page, absent on an older one (COI-6390). */
   seat?: string;
   daemon?: string;
+  /** Reading text at publish, and the host guess that script writes it (COI-6407). */
+  text_chars?: number;
+  script_written?: boolean;
 }
 
 /** A page's reading text, empty with no words, and `truncated` when more was left out. */

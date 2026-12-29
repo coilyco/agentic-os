@@ -66,6 +66,10 @@ type pageItem struct {
 	// (COI-6390). Both are empty for a page published before the host kept them.
 	Seat   string `json:"seat,omitempty"`
 	Daemon string `json:"daemon,omitempty"`
+	// TextChars is the characters of reading text the host found, nil when it does not say.
+	// ScriptWritten is the host's guess that script supplies most words (COI-6407).
+	TextChars     *int `json:"text_chars,omitempty"`
+	ScriptWritten bool `json:"script_written,omitempty"`
 }
 
 type pageFile struct {
@@ -394,7 +398,19 @@ func (d *daemon) pagePublish(cl *client, message frame) error {
 	if message.PublicAsk != nil {
 		note = d.askPublic(s, item.Page, message.Title, files, message.PublicAsk)
 	}
+	if warn := scriptNote(item); warn != "" {
+		note = strings.TrimSpace(note + "\n" + warn)
+	}
 	return cl.c.write(frame{Type: "page_published", ID: message.ID, Page: &item, Text: note})
+}
+
+// scriptNote warns a seat when the host guesses its page's words come from script, so
+// Read aloud has little or nothing to read (COI-6407).
+func scriptNote(item pageItem) string {
+	if !item.ScriptWritten {
+		return ""
+	}
+	return "note: this page's words may come from script, so Read aloud may find little to read. Put the words in the HTML to get the button."
 }
 
 // linked gives a page the address that opens it, when this deployment names a client.

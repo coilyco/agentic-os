@@ -122,7 +122,9 @@ func (p *fakePages) handle(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		p.pages[page], p.seats[page] = files, r.Header.Get("Treehouse-Seat")
-		_ = json.NewEncoder(w).Encode(pageItem{Page: page, Title: p.titles[page], Files: len(files), Seat: p.seats[page]})
+		chars := 5
+		scripted := strings.Contains(files["index.html"], "<script")
+		_ = json.NewEncoder(w).Encode(pageItem{Page: page, Title: p.titles[page], Files: len(files), Seat: p.seats[page], TextChars: &chars, ScriptWritten: scripted})
 	default:
 		http.Error(w, `{"error":"not_found"}`, http.StatusNotFound)
 	}
@@ -198,6 +200,23 @@ func TestPublishPageSendsAFileOrADirectoryAsTheDaemon(t *testing.T) {
 	_, err = r.call(s, frame{Type: "page_remove", PageID: "pg_abcdefghijklmnopqrst"})
 	if err == nil || !strings.Contains(err.Error(), "on the host that hosts it") {
 		t.Fatalf("a missing page should say where a hosted one is removed: %v", err)
+	}
+}
+
+// COI-6407: a page the host guesses is written by script says so to its seat.
+func TestPublishPageWarnsWhenItsWordsComeFromScript(t *testing.T) {
+	r, _ := pagesRig(t)
+	s, _ := r.seat("eng-platform-test")
+	built, err := r.call(s, frame{Type: "page_publish", Title: "Built", HTML: "<div id=app></div><script>app.innerText='hi'</script>"})
+	if err != nil || !strings.Contains(built.Text, "Read aloud may find little to read") {
+		t.Fatalf("a script-built page should warn: %+v %v", built, err)
+	}
+	if line := publishedLine(*built.Page, built.Text); !strings.Contains(line, "words may come from script") {
+		t.Fatalf("the CLI line carries the note: %q", line)
+	}
+	plain, err := r.call(s, frame{Type: "page_publish", Title: "Plain", HTML: "<h1>words</h1>"})
+	if err != nil || plain.Text != "" {
+		t.Fatalf("a page with words has no note: %+v %v", plain, err)
 	}
 }
 
