@@ -269,6 +269,9 @@ export const app = $state({
   /** Seats whose terminal is being opened, and the host's reason when it would not. */
   terminalOpening: {} as Record<string, true>,
   terminalRefusals: {} as Record<string, string>,
+  // A refusal a passkey lifts, and what the unlock said when it failed.
+  terminalUnlock: {} as Record<string, "ready" | "asking">,
+  terminalUnlockNote: {} as Record<string, string>,
   /** Seats Kai closed a terminal for, so opening their tab does not bring it back. */
   terminalClosed: loadClosed(),
   /** The attached host's kind. Null until named, and from a daemon without it. */
@@ -578,6 +581,7 @@ function settleOpen(label: string): void {
 function shellArrived(label: string): void {
   settleOpen(label);
   delete app.terminalRefusals[label];
+  delete app.terminalUnlock[label];
 }
 
 /** Opens a shell beside a seat. Asking again is what clears a refusal or an exit. */
@@ -585,6 +589,8 @@ export function openTerminal(sessionId: string): void {
   const channel = app.connection?.terminals;
   if (!channel || app.terminalSupport !== "yes" || app.terminalOpening[sessionId]) return;
   delete app.terminalRefusals[sessionId];
+  delete app.terminalUnlock[sessionId];
+  delete app.terminalUnlockNote[sessionId];
   app.terminalClosed = app.terminalClosed.filter((each) => each !== sessionId);
   storeClosed(app.terminalClosed);
   app.terminals = app.terminals.filter((entry) => !(entry.label === sessionId && entry.exit));
@@ -597,6 +603,21 @@ export function openTerminal(sessionId: string): void {
     }, OPEN_TIMEOUT_MS),
   );
   channel.open(sessionId);
+}
+
+/** Asserts the passkey, which opens the daemon's remote-shell window, then asks again. */
+export async function unlockTerminal(sessionId: string): Promise<void> {
+  const passkey = app.connection?.passkey;
+  if (!passkey || app.terminalUnlock[sessionId] !== "ready") return;
+  app.terminalUnlock[sessionId] = "asking";
+  delete app.terminalUnlockNote[sessionId];
+  try {
+    await passkey.assert();
+    openTerminal(sessionId);
+  } catch (error) {
+    app.terminalUnlock[sessionId] = "ready";
+    app.terminalUnlockNote[sessionId] = error instanceof Error ? error.message : String(error);
+  }
 }
 
 /** Ends a seat's shell, or dismisses one that already ended, and keeps it closed. */
@@ -1008,6 +1029,8 @@ function resetAttached(): void {
   app.terminalsLoaded = false;
   for (const label of Object.keys(app.terminalOpening)) settleOpen(label);
   app.terminalRefusals = {};
+  app.terminalUnlock = {};
+  app.terminalUnlockNote = {};
   app.machineKind = null;
   // A host without shared pins reads this device's own, and one with them replaces these.
   app.pins = loadPins();
@@ -1251,6 +1274,7 @@ function attach(host: Host, connection: HostConnection): void {
     else if (event.type === "terminal_refused") {
       settleOpen(event.label);
       app.terminalRefusals[event.label] = event.text;
+      if (event.unlock) app.terminalUnlock[event.label] = "ready";
     }
     else if (event.type === "seat_closed") {
       const gone = closePending;

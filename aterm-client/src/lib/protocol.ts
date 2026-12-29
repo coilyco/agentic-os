@@ -419,7 +419,7 @@ export type HostEvent =
   | { type: "widget_refused"; text: string }
   | { type: "terminal_opened"; label: string; id: string }
   | { type: "terminal_exit"; id: string; code: number }
-  | { type: "terminal_refused"; label: string; text: string };
+  | { type: "terminal_refused"; label: string; text: string; unlock?: true };
 
 /** MCP Apps views. Only a daemon that forwards them has this. */
 export interface ViewChannel {
