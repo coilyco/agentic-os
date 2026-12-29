@@ -15,7 +15,7 @@ Such a daemon also keeps its session ledger, hosted pages and timers in `state/`
 * **Open** - the broker sends `chan.open` for the daemon's owner account. A channel for another account is turned away, and at most 8 are open.
 * **Welcome** - the client's `hello` is answered as on any socket, plus an `unlock` member `{daemon_id, nonce}` and feature `unlock-token`. The channel is a remote web connection, so it starts `passkey_required`.
 * **Unlock** - the client gets an accounts token for this daemon and nonce and sends `unlock` with `unlock_token`. The daemon checks the signature (ES256 only, key from the accounts key set), `typ`, `iss`, `use`, `aud`, `sub` against its owner, the nonce, `acr` `uv`, a life of at most 120 seconds, and that the `jti` is unspent. Success sets the same flag a passkey assertion sets and pushes `typing`.
-* **Refuse** - every failure answers reason `unlock_refused`, logs the failed check without the token, and five refusals end the channel's nonce. Passkey, device key, resume and push frames are refused on a brokered channel.
+* **Refuse** - every failure answers reason `unlock_refused`, logs the failed check without the token, and five refusals end the channel's nonce. Passkey enroll, mint and revoke, device key, resume and push frames are refused on a brokered channel. An unlocked one runs `passkey_assert_begin` and `passkey_assert_finish` (COI-6224), which sets the proof a remote shell asks for and hands back no resume token. A locked one runs neither.
 * **Fail closed** - with no accounts key set younger than a day, every token is refused.
 
 ## Enrolling, renewing, and telling the broker

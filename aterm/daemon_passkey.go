@@ -106,9 +106,12 @@ func (u *localUsers) passkey(cl *client, message frame) error {
 	if want == "enroll" {
 		u.notifyEnrollment(enrollPasskey)
 	}
-	proof, err := u.issueResume(cl, frame{Type: reply, ID: message.ID})
-	if err != nil {
-		return err
+	proof := frame{Type: reply, ID: message.ID}
+	if !cl.brokered {
+		var err error
+		if proof, err = u.issueResume(cl, proof); err != nil {
+			return err
+		}
 	}
 	if err := cl.c.write(proof); err != nil {
 		return err
