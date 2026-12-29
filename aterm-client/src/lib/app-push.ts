@@ -100,6 +100,13 @@ export async function disableAppPush(core: Core, registrar: AppRegistrar): Promi
   if (typeof token === "string" && token) await registrar.unregister(token);
 }
 
+/** How long a sent token is trusted before the broker hears it again (COI-6377). */
+export const REREGISTER_EVERY_MS = 10 * 60 * 1000;
+
+/** Whether the broker should hear this launch's token now: never sent, or sent long ago.
+ * The broker drops a token FCM calls unregistered, and only a send puts it back. */
+export const dueForRegistration = (lastOkAt: number | null, now: number): boolean => lastOkAt === null || now - lastOkAt >= REREGISTER_EVERY_MS;
+
 /** Words for a re-registration that kept failing with none of its own. */
 export const STILL_FAILING = "This device could not register for notifications with the app closed, so none will arrive yet. It tries again when you reopen the app.";
 

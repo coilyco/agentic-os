@@ -53,8 +53,10 @@
     void app.hosts;
     settlePushTap();
   });
-  // A registration that gave up tries again when the app comes back on screen.
+  // The token is put back at the broker when the app comes back on screen or its link
+  // returns, and a registration that gave up tries again (COI-6377).
   $effect(() => {
+    void app.link.state;
     if (app.pageVisible && app.accounts.status === "signed-in") untrack(retryRegistration);
   });
 
