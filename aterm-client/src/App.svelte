@@ -54,14 +54,14 @@
   $effect(() => {
     if (IN_APP || shownPage === addressed) return;
     addressed = shownPage;
-    history.replaceState(history.state, "", shownPage ? pagePath(import.meta.env.BASE_URL, shownPage) : import.meta.env.BASE_URL);
+    history.replaceState(history.state, "", (shownPage ? pagePath(import.meta.env.BASE_URL, shownPage) : import.meta.env.BASE_URL) + location.hash);
   });
   // A step through history can land on an entry that names another page, or one now closed.
   $effect(() => {
     const restate = () => {
       if (IN_APP) return;
-      if (shownPage) history.replaceState(history.state, "", pagePath(import.meta.env.BASE_URL, shownPage));
-      else if (pageFromLocation("", location.pathname)) history.replaceState(history.state, "", import.meta.env.BASE_URL);
+      if (shownPage) history.replaceState(history.state, "", pagePath(import.meta.env.BASE_URL, shownPage) + location.hash);
+      else if (pageFromLocation("", location.pathname)) history.replaceState(history.state, "", import.meta.env.BASE_URL + location.hash);
     };
     window.addEventListener("popstate", restate);
     return () => window.removeEventListener("popstate", restate);
