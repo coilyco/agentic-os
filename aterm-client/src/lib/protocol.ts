@@ -345,6 +345,8 @@ export type HostEvent =
   | { type: "notice_seen"; unseen: string[] }
   // The daemon keeps notices, so what a person puts away is owed to it.
   | { type: "notice_log" }
+  // Every ping the daemon kept, newest first, and the ids cleared (COI-6416).
+  | { type: "notify_log"; pings: Notify[]; seen: string[] }
   // Typed input not taken for a reason the lock does not show, or lost to a dead socket.
   | { type: "input_refused"; text: string }
   // The daemon answered this seat's input with its lock, so it did not land (COI-4409).

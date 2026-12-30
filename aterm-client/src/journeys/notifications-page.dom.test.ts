@@ -15,9 +15,9 @@ const ping = (id: string, extra: Record<string, unknown> = {}) => ({
 
 const page = () => document.querySelector<HTMLElement>("section.notifications");
 
-async function start(device: "phone" | "desktop") {
+async function start(device: "phone" | "desktop", noticeLog = false) {
   localStorage.removeItem("aterm.pushlog.v1");
-  bed = await startBed({ device });
+  bed = await startBed({ device, noticeLog });
   await bed.openSeat(SEATS.imp);
   return import("../lib/app.svelte");
 }
@@ -50,4 +50,25 @@ it("keeps a push after it is read, and moves a done ask under FYI", async () => 
   fireEvent.click(within(root).getByRole("button", { name: "Mark done: Title n3" }));
   await until(() => within(root).queryByRole("list", { name: /FYI/ })?.textContent?.includes("Title n3"), "the row under FYI");
   expect(within(root).getByTestId("needs-empty")).toBeTruthy();
+}, 30_000);
+
+it("lists what the daemon kept while this device was away, and closes an ask cleared elsewhere", async () => {
+  const { openNotifications } = await start("desktop", true);
+  bed.mock.keepNotice({ ...ping("k1").notify, needs: true });
+  bed.mock.keepNotice({ ...ping("k2").notify, needs: true });
+  const { pushlog } = await import("../lib/pushlog.svelte");
+  await until(() => pushlog.list.length === 2, "both pings heard live");
+  openNotifications();
+  const root = await until(page, "the Notifications page");
+  fireEvent.click(within(root).getByRole("button", { name: "Mark done: Title k2" }));
+  await until(() => bed.mock.noticesSeen.includes("k2"), "the daemon to hear it");
+
+  // A device that was away comes back with an empty history of its own.
+  localStorage.removeItem("aterm.pushlog.v1");
+  await bed.reload();
+  await bed.pickHost();
+  const again = await import("../lib/pushlog.svelte");
+  await until(() => again.pushlog.list.length === 2, "the daemon's history");
+  const byId = Object.fromEntries(again.pushlog.list.map((each) => [each.id, each.done === true]));
+  expect(byId).toEqual({ k1: false, k2: true });
 }, 30_000);

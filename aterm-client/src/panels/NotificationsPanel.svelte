@@ -57,6 +57,8 @@
   function done(note: Push): void {
     clearNotice(note.id);
     markDone(note.id);
+    // The daemon keeps who cleared it, so another device lists it as done too.
+    if (!note.host || note.host === app.attachedHostId) app.connection?.markNoticeSeen?.(note.id);
   }
 </script>
 

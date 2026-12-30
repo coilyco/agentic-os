@@ -20,7 +20,7 @@ import { nativeTokenStore } from "./kept-session";
 import { browserSessionHost, trackRestore } from "./web-session";
 import { nativeCore } from "./native-notify";
 import { heardSeen, noticeRead, noticesHeld, onNoticeSeen, pendingSeen, recordNotice } from "./notices.svelte";
-import { recordPush } from "./pushlog.svelte";
+import { recordLog, recordPush } from "./pushlog.svelte";
 import { nativeProofStore } from "./resume-store";
 import { systemBrowser, type SystemBrowser } from "./system-browser";
 import { DaemonHost, DEFAULT_DAEMON_URL, askForPage, hostLabel, probe, listSeats } from "./daemon-host";
@@ -1205,6 +1205,7 @@ function attach(host: Host, connection: HostConnection): void {
       else if (event.kept) noticeRead(event.notify, host.id);
     }
     // The daemon keeps notices, so tell it what was put away while it was out of reach.
+    else if (event.type === "notify_log") recordLog(event.pings, event.seen, host.id);
     else if (event.type === "notice_log") for (const id of pendingSeen(host.id)) app.connection?.markNoticeSeen?.(id);
     else if (event.type === "notice_seen") {
       noticesHeld(host.id, event.unseen);
