@@ -1,6 +1,6 @@
 <script lang="ts">
   import { app, brokeredHostOf, signIn, signInThroughBrowser } from "../lib/app.svelte";
-  import { pageWait, stopPageWait } from "../lib/push.svelte";
+  import { pageWait, stopPageWait, unlockPageSearch } from "../lib/push.svelte";
   import { PAGE_REMOVED } from "../lib/treehouse-pages";
 
   // What a page link shows until its page can: never a blank app.
@@ -14,6 +14,8 @@
           : undefined,
   );
   const needsSignIn = $derived(app.hostedPages.configured && app.accounts.status === "signed-out" && !app.accounts.checking);
+  // The wait is over with every machine asked, and one refused for want of a passkey (COI-6420).
+  const lockedOut = $derived(!host && pageWait.missing !== null && !pageWait.removed && pageWait.locked.length > 0);
   const attached = $derived(host !== undefined && app.attachedHostId === host.id);
 
   // A machine sends its pages at once, so one still missing after this was removed.
@@ -38,7 +40,11 @@
       if (pageWait.missing === null) return "Looking for this page.";
       // A machine or the pages server saw it go, so a silent machine changes nothing.
       if (pageWait.removed) return PAGE_REMOVED;
-      if (pageWait.missing.length) return `This page did not open. ${pageWait.missing.join(", ")} could not say whether it keeps it.`;
+      // A machine behind a passkey is not a silent one: unlocking this device lets it answer.
+      if (pageWait.locked.length) return `${pageWait.locked.join(", ")} will only say whether it keeps this page once this device is unlocked with a passkey.`;
+      const lead = pageWait.answered ? "No machine that answered keeps this page." : "This page did not open.";
+      if (pageWait.missing.length) return `${lead} ${pageWait.missing.join(", ")} could not say whether it keeps it.`;
+      if (pageWait.answered) return lead;
       return app.hostedPages.openError || PAGE_REMOVED;
     }
     if (host.status.kind === "unreachable") return `${host.label} is not answering, so the page cannot open yet.`;
@@ -59,6 +65,9 @@
     <div class="row">
       {#if needsSignIn}
         <button type="button" class="button primary" onclick={() => (app.accounts.hop ? signInThroughBrowser() : signIn())}>Sign in with a passkey</button>
+      {/if}
+      {#if lockedOut}
+        <button type="button" class="button primary" onclick={unlockPageSearch}>{app.accounts.restored ? "Sign in to unlock" : "Unlock with a passkey"}</button>
       {/if}
       <button type="button" class="button" onclick={stopPageWait}>Not now</button>
     </div>

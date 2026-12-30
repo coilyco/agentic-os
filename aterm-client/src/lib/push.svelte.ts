@@ -83,9 +83,9 @@ export function openSeatFromNotification(session: string): void {
   settleSeat();
 }
 
-/** A page a link named, not on screen yet. `found` is the machine that said it keeps it,
- * and `missing` means nothing opened, naming who could not say (COI-5509). */
-export const pageWait = $state({ page: null as string | null, host: null as string | null, found: null as string | null, missing: null as string[] | null, removed: false, quiet: false });
+/** A page a link named, not on screen yet (COI-5509). `found` keeps it, `missing` could
+ * not say, `locked` wants a passkey, `answered` said no (COI-6420). */
+export const pageWait = $state({ page: null as string | null, host: null as string | null, found: null as string | null, missing: null as string[] | null, locked: [] as string[], answered: 0, removed: false, quiet: false });
 // The page and machines last searched, so one change of roster searches once.
 let sought = "";
 // Each waiting page picks its machine once, so a person can still go elsewhere.
@@ -114,7 +114,7 @@ export function stopPageWait(): void {
 
 /** The wait is over and the kept page stays, so a reload comes back to it. */
 function endPageWait(): void {
-  Object.assign(pageWait, { page: null, host: null, found: null, missing: null, removed: false, quiet: false });
+  Object.assign(pageWait, { page: null, host: null, found: null, missing: null, locked: [], answered: 0, removed: false, quiet: false });
   sought = "";
 }
 
@@ -155,7 +155,7 @@ export function settlePage(): void {
 
 /** A page whose address names no machine is a published one, or one a machine says it
  * keeps (COI-5509). */
-async function seekPage(page: string): Promise<void> {
+async function seekPage(page: string, byPerson = false): Promise<void> {
   // The machines must be listed and past their first check before one can be ruled out.
   if (!app.accounts.listed || app.hosts.some((each) => each.status.kind === "checking")) return;
   const online = app.hosts.filter((each) => each.status.kind === "online").map((each) => each.id);
@@ -168,11 +168,15 @@ async function seekPage(page: string): Promise<void> {
   await refreshHostedPages();
   if (moved()) return;
   let silent: string[] = [];
+  let locked: string[] = [];
+  let answered = 0;
   let removed = false;
   if (!app.hostedPages.list.some((each) => each.page === page)) {
-    const answer = await findPageHost(page);
+    const answer = await findPageHost(page, byPerson);
     if (moved()) return;
     silent = answer.silent;
+    locked = answer.locked;
+    answered = answer.answered;
     removed = answer.removed === true;
     if (answer.found) {
       pageWait.found = answer.found;
@@ -183,7 +187,19 @@ async function seekPage(page: string): Promise<void> {
   if (moved()) return;
   if (app.hostedPages.open?.page === page) return endPageWait();
   pageWait.removed = removed || gone === true;
+  pageWait.locked = locked;
+  pageWait.answered = answered;
   pageWait.missing = silent;
+}
+
+/** The Unlock under a page link no machine could answer for: a passkey, or a fresh
+ * sign-in where it was kept. The search runs again after. */
+export function unlockPageSearch(): void {
+  const page = pageWait.page;
+  if (!page) return;
+  if (app.accounts.restored) return void signInThroughBrowser(true);
+  sought = "";
+  void seekPage(page, true);
 }
 
 /** A tap opens the Notifications page on that ping's row (COI-6416). A tap naming no

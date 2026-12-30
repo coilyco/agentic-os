@@ -2685,10 +2685,12 @@ export function keptPageAddress(page: string): string | null {
   return keptAddress({ page, accountDaemonId: onAccount ? daemonId : undefined, hostAddress: host.brokered ? undefined : (host.dial ?? host.address) }, CLIENT_ADDRESS);
 }
 
-/** The first machine that says it keeps a page, since its address names none (COI-5509).
- * `silent` names the machines that could not say. */
-export async function findPageHost(page: string): Promise<{ found: string | null; silent: string[]; removed?: boolean }> {
+/** The first machine that keeps a page (COI-5509). `silent` could not say, `locked` wants
+ * a passkey, `answered` said no. Only `byPerson` runs a passkey (COI-6420). */
+export async function findPageHost(page: string, byPerson = false): Promise<{ found: string | null; silent: string[]; locked: string[]; answered: number; removed?: boolean }> {
   const silent: string[] = [];
+  const locked: string[] = [];
+  let answered = 0;
   let removed = false;
   // One at a time: the broker caps how many tickets sit unused.
   for (const host of app.hosts.filter((each) => each.kind === "daemon")) {
@@ -2697,15 +2699,19 @@ export async function findPageHost(page: string): Promise<{ found: string | null
       continue;
     }
     try {
-      const url = host.brokered ? (await brokerClient!.connect(host.brokered.daemonId)).url : (host.dial ?? host.address);
-      const answer = await askForPage(url, page);
-      if (answer.held) return { found: host.id, silent };
+      const via = host.brokered ? brokeredFor(accountsClient!, brokerClient!, host.brokered.daemonId) : null;
+      const url = via ? await via.dial() : (host.dial ?? host.address);
+      // A brokered channel starts locked, so the account opens it first.
+      const unlock = via ? (byPerson ? via.unlock : (id: string, nonce: string) => accountsClient!.unlockBySession(id, nonce).then((grant) => grant.token)) : undefined;
+      const answer = await askForPage(url, page, undefined, unlock);
+      if (answer.held) return { found: host.id, silent, locked, answered };
+      answered++;
       removed ||= answer.removed;
-    } catch {
-      silent.push(host.label);
+    } catch (error) {
+      (error instanceof Refusal ? locked : silent).push(host.label);
     }
   }
-  return { found: null, silent, removed };
+  return { found: null, silent, locked, answered, removed };
 }
 
 /** The attached daemon's notes, newest first. Only it can put its own away. */
