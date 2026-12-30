@@ -221,7 +221,7 @@ func (l *brokerLink) eventState(kind string) string {
 // broker's reachable push covers the return.
 func (l *brokerLink) emit(e waitEvent) {
 	msg := brokerMsg{Type: "treehouse.reg.event.v1", Kind: e.Kind, SessionName: e.Session, Role: e.Role, Identity: e.Identity,
-		Title: e.Title, Body: e.Body, Page: e.Page}
+		Title: e.Title, Body: e.Body, Page: e.Page, Note: e.Note}
 	// The question leaves the daemon only for an ask, and only when the owner turned it on.
 	// The setting is read here, per event, so a change applies to the next one.
 	if e.Kind == "ask" && l.settings != nil && l.settings.Bool(l.identity.Owner, settingPushQuestionText, false) {
@@ -238,6 +238,7 @@ func (l *brokerLink) emit(e waitEvent) {
 		return
 	}
 	msg = noteForBroker(msg, s.noteKind)
+	msg = noteIDForBroker(msg, s.notifyNote)
 	// A broker that does not read notify would end the link on it.
 	if msg.Kind == "notify" && !s.notifyKind {
 		l.d.logf("no phone push for a notify: the Treehouse broker does not read it")
@@ -247,6 +248,15 @@ func (l *brokerLink) emit(e waitEvent) {
 		defer l.d.guard("broker event")
 		_ = s.send(context.Background(), msg)
 	}()
+}
+
+// noteIDForBroker drops a notify's id for a broker without notify-note, which would
+// end the link on a member it does not know.
+func noteIDForBroker(msg brokerMsg, notifyNote bool) brokerMsg {
+	if !notifyNote {
+		msg.Note = ""
+	}
+	return msg
 }
 
 // noteForBroker cuts a note to a notify for a broker without note-event, which would end

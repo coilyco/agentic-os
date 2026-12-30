@@ -294,7 +294,7 @@ func (u *localUsers) NotifyPush(payload pushPayload) pushOutcome {
 			out.Broker = u.brokerState(payload.Kind)
 		}
 		u.brokerEvent(waitEvent{Kind: payload.Kind, Session: payload.Session, Role: payload.Role, Identity: payload.Identity,
-			Title: payload.Title, Body: payload.Body, Page: payload.Page})
+			Title: payload.Title, Body: payload.Body, Page: payload.Page, Note: payload.Note})
 	}
 	out.Push = u.pushWaiting(payload)
 	return out
