@@ -24,7 +24,9 @@
   };
   const split = $derived(pushSections());
   const focus = $derived(app.notificationFocus);
-  const lost = $derived(focus !== null && !pushlog.list.some((note) => note.id === focus));
+  // Before a host answers, an unknown ping may only be unloaded, so it says nothing yet.
+  const lost = $derived(focus !== null && app.attachedHostId !== null && !pushlog.list.some((note) => note.id === focus));
+  const waiting = $derived(focus !== null && app.attachedHostId === null && !pushlog.list.some((note) => note.id === focus));
   const colorOf = (role: string): string => roleFor({ role, identity: "", seat: "" }, app.roles).color;
 
   const when = (at: number): string => new Date(at).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
@@ -68,7 +70,7 @@
     <div class="who">
       <Creature role={note.role} color={colorOf(note.role)} size={32} />
       <div class="line">
-        <span class="name">{note.identity || note.session}{#if machine}<span class="machine"> on {machine}</span>{/if}</span>
+        <span class="name">{note.identity || note.session}{#if machine}<span class="machine">on {machine}</span>{/if}</span>
         <time datetime={new Date(note.at).toISOString()}>{when(note.at)}</time>
       </div>
     </div>
@@ -94,6 +96,7 @@
   <p class="lede">Every push sent to you in the last 7 days, on this device.</p>
   {#if message}<p class="note" role="status">{message}</p>{/if}
   {#if lost}<p class="note" role="status">That push is not in this list. It may be older than 7 days.</p>{/if}
+  {#if waiting}<p class="note" role="status">Connect to a host to load that push.</p>{/if}
 
   <h2 id="needs-title">Needs you <span class="n">{split.needs.length}</span></h2>
   {#if split.needs.length === 0}
@@ -127,7 +130,7 @@
   .who { display: flex; align-items: center; gap: 10px; min-width: 0; }
   .line { display: flex; flex-wrap: wrap; column-gap: 10px; min-width: 0; }
   .name { font-weight: 600; overflow-wrap: anywhere; }
-  .machine { font-weight: 400; color: var(--muted); }
+  .machine { font-weight: 400; color: var(--muted); margin-left: 0.4em; }
   time { color: var(--muted); font-size: 13px; }
   .title { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
   .body { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
