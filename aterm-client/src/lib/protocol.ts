@@ -320,6 +320,8 @@ export interface Notify {
   deadline?: number;
   /** The record the ping is about, an https address. */
   link?: string;
+  /** The daemon sent no push for it, so this client does not chime or raise a notice. */
+  quiet?: true;
 }
 
 export type HostEvent =

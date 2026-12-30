@@ -1195,14 +1195,17 @@ function attach(host: Host, connection: HostConnection): void {
     else if (event.type === "open_url") offerPage(event.session, event.url);
     else if (event.type === "staged") stageLine(event.label, { terminal: event.session, body: event.body, text: event.text });
     else if (event.type === "notify") {
-      // A replay is a notice the daemon held while no client was here, so it only lists.
-      if (!event.replay) app.notify = event.notify;
       // Every ping is listed on the Notifications page, read or not (COI-6416).
       recordPush(event.notify, host.id);
-      // A notify is sent once and the slot holds the latest, so keep it until opened or
-      // cleared (COI-6385). A ping from the seat on screen is read there, so not kept.
-      if (event.notify.page || openSeat() !== event.notify.session) recordNotice(event.notify, host.id, event.kept === true);
-      else if (event.kept) noticeRead(event.notify, host.id);
+      // A quiet ping is FYI the daemon pushed nowhere: no chime, notice or waiting row.
+      if (!event.notify.quiet) {
+        // A replay is a notice held while no client was here, so it only lists.
+        if (!event.replay) app.notify = event.notify;
+        // A notify is sent once and the slot holds the latest, so keep it until opened or
+        // cleared (COI-6385). A ping from the seat on screen is read there, so not kept.
+        if (event.notify.page || openSeat() !== event.notify.session) recordNotice(event.notify, host.id, event.kept === true);
+        else if (event.kept) noticeRead(event.notify, host.id);
+      }
     }
     // The daemon keeps notices, so tell it what was put away while it was out of reach.
     else if (event.type === "notify_log") recordLog(event.pings, event.seen, host.id);
