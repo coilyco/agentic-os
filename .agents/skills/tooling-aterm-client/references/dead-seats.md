@@ -17,9 +17,9 @@ A seat ended by `treehouse close` left its kitty window open, and a seat whose h
 ## The daemon still lists them
 
 * **The `dead` list.** `list`, `subscribe` to `sessions`, and every roster push carry `dead` beside `sessions`: `name`, `ref`, `role`, `identity`, `seat`, `started`, `ended`. Newest first, at most 12, started in the last 7 days, and only seats whose conversation the harness can resume. Absent means none.
-* **Leaving the list.** A reopen through the daemon stamps the record `reopened`. A later launch of the same conversation, such as `treehouse resume`, counts as reopened too. A live seat with the same `name@ref` is never listed.
+* **Leaving the list.** A reopen through the daemon stamps the record `reopened` and keeps it beside the new one. A later launch of the same conversation, such as `treehouse resume`, counts as reopened too. A live seat with the same `name@ref` is never listed.
 * **Dismissing.** `dismiss` with `target` as `name` or `name@ref` stamps the record `dismissed` and answers `dismissed {session}`, behind the `dismiss` feature and a typing connection like `reopen` (COI-4018). The seat stays off the list across a daemon restart. Its record stays, so `treehouse resume` still resumes it and `--list` still shows it. A seat not on the list is an error.
-* **The client shows no list** (COI-4473): Kai never used it. The client still parses `dead`, and Reopen remains on the note that follows a close. `treehouse resume` brings a dead seat back.
+* **The client shows no list** (COI-4473): Kai never used it. The client still parses `dead`, and Reopen stays on the note after a close. `treehouse resume` brings a dead seat back.
 
 ## Auto-reopen
 

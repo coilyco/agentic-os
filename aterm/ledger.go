@@ -69,8 +69,8 @@ func defaultLedgerDir() string {
 // earlier tests' daemon goroutines read it. Tests pass their own to the *Guarded forms.
 var ledgerGuard func(dir string) error
 
-// file is where the record lives: under its name, unless that file holds another
-// session, which a reused name never overwrites.
+// file is where the record lives: under its name, unless that file holds another session
+// or a lost one, which a reopen must not erase (COI-6291).
 func (e ledgerEntry) file(dir string) string {
 	own := filepath.Join(dir, fileStem(e.Name)+"-"+sessionRef(e.Name, e.Started)+".json")
 	if _, err := os.Stat(own); err == nil {
@@ -78,7 +78,7 @@ func (e ledgerEntry) file(dir string) string {
 	}
 	named := filepath.Join(dir, fileStem(e.Name)+".json")
 	if held, ok := readLedgerFile(named); ok && !held.Started.Equal(e.Started) &&
-		(held.Conversation == "" || held.Conversation != e.Conversation) {
+		(held.Lost || held.Conversation == "" || held.Conversation != e.Conversation) {
 		return own
 	}
 	return named
