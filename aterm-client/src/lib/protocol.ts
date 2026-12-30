@@ -314,6 +314,12 @@ export interface Notify {
   at: number;
   /** The Treehouse page a tap opens, in place of the seat. */
   page?: string;
+  /** The ping asks something of Kai: a question, a waiting page, a gate (COI-6416). */
+  needs?: true;
+  /** When it needs her by, epoch ms. Only with `needs`. */
+  deadline?: number;
+  /** The record the ping is about, an https address. */
+  link?: string;
 }
 
 export type HostEvent =

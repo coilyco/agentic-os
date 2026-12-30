@@ -25,6 +25,10 @@ A `notify` frame is sent once and the daemon keeps no copy, so a ping lives in t
 
 A daemon that lists `notify_replay` (COI-6389) keeps each ping with a `session` for 7 days, newest 50, and sends every unseen one again, oldest first, as `notify` with `replay: true` when a client subscribes. The client lists a replay and makes no sound or banner. Opening or clearing a kept note sends `notice_seen` with `notify_id`, the daemon marks it seen for every device and answers `unseen`, and other attached clients get the same frame with no id, which empties their lists. A note put away while that daemon is out of reach waits in `aterm.notices-seen.v1` and is sent when it attaches, so a replay never lists it again.
 
+## The Notifications page (COI-6416)
+
+Every `notify` this device hears, live or replayed, is kept in `aterm.pushlog.v1` for 7 days (newest 200, one row per ping id) and listed on the Notifications page at `#/notifications`. A ping that asks something of Kai carries `needs` (and `deadline`, `link`) from the daemon and sits under "Needs you" until she opens it, marks it done, or the page it names stops waiting. Everything else is FYI. A tap on any ping (service worker, Mac, Android, the in-app toast) opens `#/notifications/<ping id>` scrolled to that row, never a bare seat. The Web Push payload names the ping in `note`, and Android's `aterm.notified.v1` record keeps it beside the seat. A Mac tap carries only the seat and page, so the page lands on the newest row from that seat, as it does for a daemon that sends no `note`.
+
 ## Not verified
 
 * The Mac app showing a banner, and a click opening its seat. The commands compile and their parsing is tested, and nothing has posted on a real desktop. An ad-hoc build resets macOS privacy grants (COI-3477).

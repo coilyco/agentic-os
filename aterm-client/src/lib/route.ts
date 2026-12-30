@@ -7,9 +7,11 @@ export interface Shown {
   settingsOpen: boolean;
   configurationOpen: boolean;
   linearOpen: boolean;
+  notificationsOpen: boolean;
+  notificationFocus: string | null;
 }
 
-export type Route = { kind: "seat"; id: string } | { kind: "role"; slug: string } | { kind: "settings" } | { kind: "configuration" } | { kind: "linear" };
+export type Route = { kind: "seat"; id: string } | { kind: "role"; slug: string } | { kind: "settings" } | { kind: "configuration" } | { kind: "linear" } | { kind: "notifications"; note?: string };
 
 const WORD = /^[A-Za-z0-9._~-]{1,160}$/;
 
@@ -19,6 +21,7 @@ export function routeOf(shown: Shown): Route | null {
   if (shown.settingsOpen) return { kind: "settings" };
   if (shown.configurationOpen) return { kind: "configuration" };
   if (shown.linearOpen) return { kind: "linear" };
+  if (shown.notificationsOpen) return { kind: "notifications", ...(shown.notificationFocus ? { note: shown.notificationFocus } : {}) };
   if (shown.selectedRole) return { kind: "role", slug: shown.selectedRole };
   return null;
 }
@@ -27,6 +30,7 @@ export function routeOf(shown: Shown): Route | null {
 export function hashOf(route: Route): string {
   if (route.kind === "seat") return `#/seat/${encodeURIComponent(route.id)}`;
   if (route.kind === "role") return `#/role/${encodeURIComponent(route.slug)}`;
+  if (route.kind === "notifications" && route.note) return `#/notifications/${encodeURIComponent(route.note)}`;
   return `#/${route.kind}`;
 }
 
@@ -37,6 +41,8 @@ export function parseHash(hash: string): Route | null {
   const word = rest === undefined ? null : decodeWord(rest);
   if (area === "seat" && word) return { kind: "seat", id: word };
   if (area === "role" && word) return { kind: "role", slug: word };
+  if (area === "notifications" && rest === undefined) return { kind: "notifications" };
+  if (area === "notifications" && word) return { kind: "notifications", note: word };
   if (rest === undefined && (area === "settings" || area === "configuration" || area === "linear")) return { kind: area };
   return null;
 }

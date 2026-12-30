@@ -1,0 +1,53 @@
+// Every push is listed on the Notifications page, a push that asks something sits under
+// "Needs you", and a tap on a ping lands on its own row (COI-6416).
+import { afterEach, expect, it } from "vitest";
+import { fireEvent, SEATS, startBed, until, within, type Bed } from "./bed.ts";
+
+let bed: Bed;
+afterEach(async () => {
+  await bed.stop();
+});
+
+const ping = (id: string, extra: Record<string, unknown> = {}) => ({
+  type: "notify",
+  notify: { id, session: SEATS.griffin.id, role: "prod-director", identity: "Griffin-Goose", title: `Title ${id}`, body: `Body ${id}`, at: new Date().toISOString(), ...extra },
+});
+
+const page = () => document.querySelector<HTMLElement>("section.notifications");
+
+async function start(device: "phone" | "desktop") {
+  localStorage.removeItem("aterm.pushlog.v1");
+  bed = await startBed({ device });
+  await bed.openSeat(SEATS.imp);
+  return import("../lib/app.svelte");
+}
+
+it.each(["phone", "desktop"] as const)("lists every push, asks first, and opens a tapped ping on its row, on a %s", async (device) => {
+  const { openNotifications } = await start(device);
+  bed.mock.push(ping("n1"));
+  bed.mock.push(ping("n2", { needs: true, deadline: new Date(Date.now() + 3_600_000).toISOString(), link: "https://linear.app/coilyco/issue/COI-1" }));
+  const { pushlog } = await import("../lib/pushlog.svelte");
+  await until(() => pushlog.list.length === 2, "both pushes kept");
+
+  openNotifications("n1");
+  await until(page, "the Notifications page");
+  const needs = within(page()!).getByRole("list", { name: /Needs you/ });
+  const fyi = within(page()!).getByRole("list", { name: /FYI/ });
+  expect(within(needs).getByText("Title n2")).toBeTruthy();
+  expect(within(needs).getByText(/Needs an answer by/)).toBeTruthy();
+  expect(within(needs).getByRole("button", { name: "Open the record for Title n2" })).toBeTruthy();
+  expect(within(fyi).getByText("Body n1")).toBeTruthy();
+  await until(() => page()!.querySelector("[data-note='n1'].focused"), "the tapped row highlighted");
+}, 30_000);
+
+it("keeps a push after it is read, and moves a done ask under FYI", async () => {
+  const { openNotifications } = await start("desktop");
+  bed.mock.push(ping("n3", { needs: true }));
+  const { pushlog } = await import("../lib/pushlog.svelte");
+  await until(() => pushlog.list.length === 1, "the push kept");
+  openNotifications();
+  const root = await until(page, "the Notifications page");
+  fireEvent.click(within(root).getByRole("button", { name: "Mark done: Title n3" }));
+  await until(() => within(root).queryByRole("list", { name: /FYI/ })?.textContent?.includes("Title n3"), "the row under FYI");
+  expect(within(root).getByTestId("needs-empty")).toBeTruthy();
+}, 30_000);

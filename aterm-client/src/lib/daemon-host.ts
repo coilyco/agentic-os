@@ -43,7 +43,7 @@ import { pinsFrom, type Pins } from "./pins";
 import { decodeNotes } from "./notes";
 import { decodeDrafts } from "./stash";
 import { decodeWidgets } from "./widgets";
-import type { PageStoreChannel, PageStoreEntry, PageViewChannel } from "./protocol";
+import type { Notify, PageStoreChannel, PageStoreEntry, PageViewChannel } from "./protocol";
 import { DIRECT_REDIALS } from "./direct-path";
 
 export const FORMAT = "aterm.daemon.v1";
@@ -264,7 +264,7 @@ interface Frame {
   image?: string;
   record?: string;
   /** A coordinator seat's ping, on the sessions channel. */
-  notify?: { id?: string; session?: string; role?: string; identity?: string; title?: string; body?: string; at?: string; page?: string };
+  notify?: { id?: string; session?: string; role?: string; identity?: string; title?: string; body?: string; at?: string; page?: string; needs?: boolean; deadline?: string; link?: string };
   /** On a `notify`, a kept notice sent again to a client that was away. */
   replay?: boolean;
   /** On a `notice_seen`, every notice still unseen. */
@@ -409,6 +409,16 @@ export const PUSH_FEATURE = "web-push";
 /** `welcome.features` names this when the daemon keeps notes (COI-5213). */
 export const NOTES_FEATURE = "notes";
 export const NOTICE_LOG_FEATURE = "notify_replay";
+
+/** What a ping asks of Kai, when the daemon says (COI-6416). Saying nothing is FYI. */
+function askOf(note: { needs?: boolean; deadline?: string; link?: string }): Pick<Notify, "needs" | "deadline" | "link"> {
+  const deadline = Date.parse(note.deadline ?? "");
+  return {
+    ...(note.needs === true ? { needs: true as const } : {}),
+    ...(note.needs === true && deadline ? { deadline } : {}),
+    ...(typeof note.link === "string" && /^https:\/\//.test(note.link) ? { link: note.link } : {}),
+  };
+}
 /** `welcome.features` names this when the daemon stashes unsent drafts (COI-5489). */
 export const DRAFT_STASH_FEATURE = "draft-stash";
 
@@ -2125,7 +2135,7 @@ export class DaemonHost implements HostConnection {
         const note = frame.notify;
         if (this.features.has("notify") && note?.id && note.session && note.title) {
           const kept = this.features.has(NOTICE_LOG_FEATURE);
-          this.emit({ type: "notify", notify: { id: note.id, session: note.session, role: note.role ?? "", identity: note.identity ?? "", title: note.title, body: note.body ?? "", at: Date.parse(note.at ?? "") || Date.now(), ...(note.page ? { page: note.page } : {}) }, ...(kept && frame.replay ? { replay: true as const } : {}), ...(kept ? { kept: true as const } : {}) });
+          this.emit({ type: "notify", notify: { id: note.id, session: note.session, role: note.role ?? "", identity: note.identity ?? "", title: note.title, body: note.body ?? "", at: Date.parse(note.at ?? "") || Date.now(), ...(note.page ? { page: note.page } : {}), ...askOf(note) }, ...(kept && frame.replay ? { replay: true as const } : {}), ...(kept ? { kept: true as const } : {}) });
         }
         return;
       }

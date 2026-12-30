@@ -86,15 +86,21 @@ export function nativeNotice(note: Notify, android = onAndroid()): { options: { 
 
 /** What was raised and not yet tapped, by notification id. A tap carries no notification
  * on Android (the plugin never fills it), so this is how a tap finds its seat. */
-export type Noted = Record<string, { session: string; at: number; page?: string }>;
+export type Noted = Record<string, { session: string; at: number; page?: string; note?: string }>;
 
 /** What a tap opens: the page when the notification names one, else the seat. */
 export interface Tapped {
   session: string;
   page?: string;
+  /** The ping's id, when the notification names it: the page opens on its row. */
+  note?: string;
 }
 
-const tappedAs = (session: string, page: unknown): Tapped => (pageId(page) ? { session, page: pageId(page)! } : { session });
+const tappedAs = (session: string, page: unknown, note?: unknown): Tapped => ({
+  session,
+  ...(pageId(page) ? { page: pageId(page)! } : {}),
+  ...(typeof note === "string" && note ? { note } : {}),
+});
 
 const NOTED_KEY = "aterm.notified.v1";
 const NOTED_KEEP_MS = 24 * 60 * 60 * 1000;
@@ -105,8 +111,8 @@ export function parseNoted(text: string | null, now: number): Noted {
     if (typeof raw !== "object" || raw === null) return {};
     const kept: Noted = {};
     for (const [id, entry] of Object.entries(raw)) {
-      const { session, at, page } = (entry ?? {}) as { session?: unknown; at?: unknown; page?: unknown };
-      if (typeof session === "string" && typeof at === "number" && now - at < NOTED_KEEP_MS) kept[id] = { ...tappedAs(session, page), at };
+      const { session, at, page, note } = (entry ?? {}) as { session?: unknown; at?: unknown; page?: unknown; note?: unknown };
+      if (typeof session === "string" && typeof at === "number" && now - at < NOTED_KEEP_MS) kept[id] = { ...tappedAs(session, page, note), at };
     }
     return kept;
   } catch {
@@ -136,7 +142,7 @@ export function tappedFromActive(noted: Noted, active: ReadonlySet<number>): ({ 
   const gone = Object.entries(noted)
     .filter(([id]) => !active.has(Number(id)))
     .sort((a, b) => b[1].at - a[1].at)[0];
-  return gone ? { id: gone[0], ...tappedAs(gone[1].session, gone[1].page) } : null;
+  return gone ? { id: gone[0], ...tappedAs(gone[1].session, gone[1].page, gone[1].note) } : null;
 }
 
 async function activeIds(core: Core): Promise<Set<number> | null> {
@@ -160,7 +166,7 @@ export async function showNative(core: Core, note: Notify, now = Date.now(), mac
     return false;
   }
   const noted = loadNoted(now);
-  noted[String(noticeId(note.page ?? note.session))] = { ...tappedAs(note.session, note.page), at: now };
+  noted[String(noticeId(note.page ?? note.session))] = { ...tappedAs(note.session, note.page, note.id), at: now };
   storeNoted(noted);
   return true;
 }
@@ -169,7 +175,7 @@ export async function showNative(core: Core, note: Notify, now = Date.now(), mac
  * with the notification and its extras, on Android only. Anything else names no seat. */
 export function tappedSeat(payload: unknown): Tapped | null {
   const extra = (payload as { notification?: { extra?: { session?: unknown; page?: unknown } } } | null)?.notification?.extra;
-  return typeof extra?.session === "string" && extra.session !== "" ? tappedAs(extra.session, extra.page) : null;
+  return typeof extra?.session === "string" && extra.session !== "" ? tappedAs(extra.session, extra.page, (extra as { note?: unknown }).note) : null;
 }
 
 /** The seat of a tap: the payload's, if the plugin fills it, else from the record. */
@@ -182,7 +188,7 @@ export async function seatOfTap(core: Core, payload: unknown, now = Date.now()):
   if (!found) return null;
   delete noted[found.id];
   storeNoted(noted);
-  return tappedAs(found.session, found.page);
+  return tappedAs(found.session, found.page, found.note);
 }
 
 /** The Mac app raises this on its own window when a notification is clicked. */

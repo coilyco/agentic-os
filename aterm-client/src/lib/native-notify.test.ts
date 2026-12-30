@@ -138,7 +138,7 @@ describe("a tap that names no seat", () => {
     await showNative(core(sent), note, 1000);
     const active = vi.fn(() => Promise.resolve([] as unknown[]));
     const asked = (command: string) => (command === "plugin:notification|get_active" ? active() : Promise.resolve(null));
-    expect(await seatOfTap(core(asked), { actionId: "tap" }, 2000)).toEqual({ session: note.session });
+    expect(await seatOfTap(core(asked), { actionId: "tap" }, 2000)).toEqual({ session: note.session, note: note.id });
     // The same tap seen again has nothing left to open.
     expect(await seatOfTap(core(asked), { actionId: "tap" }, 3000)).toBeNull();
   });

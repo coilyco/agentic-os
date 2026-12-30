@@ -21,6 +21,8 @@ export interface Toast {
   text: string;
   /** For a page, the one a tap opens in the reader instead of the seat (COI-3330). */
   pageId?: string;
+  /** For a coordinator ping, its id: a tap opens that row on the Notifications page. */
+  noteId?: string;
 }
 
 /** Waiting seats but the one on screen, as one toast: first named, rest counted. */
