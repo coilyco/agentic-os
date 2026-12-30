@@ -198,6 +198,8 @@ type waitEvent struct {
 	Question string
 	// Title, Body and Page are set for a notify alone.
 	Title, Body, Page string
+	// Note is a notify's id, which the broker reads only when it lists notify-note.
+	Note string
 }
 
 type watchedSeat struct {
