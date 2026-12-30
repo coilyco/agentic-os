@@ -10,6 +10,8 @@ Anything that is not an image, or is over one frame, goes by [`file_upload`](fil
 
 **The cap is 3,000,000 bytes, set by the frame and not by taste.** A frame is one JSON line capped at 4 MiB, base64 is 4/3 the size of its bytes, and a longer frame drops the connection before the daemon can reply. `too_large` is checked before anything is written. A client larger than the cap resizes first.
 
+**The client sends a picture over 700,000 bytes as `file_upload` pieces (COI-6423).** The broker drops a brokered client's socket on any message over 1 MiB and logs it as a plain close, and one `image_upload` frame is 4/3 the picture, so a phone photo over about 786 KB never reached the daemon. The pieces land in the same `images/` directory and are typed as a path the same way, and a picture named nothing gets a `.png`, `.jpg`, `.gif` or `.webp` so the seat reads it as one. A host with no `file-upload` keeps the one frame.
+
 **No count caps a seat (COI-4511).** A seat's uploads are held to a byte budget, 256 MiB unless `--image-budget` or `ATERM_IMAGE_BUDGET_BYTES` (in `daemon.env`) says otherwise. An upload that would pass it removes the oldest files first and is never refused for room. The floor is 48,000,000 bytes, one full send, and a daemon given less does not start. An evicted image reads back as `image_gone`. A host on an older build still answers `too_many`.
 
 **Files live in `images/<session>-<start>/` beside the daemon socket.** The socket directory is the one place every seat that reaches the daemon shares, which a session shadow's `HOME` or working directory is not. The directories are 0700 and the files 0600, so only the user reads them. The start time keeps a recycled pool name from inheriting an older seat's files.
