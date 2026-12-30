@@ -93,8 +93,8 @@ func fakeBackend() mcpBackend {
 			}
 			return frame{}, nil
 		},
-		notify: func(title, body, page string) (notifyResult, error) {
-			if title == "refused" {
+		notify: func(args notifyArgs) (notifyResult, error) {
+			if args.Title == "refused" {
 				return notifyResult{}, errors.New("not_coordinator: only a coordinator role may notify Kai")
 			}
 			return notifyResult{ID: "n1", Session: "prod-director-griffin-goose", Offered: 2, Broker: brokerSent, Push: pushReport{State: pushSettled, Tried: 1, Accepted: 1}}, nil

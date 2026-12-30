@@ -151,7 +151,8 @@ func TestNotifyPushesToABrowserThatIsNotConnected(t *testing.T) {
 		t.Fatal(err)
 	}
 	_ = browser.Close()
-	if _, err := notifyFrame(t, coordinator, "Decision needed", "Ship it?"); err != nil {
+	sent, err := notifyFrame(t, coordinator, "Decision needed", "Ship it?")
+	if err != nil {
 		t.Fatalf("notify: %v", err)
 	}
 	select {
@@ -161,7 +162,7 @@ func TestNotifyPushesToABrowserThatIsNotConnected(t *testing.T) {
 			t.Fatal(err)
 		}
 		want := pushPayload{Kind: "notify", Session: "eng-platform-beetle-ox", Role: "eng-platform", Identity: "Beetle-Ox",
-			Title: "Decision needed", Body: "Ship it?", Tag: "aterm-eng-platform-beetle-ox"}
+			Title: "Decision needed", Body: "Ship it?", Tag: "aterm-eng-platform-beetle-ox", Note: sent.NotifyID}
 		if payload != want {
 			t.Fatalf("push = %+v, want %+v", payload, want)
 		}

@@ -15,10 +15,11 @@ import (
 // the unseen ones on subscribe (COI-6389). See references/seat-state.md.
 const (
 	notifyReplayFeature = "notify_replay"
+	notifyLogFeature    = "notify_log"
 	notifyLogFile       = "notifications.json"
 	notifyLogFormat     = "aterm.notifications.v1"
-	// notifyLogKeep and notifyLogLife bound the log: newest 50, nothing past 7 days.
-	notifyLogKeep = 50
+	// notifyLogKeep and notifyLogLife bound the log: newest 200, nothing past 7 days.
+	notifyLogKeep = 200
 	notifyLogLife = 7 * 24 * time.Hour
 )
 
@@ -129,6 +130,28 @@ func (l *notifyLog) unseen() []notifyEvent {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	return unseenOf(l.trimLocked(l.entries))
+}
+
+// history is every kept notify newest first, and the ids among them a person has seen.
+func (l *notifyLog) history() ([]notifyEvent, []string) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	kept := l.trimLocked(l.entries)
+	pings, seen := make([]notifyEvent, 0, len(kept)), []string{}
+	for _, each := range slices.Backward(kept) {
+		pings = append(pings, each.notifyEvent)
+		if each.Seen {
+			seen = append(seen, each.ID)
+		}
+	}
+	return pings, seen
+}
+
+// notifyLogFrame is `notify_log`, the whole kept history for a notifications page. It
+// only reads, so any attached client may ask.
+func (d *daemon) notifyLogFrame(cl *client, message frame) error {
+	pings, seen := d.notifyLog.history()
+	return cl.c.write(frame{Type: "notify_log", ID: message.ID, Pings: &pings, SeenIDs: &seen})
 }
 
 func unseenOf(entries []loggedNotify) []notifyEvent {
