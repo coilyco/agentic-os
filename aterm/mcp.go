@@ -59,7 +59,7 @@ type mcpBackend struct {
 	// withdraw takes back the seat's waiting questions, the named one or all.
 	withdraw func(id string) (string, error)
 	inbox    func(all bool) ([]inboxMessage, error)
-	notify   func(title, body, page string) (notifyResult, error)
+	notify   func(args notifyArgs) (notifyResult, error)
 	// note leaves Kai a sticky note, kept until a person dismisses it.
 	note func(text string) (noteResult, error)
 }
@@ -159,9 +159,13 @@ type sendNoteInput struct {
 }
 
 type notifyKaiInput struct {
-	Title string `json:"title" jsonschema:"what happened, one line, at most 60 characters"`
-	Body  string `json:"body" jsonschema:"what Kai needs to decide or know, at most 140 characters"`
-	Page  string `json:"page,omitempty" jsonschema:"a published page id, when the tap should open that page instead of your seat"`
+	Title    string `json:"title" jsonschema:"what happened, one line, at most 60 characters"`
+	Body     string `json:"body" jsonschema:"what Kai needs to decide or know, at most 140 characters"`
+	Page     string `json:"page,omitempty" jsonschema:"a published page id, when the tap should open that page instead of your seat"`
+	NeedsYou bool   `json:"needs_you,omitempty" jsonschema:"true when this asks something of Kai (a question, a page waiting on her, a gate), which lists it under Needs you. False is FYI"`
+	// A string, since a seat writes the time out and the client parses it.
+	Deadline string `json:"deadline,omitempty" jsonschema:"RFC 3339 time the ask must be answered by, such as 2026-12-31T17:00:00Z. Only with needs_you"`
+	Link     string `json:"link,omitempty" jsonschema:"an https URL of the record the ping is about, which her Open link follows"`
 }
 
 type showMediaInput struct {
@@ -326,14 +330,17 @@ func newMCPServer(backend mcpBackend) *mcp.Server {
 			"for a real decision or a result that needs her, or the answer to a question of hers that fits a " +
 			"title and body (a URL, a path, a short fact), never for routine status, progress, or a step " +
 			"that finished. One per ten seconds per seat. Tapping it opens your seat, or the page `page` names, " +
-			"which is how another seat's page reaches the owner. Your own new page pings by itself. Give a `title` of at " +
+			"which is how another seat's page reaches the owner. Your own new page pings by itself. Set `needs_you` when it " +
+			"asks something of her, with a `deadline` if one exists, and `link` to the record it is about. Every ping is kept 7 days " +
+			"on her Notifications page. Give a `title` of at " +
 			"most 60 characters and a `body` of at most 140, both with content. Returns the notify id and three legs. " +
 			"`offered` is the attached clients that were sent it, and says nothing of display. `broker` is sent " +
 			"(handed to the broker link, which sends no receipt), no_link, unsupported, or off. `push` is the daemon's " +
 			"Web Push: disabled, no_subscriptions, pending, or settled with how many subscriptions it tried and the " +
 			"push services accepted. Report only what those say, never that Kai saw it.",
 	}, func(_ context.Context, _ *mcp.CallToolRequest, input notifyKaiInput) (*mcp.CallToolResult, any, error) {
-		result, err := backend.notify(input.Title, input.Body, input.Page)
+		result, err := backend.notify(notifyArgs{Title: input.Title, Body: input.Body, Page: input.Page,
+			Link: input.Link, Deadline: input.Deadline, NeedsYou: input.NeedsYou})
 		if err != nil {
 			return textResult(err.Error(), true)
 		}

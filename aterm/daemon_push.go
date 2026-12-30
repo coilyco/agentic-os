@@ -42,6 +42,8 @@ type pushPayload struct {
 	Tag      string `json:"tag"`
 	// Page is the Treehouse page a tap opens, in place of the seat.
 	Page string `json:"page,omitempty"`
+	// Note is the notify id, so a tap opens its own row in the notification log.
+	Note string `json:"note,omitempty"`
 }
 
 // pushStore keeps subscriptions across a restart, since a browser subscribes
