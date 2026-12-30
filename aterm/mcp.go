@@ -46,7 +46,7 @@ type mcpBackend struct {
 	showChart  func(chartSpec) (frame, error)
 	focusMedia func(id string) (frame, error)
 	// publishPage and page reach the Treehouse pages host through the daemon.
-	publishPage func(title, path, html, page string, public *publicAsk) (frame, error)
+	publishPage func(title, path, html, page string, public *publicAsk, needs pageNeeds) (frame, error)
 	page        func(frame) (frame, error)
 	// hostPage and pageStore reach a durable daemon's own pages and answer stores.
 	hostPage  func(title, source, html, page string, waiting, standing bool) (frame, error)
@@ -166,6 +166,7 @@ type notifyKaiInput struct {
 	// A string, since a seat writes the time out and the client parses it.
 	Deadline string `json:"deadline,omitempty" jsonschema:"RFC 3339 time the ask must be answered by, such as 2026-12-31T17:00:00Z. Only with needs_you"`
 	Link     string `json:"link,omitempty" jsonschema:"an https URL of the record the ping is about, which her Open link follows"`
+	Quiet    bool   `json:"quiet,omitempty" jsonschema:"true for an FYI that needs no push: kept on her Notifications page, with no phone or watch push. Not with needs_you"`
 }
 
 type showMediaInput struct {
@@ -179,11 +180,13 @@ type focusMediaInput struct {
 }
 
 type publishPageInput struct {
-	Title  string     `json:"title" jsonschema:"the name shown in the page list, one line"`
-	HTML   string     `json:"html,omitempty" jsonschema:"the whole page as one self-contained HTML document, at most 2 MiB, needing no file. Give html or path, not both"`
-	Path   string     `json:"path,omitempty" jsonschema:"instead of html: an .html file, or a directory holding index.html and its assets, under your working directory or scratchpad, at most 8 MiB and 64 files"`
-	Page   string     `json:"page,omitempty" jsonschema:"the id of a page you published before, to replace it and keep its id"`
-	Public *publicAsk `json:"public,omitempty" jsonschema:"also ask the owner for a public link, {expires: 7d, another number of days, or never}. The page stays private and the publish succeeds, and the link exists only if the owner approves on a card"`
+	Title    string     `json:"title" jsonschema:"the name shown in the page list, one line"`
+	HTML     string     `json:"html,omitempty" jsonschema:"the whole page as one self-contained HTML document, at most 2 MiB, needing no file. Give html or path, not both"`
+	Path     string     `json:"path,omitempty" jsonschema:"instead of html: an .html file, or a directory holding index.html and its assets, under your working directory or scratchpad, at most 8 MiB and 64 files"`
+	Page     string     `json:"page,omitempty" jsonschema:"the id of a page you published before, to replace it and keep its id"`
+	Public   *publicAsk `json:"public,omitempty" jsonschema:"also ask the owner for a public link, {expires: 7d, another number of days, or never}. The page stays private and the publish succeeds, and the link exists only if the owner approves on a card"`
+	NeedsYou bool       `json:"needs_you,omitempty" jsonschema:"true when the page asks something of Kai, which pushes it to her phone and lists it under Needs you. A new page is otherwise kept quietly on her Notifications page"`
+	Deadline string     `json:"deadline,omitempty" jsonschema:"RFC 3339 time the ask must be answered by. Only with needs_you"`
 }
 
 type hostPageInput struct {
@@ -331,7 +334,8 @@ func newMCPServer(backend mcpBackend) *mcp.Server {
 			"title and body (a URL, a path, a short fact), never for routine status, progress, or a step " +
 			"that finished. One per ten seconds per seat. Tapping it opens your seat, or the page `page` names, " +
 			"which is how another seat's page reaches the owner. Your own new page pings by itself. Set `needs_you` when it " +
-			"asks something of her, with a `deadline` if one exists, and `link` to the record it is about. Every ping is kept 7 days " +
+			"asks something of her, with a `deadline` if one exists, and `link` to the record it is about. Set `quiet` for an FYI " +
+			"that needs no push, which only lands on her Notifications page, and send an overview only when it names each item that needs her. Every ping is kept 7 days " +
 			"on her Notifications page. Give a `title` of at " +
 			"most 60 characters and a `body` of at most 140, both with content. Returns the notify id and three legs. " +
 			"`offered` is the attached clients that were sent it, and says nothing of display. `broker` is sent " +
@@ -340,7 +344,7 @@ func newMCPServer(backend mcpBackend) *mcp.Server {
 			"push services accepted. Report only what those say, never that Kai saw it.",
 	}, func(_ context.Context, _ *mcp.CallToolRequest, input notifyKaiInput) (*mcp.CallToolResult, any, error) {
 		result, err := backend.notify(notifyArgs{Title: input.Title, Body: input.Body, Page: input.Page,
-			Link: input.Link, Deadline: input.Deadline, NeedsYou: input.NeedsYou})
+			Link: input.Link, Deadline: input.Deadline, NeedsYou: input.NeedsYou, Quiet: input.Quiet})
 		if err != nil {
 			return textResult(err.Error(), true)
 		}
@@ -640,9 +644,10 @@ func newMCPServer(backend mcpBackend) *mcp.Server {
 			"png, jpg, webp, gif, woff2, txt), under your working directory or scratchpad, at most 8 MiB and 64 files. The page runs sandboxed with no network: it may load " +
 			"its own files and common CDN hosts, and cannot call any API. Pass `page` to replace a page you published " +
 			"and keep its id. A file holding a session token is refused. Returns the page id, and the URL that opens " +
-			"it when this host names a client. Cite the page by that full URL, never a bare pg_ id. A coordinator seat's new page pings the owner by itself.",
+			"it when this host names a client. Cite the page by that full URL, never a bare pg_ id. A coordinator seat's new page lands quietly on the owner's Notifications page, and pushes only with `needs_you`.",
 	}, func(_ context.Context, _ *mcp.CallToolRequest, input publishPageInput) (*mcp.CallToolResult, any, error) {
-		reply, err := backend.publishPage(input.Title, input.Path, input.HTML, input.Page, input.Public)
+		reply, err := backend.publishPage(input.Title, input.Path, input.HTML, input.Page, input.Public,
+			pageNeeds{NeedsYou: input.NeedsYou, Deadline: input.Deadline})
 		if err != nil {
 			return nil, nil, err
 		}

@@ -141,6 +141,6 @@ func (d *daemon) alertQueued(s *ptySession, now time.Time) {
 	if title == "" {
 		return
 	}
-	_, delivered := d.ping(s, title, body, "")
+	_, delivered := d.ping(s, title, body, "", notifyAsk{Needs: true})
 	d.logf("alerted for %s, which holds mail at a card (%d attached clients): %s", s.name, delivered, body)
 }

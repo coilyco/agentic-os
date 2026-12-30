@@ -383,6 +383,10 @@ func (d *daemon) pagePublish(cl *client, message frame) error {
 	if err := message.PublicAsk.validate(); err != nil {
 		return err
 	}
+	ask, err := notifyAskOf(message)
+	if err != nil {
+		return err
+	}
 	item, err := d.pages.publish(ctx, s.name, message.Title, message.PageID, files)
 	if err != nil {
 		return err
@@ -391,8 +395,10 @@ func (d *daemon) pagePublish(cl *client, message frame) error {
 	d.notePublished(s, item.Page, message.Title)
 	item = d.linked(item)
 	// A new page only, so a seat that keeps replacing one never pings again. COI-4648
+	// It is kept for the Notifications page and pushes only when it needs Kai (COI-6371).
 	if message.PageID == "" && d.mayPing(s.role) {
-		d.pingPage(s, message.Title, item.Page)
+		ask.Quiet = !ask.Needs
+		d.pingPage(s, message.Title, item.Page, ask)
 	}
 	note := ""
 	if message.PublicAsk != nil {

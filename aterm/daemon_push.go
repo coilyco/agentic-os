@@ -290,7 +290,7 @@ func (u *localUsers) watchWaiting(done <-chan struct{}, every time.Duration) {
 			return
 		case now := <-ticker.C:
 			for _, event := range u.push.tracker.observe(u.host.views(), now) {
-				if !u.mayPing(event.Role) {
+				if !u.mayPing(event.Role) || event.Kind == "done" {
 					continue
 				}
 				u.pushWaiting(waitPayload(event, ""))

@@ -321,8 +321,9 @@ func TestPagesNeedAConfiguredHostAndALiveSeat(t *testing.T) {
 	}
 }
 
-// COI-4648: each page has its URL, and only a coordinator's new page pings.
-func TestACoordinatorsNewPagePingsAndEveryPageHasItsURL(t *testing.T) {
+// COI-4648, COI-6371: each page has its URL, a coordinator's new page is kept quietly,
+// and it pushes only when it needs Kai.
+func TestACoordinatorsNewPageIsKeptQuietlyAndPushesOnlyWhenItNeedsKai(t *testing.T) {
 	r, _ := pagesRig(t)
 	r.d.roster = flaggedRoster(t, "eng-platform")
 	link, err := url.Parse("https://client.example/aterm/")
@@ -335,18 +336,19 @@ func TestACoordinatorsNewPagePingsAndEveryPageHasItsURL(t *testing.T) {
 	worker, workerDir := r.seat("scientist-test")
 	boss, bossDir := r.seat("eng-platform-test")
 	boss.role = "eng-platform"
-	publish := func(s *ptySession, cwd, page string) frame {
+	publishAs := func(s *ptySession, cwd, page string, needs bool) frame {
 		t.Helper()
 		path := filepath.Join(cwd, "answer.html")
 		if err := os.WriteFile(path, []byte("<h1>one</h1>"), 0o600); err != nil {
 			t.Fatal(err)
 		}
-		reply, err := r.call(s, frame{Type: "page_publish", Title: "Grading", Path: path, PageID: page})
+		reply, err := r.call(s, frame{Type: "page_publish", Title: "Grading", Path: path, PageID: page, NeedsYou: needs})
 		if err != nil || reply.Page == nil {
 			t.Fatalf("publish: %+v %v", reply, err)
 		}
 		return reply
 	}
+	publish := func(s *ptySession, cwd, page string) frame { return publishAs(s, cwd, page, false) }
 	quiet := func(step string) {
 		t.Helper()
 		select {
@@ -364,13 +366,20 @@ func TestACoordinatorsNewPagePingsAndEveryPageHasItsURL(t *testing.T) {
 	publish(boss, bossDir, "pg_abcdefghijklmnopqrst")
 	quiet("a replaced page")
 	publish(boss, bossDir, "")
+	quiet("a coordinator's new page that asks nothing")
+	kept, _ := r.d.notifyLog.history()
+	if len(kept) != 1 || !kept[0].Quiet || kept[0].Needs || kept[0].Page != "pg_abcdefghijklmnopqrst" {
+		t.Fatalf("the quiet page is kept for the Notifications page: %+v", kept)
+	}
+	time.Sleep(notifyGap + 50*time.Millisecond)
+	publishAs(boss, bossDir, "", true)
 	select {
 	case got := <-brokered:
 		if got.Kind != "notify" || got.Title != "Grading" || got.Page != "pg_abcdefghijklmnopqrst" {
 			t.Fatalf("event = %+v", got)
 		}
 	case <-time.After(5 * time.Second):
-		t.Fatal("the coordinator's new page pinged nobody")
+		t.Fatal("a coordinator's page that needs Kai pinged nobody")
 	}
 }
 
