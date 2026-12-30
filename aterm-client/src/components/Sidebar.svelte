@@ -40,7 +40,7 @@
   import { foldOpen, toggleFold } from "../lib/seat-fold.svelte";
 
   // A hidden role's quiet seats leave the list. One that needs Kai, is pinned or is open stays.
-  const split = $derived(splitHidden(orderSessions(app.sessions, app.roles, pinnedNow), app.hiddenRoles, (seat) => seat.state === "failed" || pinnedNow(seat) || needs.has(seat.id) || seat.id === app.selectedSession));
+  const split = $derived(splitHidden(orderSessions(app.sessions, app.roles, (seat) => pinnedNow(seat) || waiting(seat, askLineFor(seat.id))), app.hiddenRoles, (seat) => seat.state === "failed" || pinnedNow(seat) || needs.has(seat.id) || seat.id === app.selectedSession));
   const live = $derived(splitSessions(split.shown));
   const onScreen = $derived(Boolean(app.selectedSession || app.selectedRole));
   const glowing = $derived(new Set(app.alerts.visual ? glowSeats().map((seat) => seat.sessionId) : []));
@@ -62,17 +62,16 @@
   const here = $derived(machines.find((row) => row.ids.includes(app.attachedHostId ?? "")));
   const hereLabel = $derived(here?.label ?? "");
   // The attached machine's other daemons count under its one heading (COI-5053).
-  // This machine lists the seats a person pinned and the one on screen. The rest wait behind a count (COI-5263).
+  // This machine lists the seats a person pinned, the one on screen and any waiting on her. The rest wait behind a count (COI-5263).
   const hereKey = $derived(here ? machineKey(here) : "here");
-  const hereFold = $derived(splitFold(live.running, (seat) => pinnedNow(seat) || seat.id === app.selectedSession));
+  const hereFold = $derived(splitFold(live.running, (seat) => pinnedNow(seat) || seat.id === app.selectedSession || waiting(seat, askLineFor(seat.id))));
   // Its other daemons' seats share the one fold, and show only what their role pins by default.
   const roles = $derived(startRoles());
   const underKey = $derived(here && live.running.length ? hereKey : undefined);
   const besideFolded = $derived(
-    underKey ? others.groups.filter((group) => group.machine === underKey).flatMap((group) => splitSessions(group.sessions).running.filter((seat) => !rolePinned(seat, roles))) : [],
+    underKey ? others.groups.filter((group) => group.machine === underKey).flatMap((group) => splitSessions(group.sessions).running.filter((seat) => !rolePinned(seat, roles) && !atPrompt(seat) && !needs.has(seat.id))) : [],
   );
   const hereFoldedCount = $derived(hereFold.folded.length + besideFolded.length);
-  const hereFoldWaiting = $derived(hereFold.folded.filter((seat) => waiting(seat, askLineFor(seat.id))).length + besideFolded.filter(atPrompt).length);
   const besideCount = $derived(others.groups.filter((group) => here && group.machine === machineKey(here)).reduce((sum, group) => sum + splitSessions(group.sessions).running.length, 0));
   // Machines with something a person can act on, said on the folded row.
   const troubled = $derived(machines.filter((row) => row.stale.length || (row.host.status.kind === "unreachable" && !row.host.brokered)).length);
@@ -440,7 +439,7 @@
       </div>
     {/if}
     {#if all && hereFoldedCount}
-      <SeatFold machine={hereKey} label={hereLabel || "this machine"} count={hereFoldedCount} waiting={hereFoldWaiting} open={foldOpen(hereKey)} controls="seats-more-here" ontoggle={() => toggleFold(hereKey)} />
+      <SeatFold machine={hereKey} label={hereLabel || "this machine"} count={hereFoldedCount} open={foldOpen(hereKey)} controls="seats-more-here" ontoggle={() => toggleFold(hereKey)} />
       {#if foldOpen(hereKey) && hereFold.folded.length}
         <div id="seats-more-here" role="tablist" aria-label={`More seats on ${hereLabel || "this machine"}`} aria-orientation="vertical" tabindex="-1" onkeydown={tablistKeys}>
           {#each hereFold.folded as session (session.id)}{@render seatTab(session, hereFold.folded)}{/each}
