@@ -1,5 +1,5 @@
-// each machine lists its pinned seats and the one on screen, and keeps the rest
-// behind a count that still says when one of them wants her (COI-5263).
+// each machine lists its pinned seats, the one on screen and any seat waiting on her,
+// and keeps the rest behind a count (COI-5263, COI-6419).
 import { afterEach, expect, it } from "vitest";
 import { fireEvent, screen, SEATS, startBed, until, type Bed } from "./bed.ts";
 
@@ -57,17 +57,27 @@ it("opens the fold to every seat, and remembers it over a reload", async () => {
   await until(() => bed.listed().length === 2, "the fold shut again");
 });
 
-it("keeps a seat that wants her counted and glowing on the shut fold", async () => {
+it("lists a seat that wants her above the fold, and drops it back once she answers (COI-6419)", async () => {
   await start();
   await until(() => fold("this Mac"), "the fold");
-  expect(fold("this Mac")!.getAttribute("data-glow")).toBe("false");
-  bed.mock.push(ask(3));
-  await until(() => fold("this Mac")?.getAttribute("aria-label") === "18 more seats on this Mac, 1 waiting", "the count of who is waiting");
-  expect(fold("this Mac")!.getAttribute("data-glow")).toBe("true");
   expect(bed.listed()).not.toContain("eng-platform-seat-3");
-  fireEvent.click(fold("this Mac")!);
-  await until(() => bed.listed().includes("eng-platform-seat-3"), "the asking seat in the list");
-  expect(fold("this Mac")!.getAttribute("data-glow"), "an open fold has the seat's own glow instead").toBe("false");
+  bed.mock.push(ask(3));
+  await until(() => bed.listed().includes("eng-platform-seat-3"), "the asking seat above the fold");
+  expect(fold("this Mac")!.getAttribute("aria-label"), "a listed seat is not counted in the fold").toBe("17 more seats on this Mac");
+  const order = bed.listed();
+  expect(order.indexOf("eng-platform-seat-3"), "waiting is at least as high as pinned").toBeLessThan(order.indexOf(SEATS.imp.id));
+  bed.mock.push({ type: "asked", ask_id: "ask-3", state: "answered", picks: [] } as never);
+  await until(() => !bed.listed().includes("eng-platform-seat-3"), "the seat back in the fold");
+  expect(fold("this Mac")!.getAttribute("aria-label")).toBe("18 more seats on this Mac");
+});
+
+it("lists a waiting seat in a phone's seat sheet too", async () => {
+  await start("phone");
+  await bed.openList();
+  await until(() => fold("this Mac"), "the fold in the sheet");
+  bed.mock.push(ask(5));
+  await until(() => bed.listed().includes("eng-platform-seat-5"), "the asking seat in the sheet");
+  expect(fold("this Mac")!.getAttribute("aria-label")).toBe("17 more seats on this Mac");
 });
 
 it("lists another machine's director and folds its other seats", async () => {
@@ -85,4 +95,19 @@ it("lists another machine's director and folds its other seats", async () => {
   fireEvent.click(fold("server")!);
   await until(() => remote().length === 6, "every seat on the other machine");
   expect(fold("this Mac")!.getAttribute("aria-expanded"), "each machine folds on its own").toBe("false");
+});
+
+it("lists another machine's seat that sits at a prompt above its fold (COI-6419)", async () => {
+  bed = await startBed({ sessions: here as never, pinnedRoles: ["prod-director"] });
+  const asking = { ...seat("eng-platform-far-2", "eng-platform", "Far-2"), state: "prompt" };
+  const there = [seat("prod-director-swift-griffin", "prod-director", "Swift-Griffin"), seat("eng-platform-far-1", "eng-platform", "Far-1"), asking];
+  const server = await bed.another({ daemonId: "daemon-server", sessions: there as never });
+  localStorage.setItem("aterm.hosts.v1", JSON.stringify([{ label: "server", address: server.address }]));
+  localStorage.removeItem(KEY);
+  await bed.load();
+  await bed.openSeat(SEATS.imp);
+  const remote = () => [...document.querySelectorAll('[id^="tab-remote-"]')].map((tab) => tab.querySelector(".name")?.textContent);
+  await until(() => fold("server"), "the other machine's fold");
+  expect(remote()).toEqual(["Swift-Griffin", "Far-2"]);
+  expect(fold("server")!.getAttribute("aria-label")).toBe("1 more seats on server");
 });
