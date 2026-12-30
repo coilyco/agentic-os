@@ -415,12 +415,12 @@ export const NOTICE_LOG_FEATURE = "notify_replay";
 /** The daemon lists every kept ping on request, for the Notifications page (COI-6416). */
 export const NOTIFY_LOG_FEATURE = "notify_log";
 
-interface WireNotify { id?: string; session?: string; role?: string; identity?: string; title?: string; body?: string; at?: string; page?: string; needs?: boolean; deadline?: string; link?: string }
+interface WireNotify { id?: string; session?: string; role?: string; identity?: string; title?: string; body?: string; at?: string; page?: string; needs?: boolean; deadline?: string; link?: string; quiet?: boolean }
 
 /** The ping a frame names, or null when it lacks what a row needs. */
 function notifyOf(note: WireNotify | undefined): Notify | null {
   if (!note?.id || !note.session || !note.title) return null;
-  return { id: note.id, session: note.session, role: note.role ?? "", identity: note.identity ?? "", title: note.title, body: note.body ?? "", at: Date.parse(note.at ?? "") || Date.now(), ...(note.page ? { page: note.page } : {}), ...askOf(note) };
+  return { id: note.id, session: note.session, role: note.role ?? "", identity: note.identity ?? "", title: note.title, body: note.body ?? "", at: Date.parse(note.at ?? "") || Date.now(), ...(note.page ? { page: note.page } : {}), ...(note.quiet === true ? { quiet: true as const } : {}), ...askOf(note) };
 }
 
 /** What a ping asks of Kai, when the daemon says (COI-6416). Saying nothing is FYI. */

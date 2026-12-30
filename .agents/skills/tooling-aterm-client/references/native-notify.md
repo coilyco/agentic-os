@@ -29,6 +29,8 @@ A daemon that lists `notify_replay` (COI-6389) keeps each ping with a `session` 
 
 Every `notify` this device hears, live or replayed, is kept in `aterm.pushlog.v1` for 7 days (newest 200, one row per ping id) and listed on the Notifications page at `#/notifications`. A ping that asks something of Kai carries `needs` (and `deadline`, `link`) from the daemon and sits under "Needs you" until she opens it, marks it done, or the page it names stops waiting. Everything else is FYI. A daemon that lists `notify_log` is asked for its whole kept history on attach (`pings` newest first, `seen` ids), so pings sent while this device was away are listed and an ask cleared on another device closes here. A tap on any ping (service worker, Mac, Android, the in-app toast) opens `#/notifications/<ping id>` scrolled to that row, never a bare seat. The Web Push payload names the ping in `note`, and Android's `aterm.notified.v1` record keeps it beside the seat. A Mac tap carries only the seat and page, so the page lands on the newest row from that seat, as it does for a daemon that sends no `note`.
 
+**A `notify` with `quiet: true` is FYI the daemon pushed nowhere (COI-6371).** The client lists it on the Notifications page and does nothing else: no chime, no system notice, no toast, no row under Waiting on you. A ping without `quiet` behaves as before, and `needs` still marks a Needs-you row.
+
 ## Not verified
 
 * The Mac app showing a banner, and a click opening its seat. The commands compile and their parsing is tested, and nothing has posted on a real desktop. An ad-hoc build resets macOS privacy grants (COI-3477).

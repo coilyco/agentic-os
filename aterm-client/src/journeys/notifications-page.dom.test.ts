@@ -72,3 +72,20 @@ it("lists what the daemon kept while this device was away, and closes an ask cle
   const byId = Object.fromEntries(again.pushlog.list.map((each) => [each.id, each.done === true]));
   expect(byId).toEqual({ k1: false, k2: true });
 }, 30_000);
+
+it("lists a quiet ping on the page and nowhere else: no notice, no toast, no waiting row (COI-6371)", async () => {
+  const { openNotifications, app } = await start("desktop");
+  const { notices } = await import("../lib/notices.svelte");
+  bed.mock.push(ping("q1", { quiet: true }));
+  bed.mock.push(ping("l1"));
+  const { pushlog } = await import("../lib/pushlog.svelte");
+  await until(() => pushlog.list.length === 2, "both pings kept");
+  expect(app.notify?.id).toBe("l1");
+  expect(notices.list.map((note) => note.id)).toEqual(["l1"]);
+  openNotifications();
+  const root = await until(page, "the Notifications page");
+  expect(within(root).getByText("Body q1")).toBeTruthy();
+  bed.mock.push(ping("q2", { quiet: true }));
+  await until(() => pushlog.list.length === 3, "the next quiet ping kept");
+  expect(app.notify?.id).toBe("l1");
+}, 30_000);
