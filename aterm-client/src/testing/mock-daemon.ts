@@ -303,7 +303,7 @@ export async function startMock(options: MockOptions = {}): Promise<Mock> {
   for (const role of roster.roles) if (options.pinnedRoles?.includes(role.slug)) role.pinned_by_default = true;
   // A daemon with no browser to stream does not list the feature.
   const base = () => (options.noBrowser ? FEATURES.filter((feature) => feature !== "browser") : options.browserClose ? [...FEATURES, "browser-close"] : FEATURES);
-  const served = () => (options.noticeLog ? [...base(), "notify_replay"] : base());
+  const served = () => (options.noticeLog ? [...base(), "notify_replay", "notify_log"] : base());
   // A daemon with the notice log keeps each notify until a client marks it seen.
   const noticeLog: { frame: Record<string, unknown>; id: string; seen: boolean }[] = [];
   const unseenNotices = () => noticeLog.filter((each) => !each.seen).map((each) => each.frame);
@@ -927,6 +927,10 @@ export async function startMock(options: MockOptions = {}): Promise<Mock> {
           send(socket, { type: frame.type === "secret_answer" ? "secret_stored" : "secret_cancelled", id: frame.id, ask_id: frame.ask_id });
           broadcast({ type: "secret_settled", ask_id: frame.ask_id });
           return;
+        }
+        case "notify_log": {
+          const pings = noticeLog.map((each) => each.frame).reverse();
+          return void send(socket, { type: "notify_log", id: frame.id, pings, seen: noticeLog.filter((each) => each.seen).map((each) => each.id) });
         }
         case "notice_seen": {
           const kept = noticeLog.find((each) => each.id === frame.notify_id);

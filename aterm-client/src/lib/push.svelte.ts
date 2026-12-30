@@ -1,4 +1,5 @@
-import { app, appRegistrar, applyRoute, beforeSignOut, brokeredHostOf, findPageHost, openByPerson, openHostedPage, openPage, openSeat, placeNow, refreshHostedPages, selectHost, signIn, signInThroughBrowser } from "./app.svelte";
+import { app, appRegistrar, applyRoute, beforeSignOut, brokeredHostOf, findPageHost, openByPerson, openHostedPage, openNotifications, openPage, openSeat, placeNow, refreshHostedPages, selectHost, signIn, signInThroughBrowser } from "./app.svelte";
+import { pushlog } from "./pushlog.svelte";
 import { restoreUnderway } from "./web-session";
 import { IN_APP } from "./build";
 import { disableAppPush, dueForRegistration, enableAppPush, listenForPushTaps, listenForTokenRefresh, loadAppPushOn, reRegister, reRegisterRefusal, refusal, SIGNED_OUT, storeAppPushOn, takeTap, type PushTap } from "./app-push";
@@ -185,7 +186,12 @@ async function seekPage(page: string): Promise<void> {
   pageWait.missing = silent;
 }
 
-const openTapped = (tapped: Tapped) => (tapped.page ? openPageFromNotification(tapped.page) : openSeatFromNotification(tapped.session));
+/** A tap opens the Notifications page on that ping's row (COI-6416). A tap naming no
+ * ping, as the Mac's, takes the newest one its seat and page sent. */
+const openTapped = (tapped: Tapped): void => {
+  const named = tapped.note ?? pushlog.list.find((each) => each.session === tapped.session && each.page === tapped.page)?.id;
+  openNotifications(named ?? null);
+};
 
 // A panel route waits for the machine to attach, which resets the panels as it does.
 let pendingRoute: Route | null = null;
@@ -289,7 +295,7 @@ export async function handleNotify(note: Notify): Promise<void> {
     const shown = new Notification(title, options);
     shown.onclick = () => {
       window.focus();
-      openTapped(note);
+      openTapped({ session: note.session, ...(note.page ? { page: note.page } : {}), note: note.id });
     };
   } catch {
     sayHere();

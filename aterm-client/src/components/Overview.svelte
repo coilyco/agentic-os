@@ -21,13 +21,14 @@
   import Widgets from "./Widgets.svelte";
   import WaitingOnYou from "./WaitingOnYou.svelte";
   import RetryLaunch from "./RetryLaunch.svelte";
-  import { app, askLineFor, askTitleFor, openByPerson, openConfiguration, openLinear, openSeatOn, openSettings, openWaiting, pinnedNow, seatsOverview, selectedHost, showAllRoles, showLogo } from "../lib/app.svelte";
+  import { app, askLineFor, askTitleFor, openByPerson, openConfiguration, openLinear, openNotifications, openSeatOn, openSettings, openWaiting, pinnedNow, seatsOverview, selectedHost, showAllRoles, showLogo } from "../lib/app.svelte";
   import { ageText, stalledAtStart, stalledText } from "../lib/age";
   import { limitText } from "../lib/usage-limit";
   import { groupOf, type StateKey } from "../lib/overview";
   import type { Session } from "../lib/protocol";
   import { tip } from "../lib/tip";
   import { activityFlag } from "../lib/seat-activity";
+  import { pushSections } from "../lib/pushlog-view.svelte";
   import { seatSummary, type Summary } from "../lib/seat-summary";
   import SeatCard from "./SeatCard.svelte";
   import { orderSessions, roleFor, sessionLabel, splitSessions } from "../lib/sessions";
@@ -46,6 +47,7 @@
   // Shared with keyboard paging, so the two orders never drift.
   const view = $derived(seatsOverview(now));
   // Only a host whose welcome lists `linear-records` offers the screen, and `arrived` says the welcome came.
+  const needsYou = $derived(pushSections().needs.length);
   const linearOffered = $derived(app.feedbackHost.arrived && !!app.connection?.linear);
   const needs = $derived(view.needs);
   const split = $derived(view.split);
@@ -186,6 +188,7 @@
     <!-- One row, and the row wraps whole under the title when 320px has no room beside it. -->
     <div class="entries">
       {#if linearOffered}<button type="button" class="button entry" onclick={openLinear}>Linear</button>{/if}
+      <button type="button" class="button entry" onclick={() => openNotifications()}>Notifications{#if needsYou}<span class="count" aria-label={`, ${needsYou} need you`}> {needsYou}</span>{/if}</button>
       <button type="button" class="button entry" onclick={openConfiguration}>Roles</button>
       <button type="button" class="button entry" onclick={openSettings}>Settings</button>
     </div>

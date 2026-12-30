@@ -20,6 +20,7 @@ import { nativeTokenStore } from "./kept-session";
 import { browserSessionHost, trackRestore } from "./web-session";
 import { nativeCore } from "./native-notify";
 import { heardSeen, noticeRead, noticesHeld, onNoticeSeen, pendingSeen, recordNotice } from "./notices.svelte";
+import { recordLog, recordPush } from "./pushlog.svelte";
 import { nativeProofStore } from "./resume-store";
 import { systemBrowser, type SystemBrowser } from "./system-browser";
 import { DaemonHost, DEFAULT_DAEMON_URL, askForPage, hostLabel, probe, listSeats } from "./daemon-host";
@@ -192,6 +193,9 @@ export const app = $state({
   configurationOpen: false,
   /** The Linear screen (COI-5984), which replaces the main panel as Settings does. */
   linearOpen: false,
+  /** The Notifications page, and the ping it is scrolled to (COI-6416). */
+  notificationsOpen: false,
+  notificationFocus: null as string | null,
   // The logo-only screen, reached from the overview's logo (COI-3518).
   logoHome: false,
   // The latest coordinator ping. Attention turns it into a chime and a notice.
@@ -330,7 +334,8 @@ export function overviewShown(): boolean {
     !app.selectedRole &&
     !app.settingsOpen &&
     !app.configurationOpen &&
-    !app.linearOpen
+    !app.linearOpen &&
+    !app.notificationsOpen
   );
 }
 
@@ -340,12 +345,14 @@ export function openSettings(): void {
   app.settingsOpen = true;
   app.configurationOpen = false;
   app.linearOpen = false;
+  app.notificationsOpen = false;
   app.logoHome = false;
 }
 
 /** Puts Configuration in the main panel. Picking a seat or host closes it. */
 export function openConfiguration(): void {
   app.configurationOpen = true;
+  app.notificationsOpen = false;
   app.settingsOpen = false;
   app.logoHome = false;
 }
@@ -353,6 +360,7 @@ export function openConfiguration(): void {
 /** Puts the Linear records in the main panel. Picking a seat or host closes it. */
 export function openLinear(): void {
   app.linearOpen = true;
+  app.notificationsOpen = false;
   app.settingsOpen = false;
   app.configurationOpen = false;
   app.logoHome = false;
@@ -360,6 +368,23 @@ export function openLinear(): void {
 
 export function closeLinear(): void {
   app.linearOpen = false;
+}
+
+/** Puts the Notifications page in the main panel, on `note`'s row when one is named. */
+export function openNotifications(note: string | null = null): void {
+  app.notificationsOpen = true;
+  app.notificationFocus = note;
+  app.settingsOpen = false;
+  app.configurationOpen = false;
+  app.linearOpen = false;
+  app.selectedSession = null;
+  app.selectedRole = null;
+  app.logoHome = false;
+}
+
+export function closeNotifications(): void {
+  app.notificationsOpen = false;
+  app.notificationFocus = null;
 }
 
 function linearUp(): void {
@@ -389,6 +414,7 @@ export function showSignIn(): void {
   app.settingsOpen = false;
   app.configurationOpen = false;
   app.linearOpen = false;
+  app.notificationsOpen = false;
   app.selectedHostId = null;
   app.selectedSession = null;
   app.selectedRole = null;
@@ -431,6 +457,7 @@ export function showHost(): void {
   app.settingsOpen = false;
   app.configurationOpen = false;
   app.linearOpen = false;
+  app.notificationsOpen = false;
   app.logoHome = false;
   launching = null;
   if (app.attachedHostId) storeLastOpen({ host: app.attachedHostId });
@@ -468,6 +495,7 @@ export function applyRoute(route: Route): boolean {
     selectRole(route.slug);
   } else if (route.kind === "settings") openSettings();
   else if (route.kind === "configuration") openConfiguration();
+  else if (route.kind === "notifications") openNotifications(route.note ?? null);
   else openLinear();
   return true;
 }
@@ -564,6 +592,7 @@ export function viewUp(): (() => void) | null {
   if (app.configurationOpen) return closeConfiguration;
   // A record is one level under the list, so Back reaches the list first.
   if (app.linearOpen) return linearUp;
+  if (app.notificationsOpen) return closeNotifications;
   if (app.selectedSession || app.selectedRole) return backToSeats;
   return app.attachedHostId && app.selectedHostId !== app.attachedHostId ? showHost : null;
 }
@@ -852,6 +881,7 @@ export function selectHost(host: Host): void {
   if (!(restoringNow && reopenSettings)) app.settingsOpen = false;
   app.configurationOpen = false;
   app.linearOpen = false;
+  app.notificationsOpen = false;
   app.logoHome = false;
   launching = null;
   storeLastOpen({ host: host.id });
@@ -1167,12 +1197,15 @@ function attach(host: Host, connection: HostConnection): void {
     else if (event.type === "notify") {
       // A replay is a notice the daemon held while no client was here, so it only lists.
       if (!event.replay) app.notify = event.notify;
+      // Every ping is listed on the Notifications page, read or not (COI-6416).
+      recordPush(event.notify, host.id);
       // A notify is sent once and the slot holds the latest, so keep it until opened or
       // cleared (COI-6385). A ping from the seat on screen is read there, so not kept.
       if (event.notify.page || openSeat() !== event.notify.session) recordNotice(event.notify, host.id, event.kept === true);
       else if (event.kept) noticeRead(event.notify, host.id);
     }
     // The daemon keeps notices, so tell it what was put away while it was out of reach.
+    else if (event.type === "notify_log") recordLog(event.pings, event.seen, host.id);
     else if (event.type === "notice_log") for (const id of pendingSeen(host.id)) app.connection?.markNoticeSeen?.(id);
     else if (event.type === "notice_seen") {
       noticesHeld(host.id, event.unseen);
@@ -1396,6 +1429,7 @@ export function selectSession(id: string): void {
   if (!(restoringNow && reopenSettings)) app.settingsOpen = false;
   app.configurationOpen = false;
   app.linearOpen = false;
+  app.notificationsOpen = false;
   app.logoHome = false;
   app.closing = null;
   launching = null;
@@ -1639,6 +1673,7 @@ export function selectRole(slug: string): void {
   app.settingsOpen = false;
   app.configurationOpen = false;
   app.linearOpen = false;
+  app.notificationsOpen = false;
   app.logoHome = false;
   launching = null;
   app.selectedRole = slug;

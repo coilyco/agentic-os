@@ -543,7 +543,7 @@
       </div>
     {/if}
     <!-- Settings is the page on a phone, so the host menu is not stacked above it. -->
-    {#if (!onScreen && !app.settingsOpen && !app.configurationOpen && !app.linearOpen) || menuOpen}
+    {#if (!onScreen && !app.settingsOpen && !app.configurationOpen && !app.linearOpen && !app.notificationsOpen) || menuOpen}
       <div id="sidebar-menu" class="menu" use:backCloses={menuOpen && closeMenu} data-flow={onScreen ? "sheet" : "page"} style:--menu-top={onScreen ? `${menuTop}px` : undefined}>
         <!-- Where the bar has no Home button, and on another host's page. -->
         {#if app.attachedHostId && (reading ? !underOverview : !onScreen && app.selectedHostId !== app.attachedHostId)}{@render homeButton(true)}{/if}
