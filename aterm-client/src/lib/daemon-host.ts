@@ -2632,8 +2632,8 @@ function askOnce(url: string, request: Record<string, unknown>, reply: string, t
 
 /** Whether the daemon keeps this hosted page, which a locked device may ask (COI-5509).
  * A daemon too old to say rejects. */
-export function askForPage(url: string, page: string, timeoutMs = DIAL_TIMEOUT_MS): Promise<{ held: boolean; removed: boolean }> {
-  return askOnce(url, { type: "page_find", id: "probe", page_id: page }, "page_found", timeoutMs).then((frame) => ({ held: frame.held === true, removed: frame.gone === true }));
+export function askForPage(url: string, page: string, timeoutMs = DIAL_TIMEOUT_MS, unlock?: UnlockAsk): Promise<{ held: boolean; removed: boolean }> {
+  return askOnce(url, { type: "page_find", id: "probe", page_id: page }, "page_found", timeoutMs, undefined, unlock).then((frame) => ({ held: frame.held === true, removed: frame.gone === true }));
 }
 
 /** One round trip to learn whether a daemon answers and how many sessions it holds. */

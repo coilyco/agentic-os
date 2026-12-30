@@ -14,7 +14,7 @@ const script = vi.hoisted(() => ({
   },
   calls: [] as string[],
   // What the machines answer, and what the pages host holds (COI-5509).
-  found: { found: null as string | null, silent: [] as string[], removed: false },
+  found: { found: null as string | null, silent: [] as string[], locked: [] as string[], answered: 0, removed: false },
   published: true,
 }));
 
@@ -29,8 +29,8 @@ vi.mock("./app.svelte", () => ({
     script.calls.push(`published ${id}`);
     if (script.published) script.app.hostedPages.open = { page: id };
   },
-  findPageHost: async (id: string) => {
-    script.calls.push(`asked ${id}`);
+  findPageHost: async (id: string, byPerson = false) => {
+    script.calls.push(`asked ${id}${byPerson ? " by person" : ""}`);
     return script.found;
   },
   refreshHostedPages: async () => {},
@@ -61,7 +61,7 @@ beforeEach(() => {
   store.clear();
   script.calls = [];
   script.app = { accounts: { status: "signed-out", hop: true, listed: true }, hostedPages: { configured: true, open: null, list: [{ page: PAGE }] }, hosts: [], artifacts: {}, attachedHostId: null };
-  script.found = { found: null, silent: [], removed: false };
+  script.found = { found: null, silent: [], locked: [], answered: 0, removed: false };
   script.published = true;
   vi.stubGlobal("sessionStorage", { getItem: (key: string) => store.get(key) ?? null, setItem: (key: string, value: string) => void store.set(key, value), removeItem: (key: string) => void store.delete(key) });
 });
@@ -186,7 +186,7 @@ describe("a page's own path (COI-5509)", () => {
   it("finds the machine that keeps a page the account never published, then opens it", async () => {
     script.app.hostedPages.list = [];
     script.app.hosts = [{ id: `broker:${DAEMON}`, status: { kind: "online" } }];
-    script.found = { found: `broker:${DAEMON}`, silent: [], removed: false };
+    script.found = { found: `broker:${DAEMON}`, silent: [], locked: [], answered: 0, removed: false };
     const push = await launch(`/p/${PAGE}`);
     await settled();
     push.settlePage();
@@ -202,7 +202,7 @@ describe("a page's own path (COI-5509)", () => {
   it("says nothing opened, naming who could not answer, and asks again when a machine arrives", async () => {
     script.app.hostedPages.list = [];
     script.published = false;
-    script.found = { found: null, silent: ["workstation"], removed: false };
+    script.found = { found: null, silent: ["workstation"], locked: [], answered: 0, removed: false };
     const push = await launch(`/p/${PAGE}`);
     await settled();
     expect(push.pageWait.page).toBe(PAGE);
@@ -219,7 +219,7 @@ describe("a page's own path (COI-5509)", () => {
   it("says removed once a machine saw it go, whoever else is silent (COI-5636)", async () => {
     script.app.hostedPages.list = [];
     script.published = false;
-    script.found = { found: null, silent: ["workstation"], removed: true };
+    script.found = { found: null, silent: ["workstation"], locked: [], answered: 0, removed: true };
     const push = await launch(`/p/${PAGE}`);
     await settled();
     expect(push.pageWait.removed).toBe(true);
@@ -234,5 +234,34 @@ describe("a page's own path (COI-5509)", () => {
     push.settlePage();
     await settled();
     expect(made()).toEqual([`published ${PAGE}`]);
+  });
+
+  it("names a machine that refused for want of a passkey apart from a silent one, and asks again once a person unlocks (COI-6420)", async () => {
+    script.app.hostedPages.list = [];
+    script.published = false;
+    script.app.hosts = [{ id: `broker:${DAEMON}`, status: { kind: "online" } }];
+    script.found = { found: null, silent: ["steamdeck"], locked: ["ser8"], answered: 0, removed: false };
+    const push = await launch(`/p/${PAGE}`);
+    await settled();
+    expect(push.pageWait.locked, "ser8 would answer with a passkey").toEqual(["ser8"]);
+    expect(push.pageWait.missing, "only the truly silent are listed as silent").toEqual(["steamdeck"]);
+    expect(made().filter((call) => call.startsWith("asked")), "the clock asks without a passkey").toEqual([`asked ${PAGE}`]);
+
+    script.found = { found: `broker:${DAEMON}`, silent: [], locked: [], answered: 0, removed: false };
+    push.unlockPageSearch();
+    await settled();
+    expect(made()).toContain(`asked ${PAGE} by person`);
+    expect(made().at(-1), "the machine that answers after the unlock is the one opened").toBe(`select broker:${DAEMON}`);
+  });
+
+  it("counts a machine that said it does not keep the page, and lists no one as locked (COI-6420)", async () => {
+    script.app.hostedPages.list = [];
+    script.published = false;
+    script.found = { found: null, silent: [], locked: [], answered: 1, removed: false };
+    const push = await launch(`/p/${PAGE}`);
+    await settled();
+    expect(push.pageWait.answered).toBe(1);
+    expect(push.pageWait.locked).toEqual([]);
+    expect(push.pageWait.missing).toEqual([]);
   });
 });
