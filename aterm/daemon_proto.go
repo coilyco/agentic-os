@@ -203,6 +203,9 @@ type frame struct {
 	Launch bool   `json:"launch,omitempty"`
 	// New opens a fresh instance of the role even when one is live.
 	New bool `json:"new,omitempty"`
+	// Effort is the level a launching send opens its seat at, or the level an effort
+	// frame sets on a live one. Empty on a send is the role's own. See effort.go.
+	Effort string `json:"effort,omitempty"`
 	// compose: SendID is the client's id for one send, repeated by a retry. Paths are
 	// uploaded images, Duplicate says the send was already held. See references/compose.md.
 	SendID string `json:"send_id,omitempty"`
@@ -668,6 +671,10 @@ const statusFeature = "status"
 
 // clearFeature is how a client knows the daemon answers a clear frame.
 const clearFeature = "clear"
+
+// effortFeature is how a client knows the daemon answers an effort frame and reads
+// Effort on a send. A daemon without it would open the seat at the role's own level.
+const effortFeature = "effort"
 
 // claimFeature is how a client knows the daemon grants pool names atomically. A
 // client facing one without it picks from a list, which two launches at once can race.

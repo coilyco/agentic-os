@@ -5,15 +5,15 @@ Major shipped capabilities, not files.
 ## Inventory
 
 - [Shell and secrets](install.md) - shared shells, SSM, and GPG.
-- [Branded agent terminal](aterm.md) - `treectl` opens a seat in kitty, a `.app` per [role bundle](aterm-bundles.md), a [creature](aterm-creature.md). [Host daemons](aterm-daemon.md) outlive restarts, [hold timers, watches](../.agents/skills/tooling-aterm-client/references/seat-timers.md), [resolve refs and Linear records](../.agents/skills/tooling-aterm-client/references/linear-records.md), [take](../.agents/skills/tooling-aterm-client/references/file-upload.md) and [show files](../.agents/skills/tooling-aterm-client/references/seat-files.md), [preview links](../.agents/skills/tooling-aterm-client/references/link-preview.md), [flag stuck mail](../.agents/skills/tooling-aterm-client/references/seat-state.md) and [send/read/close across hosts](../.agents/skills/tooling-aterm-client/references/mesh.md). It [keeps roles up](../.agents/skills/tooling-aterm-client/references/seat-limit.md). [Web and Android client](../aterm-android/README.md) starts seats on [any host](../.agents/skills/tooling-aterm-client/references/placement.md), attaching via [MCP Apps](../.agents/skills/tooling-aterm-client/references/mcp-apps-gateway.md), a browser, [Web Push](../.agents/skills/tooling-aterm-client/references/web-push.md), FCM. Mac, Linux.
+- [Branded agent terminal](aterm.md) - `treectl` opens a seat in kitty, a `.app` per [role bundle](aterm-bundles.md), a [creature](aterm-creature.md). [Host daemons](aterm-daemon.md) outlive restarts, [set effort](../.agents/skills/tooling-aterm-client/references/seat-effort.md), [hold timers, watches](../.agents/skills/tooling-aterm-client/references/seat-timers.md), [resolve refs and Linear records](../.agents/skills/tooling-aterm-client/references/linear-records.md), [take](../.agents/skills/tooling-aterm-client/references/file-upload.md) and [show files](../.agents/skills/tooling-aterm-client/references/seat-files.md), [preview links](../.agents/skills/tooling-aterm-client/references/link-preview.md), [flag stuck mail](../.agents/skills/tooling-aterm-client/references/seat-state.md) and [send/read/close across hosts](../.agents/skills/tooling-aterm-client/references/mesh.md). It [keeps roles up](../.agents/skills/tooling-aterm-client/references/seat-limit.md). [Web and Android client](../aterm-android/README.md) starts seats on [any host](../.agents/skills/tooling-aterm-client/references/placement.md), attaching via [MCP Apps](../.agents/skills/tooling-aterm-client/references/mcp-apps-gateway.md), a browser, [Web Push](../.agents/skills/tooling-aterm-client/references/web-push.md), FCM. Mac, Linux.
 - [Android emulator for Frontend seats](../.agents/skills/tooling-aterm-client/references/android-emulator.md) - `just aterm-android-emulator`, plus a [CI lane](../.agents/skills/tooling-aterm-client/references/android-emulator-lane.md).
 - [Treehouse voice](../.agents/skills/tooling-aterm-client/references/android-speak.md) - speak and listen, on Android.
 - [Treehouse for the Mac](../.agents/skills/tooling-aterm-client/references/desktop.md) and [Windows](../.agents/skills/tooling-aterm-client/references/windows.md).
 - [A seat shares](../.agents/skills/tooling-aterm-client/references/media-daemon.md) - `treectl show` sends a file, `page` publishes one, [hosts answers](../.agents/skills/tooling-aterm-client/references/page-store.md), asks [questions](../.agents/skills/tooling-aterm-client/references/page-ask.md), [typed ones](../.agents/skills/tooling-aterm-client/references/page-typed.md), keeps a [widget](../.agents/skills/tooling-aterm-client/references/widgets.md), or [note](../.agents/skills/tooling-aterm-client/references/notes.md). Drafts [stash](../.agents/skills/tooling-aterm-client/references/draft-stash.md).
 - [Cloud sign-in](../.agents/skills/tooling-aterm-client/references/operator-logins.md) - `treectl login` from a phone.
-- [screen feedback](../.agents/skills/tooling-aterm-client/references/feedback.md#the-daemon-half) - keeps a client's screenshot and note for frontend-eng.
+- [screen feedback](../.agents/skills/tooling-aterm-client/references/feedback.md#the-daemon-half) - keeps a client's screenshot and note.
 - **Karabiner key bindings** - external keyboard and Remote Desktop mappings.
-- [Disk guard](install.md) - under 15 GiB free, prunes caches and dead shadows, alerts.
+- [Disk guard](install.md) - under 15 GiB free, prunes and alerts.
 - [Agents and sessions](features-agents.md) - self-name, composition
   status, harness [and model](native-harness-config.md) policy, and
   [settings guardrails](native-claude-credentials.md).
@@ -27,7 +27,7 @@ Major shipped capabilities, not files.
 - [Toolchain update gate](native-session-start.md) - startup blocks daily on a
   stale `aos`, refuses off-TTY, fails open. `AOS_SKIP_UPDATE_GATE=1` bypasses.
 - [Agent-compose provider](context-budget.md) - scoped skills,
-  personality, and deployed roles of the Agent Compose v3 roster.
+  personality, and deployed roles.
 - Role-composed skills - v2 Core Roster method slices.
 - [AOS launcher](aos-cli.md) - role context with
   [convergence](aos-convergence.md), [connectivity and
@@ -43,7 +43,7 @@ Major shipped capabilities, not files.
 - [Homebrew updates](../.agents/skills/tooling-aosguard/references/guardfile-headers.md) - `aosguard update brew` upgrades this estate's formulae first, failing on anything left behind.
 - [Ward record](ward-specs.md) - the archived Ward schema, and no role-derived authority.
 - [Cross-repo tooling and release](release.md) - aos-precommit and release operations.
-- [Web MCP](web-mcp.md) (search, fetch, browse) and [ComfyUI MCP](web-mcp.md#comfyui-mcp) (images).
+- [Web MCP](web-mcp.md) (search, fetch, browse) and [ComfyUI MCP](web-mcp.md#comfyui-mcp).
 - [dev-base image](dev-base-image.md) - parallel cached language payloads into one auto-released image.
 - [Pinned WASM toolchain](pinned-wasm-toolchain.md) - wasm-pack, wasm-opt and the wasm-bindgen CLI, baked into the image.
 - [CI, dev container and workflow porting](dev-container.md) - hosted CI via `actions/setup-ci` and agent containers via `devcontainer.json`.
