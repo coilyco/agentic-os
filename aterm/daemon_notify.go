@@ -32,6 +32,8 @@ type notifyEvent struct {
 	Needs    bool   `json:"needs,omitempty"`
 	Deadline string `json:"deadline,omitempty"`
 	Link     string `json:"link,omitempty"`
+	// Quiet marks a ping kept for the Notifications page alone: no phone or watch push.
+	Quiet bool `json:"quiet,omitempty"`
 }
 
 // notifyAsk is what a notify says beyond its words: whether it needs the person, by
@@ -40,6 +42,7 @@ type notifyAsk struct {
 	Needs    bool
 	Deadline string
 	Link     string
+	Quiet    bool
 }
 
 // maxNotifyLink bounds a link, which only ever names a record.
@@ -48,7 +51,10 @@ const maxNotifyLink = 300
 // notifyAskOf checks a notify frame's needs_you, deadline and link. A deadline means
 // nothing without needs_you, so it is refused rather than dropped.
 func notifyAskOf(message frame) (notifyAsk, error) {
-	ask := notifyAsk{Needs: message.NeedsYou}
+	ask := notifyAsk{Needs: message.NeedsYou, Quiet: message.Quiet}
+	if ask.Quiet && ask.Needs {
+		return notifyAsk{}, withReason(reasonBadText, withExit(exitUsage, errors.New("a quiet ping asks nothing, so it cannot set needs_you")))
+	}
 	if message.Deadline != nil {
 		if !ask.Needs {
 			return notifyAsk{}, withReason(reasonBadText, withExit(exitUsage, errors.New("a deadline needs needs_you")))
@@ -106,8 +112,8 @@ func (d *daemon) notify(cl *client, message frame) error {
 
 // ping puts a coordinator seat's words in front of the person: attached clients, then
 // pushes. page is the Treehouse page a tap opens, empty for the seat.
-func (d *daemon) ping(sender *ptySession, title, body, page string) (notifyEvent, int) {
-	event, delivered, _ := d.pingOutcome(sender, title, body, page, notifyAsk{})
+func (d *daemon) ping(sender *ptySession, title, body, page string, ask notifyAsk) (notifyEvent, int) {
+	event, delivered, _ := d.pingOutcome(sender, title, body, page, ask)
 	return event, delivered
 }
 
@@ -116,11 +122,14 @@ func (d *daemon) pingOutcome(sender *ptySession, title, body, page string, ask n
 	event := notifyEvent{
 		ID: randomID(8), Session: sender.name, Role: sender.role, Identity: sender.identity,
 		Title: title, Body: body, At: time.Now().UTC().Format(time.RFC3339), Page: page,
-		Needs: ask.Needs, Deadline: ask.Deadline, Link: ask.Link,
+		Needs: ask.Needs, Deadline: ask.Deadline, Link: ask.Link, Quiet: ask.Quiet,
 	}
 	delivered := d.subscriberCount()
 	if err := d.keepAndShowNotice(event); err != nil {
 		d.logf("notify %s was not kept: %v", event.ID, err)
+	}
+	if ask.Quiet {
+		return event, delivered, pushOutcome{Broker: brokerSilent, Push: pushLeg{State: pushSilent}}
 	}
 	tag := "aterm-" + event.Session
 	if page != "" {
@@ -135,9 +144,9 @@ func (d *daemon) pingOutcome(sender *ptySession, title, body, page string, ask n
 
 // pingPage says a coordinator seat published a page. It has its own slot, so a notify
 // right after is not refused for it.
-func (d *daemon) pingPage(s *ptySession, title, page string) {
+func (d *daemon) pingPage(s *ptySession, title, page string, ask notifyAsk) {
 	if d.reserveNotify("page:"+s.name, time.Now()) {
-		d.ping(s, cleanLine(title, maxNotifyTitle), cleanLine(cmp.Or(s.identity, s.name)+" published a page.", maxNotifyBody), page)
+		d.ping(s, cleanLine(title, maxNotifyTitle), cleanLine(cmp.Or(s.identity, s.name)+" published a page.", maxNotifyBody), page, ask)
 	}
 }
 
@@ -178,12 +187,15 @@ const (
 	brokerSent        = "sent"
 	brokerNoLink      = "no_link"
 	brokerUnsupported = "unsupported"
+	// brokerSilent is a quiet ping, which neither the broker nor Web Push was given.
+	brokerSilent = "silent"
 )
 
 // The Web Push leg: pushSending until the fan-out ends, then pushSettled with counts.
 const (
 	pushDisabled        = "disabled"
 	pushNoSubscriptions = "no_subscriptions"
+	pushSilent          = "silent"
 	pushSending         = "sending"
 	pushSettled         = "settled"
 	// pushPending is a fan-out still running when the reply had to go.

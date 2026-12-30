@@ -195,7 +195,7 @@ func (d *daemon) pingLogin(provider loginProvider, sender *ptySession) {
 		payload.Session, payload.Role, payload.Identity = sender.name, sender.role, sender.identity
 		event := notifyEvent{
 			ID: randomID(8), Session: sender.name, Role: sender.role, Identity: sender.identity,
-			Title: payload.Title, Body: payload.Body, At: time.Now().UTC().Format(time.RFC3339),
+			Title: payload.Title, Body: payload.Body, At: time.Now().UTC().Format(time.RFC3339), Needs: true,
 		}
 		if err := d.keepAndShowNotice(event); err != nil {
 			d.logf("login notify %s was not kept: %v", event.ID, err)

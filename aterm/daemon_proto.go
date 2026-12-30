@@ -391,6 +391,7 @@ type frame struct {
 	// NeedsYou and Link ride a notify, and Deadline (above) with them. Pings and SeenIDs
 	// answer a notify_log. See daemon_notify_log.go.
 	NeedsYou bool           `json:"needs_you,omitempty"`
+	Quiet    bool           `json:"quiet,omitempty"`
 	Link     string         `json:"link,omitempty"`
 	Pings    *[]notifyEvent `json:"pings,omitempty"`
 	SeenIDs  *[]string      `json:"seen,omitempty"`

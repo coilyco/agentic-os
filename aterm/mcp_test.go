@@ -362,7 +362,7 @@ func TestServeMCPSpeaksNewlineDelimitedJSONOnStdio(t *testing.T) {
 // COI-4677: the tool takes a page with no path, and hands it on as written.
 func TestPublishPageToolAcceptsInlineHTML(t *testing.T) {
 	var got []string
-	session := mcpClient(t, mcpBackend{publishPage: func(title, path, html, page string, _ *publicAsk) (frame, error) {
+	session := mcpClient(t, mcpBackend{publishPage: func(title, path, html, page string, _ *publicAsk, _ pageNeeds) (frame, error) {
 		got = []string{title, path, html, page}
 		return frame{Page: &pageItem{Page: "pg_abcdefghijklmnopqrst", Files: 1}}, nil
 	}})

@@ -306,7 +306,7 @@ func (l *brokerLink) watchSeats(ctx context.Context, every time.Duration) {
 			return
 		case now := <-ticker.C:
 			for _, event := range tracker.observe(l.views(), now) {
-				if !l.d.mayPing(event.Role) {
+				if !l.d.mayPing(event.Role) || event.Kind == "done" {
 					continue
 				}
 				l.emit(event)

@@ -233,3 +233,32 @@ func TestNotifyRefusesADeadlineWithNoAskAndALinkThatIsNotHTTPS(t *testing.T) {
 		t.Fatal("an empty log answers an empty list")
 	}
 }
+
+// COI-6371: a quiet ping lands on the Notifications page and reaches neither push leg.
+func TestAQuietNotifyIsKeptAndShownButNeverPushed(t *testing.T) {
+	t.Setenv(stateDirEnv, t.TempDir())
+	coordinator, _ := notifyRig(t, daemonOptions{})
+	client := subscribedClient(t)
+	reply, err := dialTest(t).c.request(frame{Type: "notify", Token: coordinator, Title: "Pin bump merged", Body: "Nothing to do.", Quiet: true})
+	if err != nil {
+		t.Fatalf("a quiet notify: %v", err)
+	}
+	if reply.Broker != brokerSilent || reply.PushLeg == nil || reply.PushLeg.State != pushSilent {
+		t.Fatalf("the legs of a quiet ping = %q, %+v, want silent", reply.Broker, reply.PushLeg)
+	}
+	if live := nextFrame(t, client, "notify"); live.Notify == nil || !live.Notify.Quiet || live.Notify.Needs {
+		t.Fatalf("an attached client still gets it, marked quiet: %+v", live)
+	}
+	if kept, _ := dialTest(t).c.request(frame{Type: "notify_log"}); kept.Pings == nil || len(*kept.Pings) != 1 || !(*kept.Pings)[0].Quiet {
+		t.Fatalf("the quiet ping is kept: %+v", kept)
+	}
+}
+
+func TestANotifyThatIsQuietAndNeedsKaiIsRefused(t *testing.T) {
+	t.Setenv(stateDirEnv, t.TempDir())
+	coordinator, _ := notifyRig(t, daemonOptions{})
+	reply, err := dialTest(t).c.request(frame{Type: "notify", Token: coordinator, Title: "Gate", Body: "Approve?", Quiet: true, NeedsYou: true})
+	if err == nil || reply.Reason != reasonBadText {
+		t.Fatalf("quiet with needs_you = %+v, %v, want %s", reply, err, reasonBadText)
+	}
+}

@@ -410,8 +410,9 @@ func (d *daemon) alertOverdue(overdue []seatTimer) {
 		title = "Answer not delivered"
 		body = fmt.Sprintf("Your answer to %s has not reached the seat.", cmp.Or(first.Identity, first.Session))
 	}
+	answered := first.Answer != "" && len(overdue) == 1
 	d.ping(&ptySession{name: first.Session, role: first.Role, identity: first.Identity},
-		title, cleanLine(body, maxNotifyBody), "")
+		title, cleanLine(body, maxNotifyBody), "", notifyAsk{Needs: answered, Quiet: !answered})
 	if err := d.timers.markAlerted(ids); err != nil {
 		d.logf("could not record the overdue alert: %v", err)
 	}
@@ -480,7 +481,7 @@ func (d *daemon) timerTyped(id, reason string) {
 	body := fmt.Sprintf("%s's timer due %s was typed but not confirmed, and is not sent again.",
 		cmp.Or(t.Identity, t.Session), t.Due.UTC().Format("15:04Z"))
 	d.ping(&ptySession{name: t.Session, role: t.Role, identity: t.Identity},
-		"Seat timer unconfirmed", cleanLine(body, maxNotifyBody), "")
+		"Seat timer unconfirmed", cleanLine(body, maxNotifyBody), "", notifyAsk{Quiet: true})
 	d.pushSessions()
 }
 
