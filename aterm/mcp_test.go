@@ -16,7 +16,7 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
-var mcpToolNames = []string{"add_artifact", "ask_choice", "ask_page", "ask_secret", "clear_session", "close_session", "focus_artifact", "focus_media", "host_page", "list_agents", "list_pages", "list_widgets", "notify_kai", "pin_page", "publish_page", "read_messages", "read_page_store", "read_typed_page", "remove_artifact", "remove_page", "remove_widget", "save_widget", "send_message", "send_note", "send_user_question", "session_status", "set_artifact_waiting", "set_widget_data", "show_chart", "show_media", "stage_command", "stash_draft", "typed_page", "unpin_page", "unshare_page", "withdraw_question", "write_page_store"}
+var mcpToolNames = []string{"add_artifact", "ask_choice", "ask_page", "ask_secret", "clear_session", "close_session", "focus_artifact", "focus_media", "host_page", "list_agents", "list_pages", "list_widgets", "notify_kai", "pin_page", "publish_page", "read_messages", "read_page_store", "read_typed_page", "remove_artifact", "remove_page", "remove_widget", "save_widget", "send_message", "send_note", "send_user_question", "session_status", "set_artifact_waiting", "set_effort", "set_widget_data", "show_chart", "show_media", "stage_command", "stash_draft", "typed_page", "unpin_page", "unshare_page", "withdraw_question", "write_page_store"}
 
 func fakeBackend() mcpBackend {
 	return mcpBackend{
@@ -44,6 +44,9 @@ func fakeBackend() mcpBackend {
 		},
 		clear: func(target string, force bool) (string, string, error) {
 			return target, "/clear", nil
+		},
+		effort: func(target, level string) (string, string, error) {
+			return target, level, nil
 		},
 		close: func(target string, force bool) (string, int, string, error) {
 			return target, 0, "", nil
@@ -218,9 +221,11 @@ func TestMCPCallsEveryTool(t *testing.T) {
 	}{
 		{"list_agents", map[string]any{}, `"name": "eng-platform-beetle-ox"`},
 		{"send_message", map[string]any{"to": "ox", "message": "hi", "wait_seconds": 2}, "delivered m1 to ox: 2s"},
+		{"send_message", map[string]any{"to": "frontend-eng", "message": "hi", "new": true, "effort": "xhigh"}, "delivered m1 to frontend-eng"},
 		{"session_status", map[string]any{"to": "beetle", "lines": 5}, `"beetle"`},
 		{"read_messages", map[string]any{}, `"text": "[from eng-platform Beetle-Ox] hi"`},
 		{"clear_session", map[string]any{"to": "ox"}, "typed /clear into ox"},
+		{"set_effort", map[string]any{"to": "self", "level": "xhigh"}, "set self to xhigh for this session only"},
 		{"close_session", map[string]any{"to": "ox", "force": true}, "closed ox (exit 0)"},
 		{"close_session", map[string]any{"self": true}, "closing eng-platform-beetle-ox"},
 		{"stage_command", map[string]any{"command": "ls", "note": "check"}, "staged in terminal-abc. Nothing ran"},

@@ -329,8 +329,12 @@ func (d *daemon) relaySend(c *conn, message frame, sender *ptySession, target st
 	if message.Wait > 0 {
 		limit += min(time.Duration(message.Wait)*time.Second, maxSendWait)
 	}
+	if message.Effort != "" && !link.has(effortFeature) {
+		d.mesh.settle(key)
+		return true, withExit(exitUsage, fmt.Errorf("%s runs a treehouse that predates --effort and would open the seat at the role's own level", link.host))
+	}
 	request := frame{Type: meshSend, SendID: id, Role: sender.role, Identity: sender.identity, Target: target,
-		Body: message.Body, Launch: message.Launch, New: message.New, Seat: message.Seat,
+		Body: message.Body, Launch: message.Launch, New: message.New, Seat: message.Seat, Effort: message.Effort,
 		Wait: message.Wait, NotifyIdle: message.NotifyIdle, Urgent: message.Urgent, Deadline: message.Deadline}
 	reply, err := link.call(request, limit)
 	if err == nil && reply.Message == nil {
@@ -479,6 +483,14 @@ func (d *daemon) meshDeliver(link *meshLink, message frame) frame {
 	if message.Seat != "" && !isNativeHarness(message.Seat) {
 		return refused(exitUsage, "no harness named %q", clip(message.Seat))
 	}
+	if message.Effort != "" {
+		if err := checkEffort(message.Seat, message.Effort); err != nil {
+			return refused(exitUsage, "%v", err)
+		}
+		if !message.New && !message.Launch {
+			return refused(exitUsage, "an effort rides a send that opens a seat")
+		}
+	}
 	identity := message.Identity + "@" + link.host
 	pending := &pendingSend{
 		msg: peerMessage{ID: message.SendID, From: message.Role + " " + identity, Target: target, Accepted: time.Now().UTC(),
@@ -504,6 +516,8 @@ func (d *daemon) meshDeliver(link *meshLink, message frame) frame {
 			names = append(names, match.name)
 		}
 		return refused(exitUsage, "%q matches %s, name one", target, strings.Join(names, ", "))
+	case len(targets) == 1 && message.Effort != "":
+		return refused(exitUsage, "%s is live, so the effort has no seat to open", targets[0].name)
 	case len(targets) == 1:
 		targets[0].enqueue(pending)
 		d.clearAcks(targets[0], link.host, message.Role, message.Identity)
@@ -514,7 +528,7 @@ func (d *daemon) meshDeliver(link *meshLink, message frame) frame {
 		if err := d.seatRoom(target); err != nil {
 			return refused(exitCodeFor(err), "%v", err)
 		}
-		d.launchFor(pending, target, message.Seat, message.New)
+		d.launchFor(pending, target, message.Seat, message.Effort, message.New)
 	default:
 		return refused(exitOffRoster, "no live session answers to %q. Live: %s", clip(target), d.liveNames())
 	}
@@ -538,7 +552,7 @@ func (d *daemon) meshDeliver(link *meshLink, message frame) frame {
 
 // launchFor holds a send for a seat this daemon opens itself, for a sender with no
 // launcher here: one on another host, or the owner.
-func (d *daemon) launchFor(pending *pendingSend, role, seat string, fresh bool) {
+func (d *daemon) launchFor(pending *pendingSend, role, seat, effort string, fresh bool) {
 	pending.target, pending.fresh = role, fresh
 	pending.setState("launching", "no live session, one was asked to open")
 	d.mu.Lock()
@@ -552,7 +566,12 @@ func (d *daemon) launchFor(pending *pendingSend, role, seat string, fresh bool) 
 	d.logf("opening a %s seat for a send from %s", role, asker)
 	go func() {
 		defer d.guard("mesh launch")
-		err := d.launch(role, seat)
+		var err error
+		if effort != "" {
+			err = d.launchAt(role, seat, effort)
+		} else {
+			err = d.launch(role, seat)
+		}
 		if err != nil && d.dropOrphan(pending) {
 			d.logf("could not open a %s seat for %s: %v", role, asker, err)
 			pending.setState("failed", clipTo(fmt.Sprintf("opening it failed: %v", err), maxReason))

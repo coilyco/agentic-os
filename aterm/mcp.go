@@ -17,7 +17,7 @@ import (
 func newMCPCommand() *cli.Command {
 	return &cli.Command{
 		Name:  "mcp",
-		Usage: "serve list_agents, send_message, read_messages, session_status, clear_session, close_session, stash_draft, stage_command, ask_secret, ask_choice, send_user_question and withdraw_question over MCP stdio",
+		Usage: "serve list_agents, send_message, read_messages, session_status, clear_session, set_effort, close_session, stash_draft, stage_command, ask_secret, ask_choice, send_user_question and withdraw_question over MCP stdio",
 		Action: func(ctx context.Context, cmd *cli.Command) error {
 			return serveMCP(ctx, os.Stdin, cmd.Root().Writer)
 		},
@@ -33,6 +33,7 @@ type mcpBackend struct {
 	send         func(target, body string, opts sendOptions) (peerMessage, error)
 	status       func(target string, lines int) (sessionStatus, error)
 	clear        func(target string, force bool) (string, string, error)
+	effort       func(target, level string) (string, string, error)
 	stashDraft   func(target string) (string, string, error)
 	close        func(target string, force bool) (string, int, string, error)
 	closeSelf    func(force bool) (string, string, error)
@@ -76,6 +77,7 @@ var liveBackend = mcpBackend{
 	send:        sendMessage,
 	status:      sessionStatusOf,
 	clear:       clearTarget,
+	effort:      effortTarget,
 	stashDraft:  stashDraftTarget,
 	close:       closeSession,
 	closeSelf:   closeSelf,
@@ -114,6 +116,7 @@ type sendMessageInput struct {
 	Idle    bool   `json:"notify_when_idle,omitempty" jsonschema:"type one line into your session when the recipient next goes idle after the message lands"`
 	New     bool   `json:"new,omitempty" jsonschema:"open a new instance of the role even when one is live, deliver into it, and return its session name. to must be a role slug"`
 	Seat    string `json:"seat,omitempty" jsonschema:"the harness launch or new opens, such as claude or goose, the role's own when absent"`
+	Effort  string `json:"effort,omitempty" jsonschema:"with launch or new, the effort level the seat opens at for its session only: low, medium, high, xhigh or max. claude only, and the role's own when absent"`
 	Urgent  bool   `json:"urgent,omitempty" jsonschema:"alert the operator if the recipient is waiting at a permission or question card, instead of only queueing"`
 	// A string, since a seat writes 16:31Z or 15m, not only a full time.
 	Deadline string `json:"deadline,omitempty" jsonschema:"when the message stops being useful: 15m, 16:31Z, or a full time. It alerts as urgent does"`
@@ -133,6 +136,11 @@ type sessionStatusInput struct {
 type clearSessionInput struct {
 	To    string `json:"to" jsonschema:"session name from list_agents, or role, identity, or harness"`
 	Force bool   `json:"force,omitempty" jsonschema:"clear even a busy session, or one holding undelivered messages. The operator's draft and their typing still hold it"`
+}
+
+type setEffortInput struct {
+	To    string `json:"to" jsonschema:"self for your own seat, or a session name from list_agents, or a role or identity. Only the director role may name another seat"`
+	Level string `json:"level" jsonschema:"low, medium, high, xhigh or max"`
 }
 
 type stashDraftInput struct {
@@ -409,7 +417,8 @@ func newMCPServer(backend mcpBackend) *mcp.Server {
 		}
 		state, err := backend.send(input.To, input.Message, sendOptions{Urgent: input.Urgent, Deadline: deadline, Ack: ack,
 			Launch: input.Launch, Fresh: input.New,
-			NotifyIdle: input.Idle, Wait: time.Duration(input.Wait) * time.Second, Seat: input.Seat})
+			NotifyIdle: input.Idle, Wait: time.Duration(input.Wait) * time.Second, Seat: input.Seat,
+			Effort: strings.TrimSpace(input.Effort)})
 		if err != nil {
 			return nil, nil, err
 		}
@@ -460,6 +469,23 @@ func newMCPServer(backend mcpBackend) *mcp.Server {
 			return nil, nil, err
 		}
 		return textResult(fmt.Sprintf("typed %s into %s", command, name), false)
+	})
+
+	mcp.AddTool(server, &mcp.Tool{
+		Name: "set_effort",
+		Description: "Set a live claude seat's effort level for its current session only. `to` is self for your own seat, " +
+			"which any seat may do, or another seat that only the director role may name. The daemon drives claude's own " +
+			"/effort slider and its session-only key as input, never as a stamped message, so the level stays out of the " +
+			"user settings, and every other seat and the role's next launch keep their own. It reads claude's answer back and " +
+			"errors when the level did not take. It refuses a seat on a prompt, one holding the operator's draft, and any " +
+			"harness but claude. list_agents then shows the level as harness.effort. send_message with launch or new and " +
+			"effort opens a seat at a level instead.",
+	}, func(_ context.Context, _ *mcp.CallToolRequest, input setEffortInput) (*mcp.CallToolResult, any, error) {
+		name, level, err := backend.effort(input.To, input.Level)
+		if err != nil {
+			return nil, nil, err
+		}
+		return textResult(fmt.Sprintf("set %s to %s for this session only", name, level), false)
 	})
 
 	mcp.AddTool(server, &mcp.Tool{

@@ -107,7 +107,7 @@ func (d *daemon) openForReply(entry publishedPage, line, body string) (frame, er
 		return fail(err)
 	}
 	pending := d.pageSend("the owner", role, line, body)
-	d.launchFor(pending, role, "", false)
+	d.launchFor(pending, role, "", "", false)
 	wait := d.replyOpenWait()
 	deadline := time.After(wait)
 	for pending.snapshot().State == "launching" {

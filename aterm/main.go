@@ -197,6 +197,10 @@ func newCommand(deps commandDeps) *cli.Command {
 				Usage: "run the session in the treehouse daemon with no window, to type into from a client or `treectl attach`. Defaults to ATERM_HEADLESS, from the environment or daemon.env",
 			},
 			&cli.StringFlag{
+				Name:  "effort",
+				Usage: "open the seat at this effort level (" + strings.Join(effortLevels, ", ") + ") for this session only, over the role's own. claude only",
+			},
+			&cli.StringFlag{
 				Name:  "identity",
 				Usage: "answer to this name of the role's, its own or an adjective before it, not a drawn one",
 			},
@@ -262,6 +266,7 @@ func newCommand(deps commandDeps) *cli.Command {
 			newReplyCommand(),
 			newTranscriptCommand(),
 			newClearCommand(),
+			newEffortCommand(),
 			newDropCommand(),
 			newDraftCommand(),
 			newQueueCommand(),
@@ -339,6 +344,11 @@ func runLaunch(ctx context.Context, deps commandDeps, cmd *cli.Command) error {
 	)
 	if err != nil {
 		return err
+	}
+	if level := strings.TrimSpace(cmd.String("effort")); level != "" {
+		if extra, err = withLaunchEffort(seat, level, extra); err != nil {
+			return withExit(exitUsage, err)
+		}
 	}
 	if !cmd.Bool("dry-run") {
 		if err := seatRoomOnDaemon(role); err != nil {
