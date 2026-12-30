@@ -47,7 +47,7 @@ export function abandonSpot(): void {
 
 /** Where the screen is now, or null on a list, settings or anything with no place. */
 export function currentSpot(): Spot | null {
-  if (app.settingsOpen || app.configurationOpen || app.linearOpen) return null;
+  if (app.settingsOpen || app.configurationOpen || app.linearOpen || app.notificationsOpen) return null;
   const at = Date.now();
   if (app.pageOpen) {
     const host = app.hosts.find((each) => each.id === app.attachedHostId);

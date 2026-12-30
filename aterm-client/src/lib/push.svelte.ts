@@ -1,7 +1,8 @@
-import { app, appRegistrar, applyRoute, beforeSignOut, brokeredHostOf, findPageHost, openByPerson, openHostedPage, openPage, openSeat, placeNow, refreshHostedPages, selectHost, signIn, signInThroughBrowser } from "./app.svelte";
+import { app, appRegistrar, applyRoute, beforeSignOut, brokeredHostOf, findPageHost, openByPerson, openHostedPage, openNotifications, openPage, openSeat, placeNow, refreshHostedPages, selectHost, signIn, signInThroughBrowser } from "./app.svelte";
+import { pushlog } from "./pushlog.svelte";
 import { restoreUnderway } from "./web-session";
 import { IN_APP } from "./build";
-import { disableAppPush, enableAppPush, listenForPushTaps, listenForTokenRefresh, loadAppPushOn, reRegister, reRegisterRefusal, refusal, SIGNED_OUT, storeAppPushOn, takeTap, type PushTap } from "./app-push";
+import { disableAppPush, dueForRegistration, enableAppPush, listenForPushTaps, listenForTokenRefresh, loadAppPushOn, reRegister, reRegisterRefusal, refusal, SIGNED_OUT, storeAppPushOn, takeTap, type PushTap } from "./app-push";
 import { approvalIdOfTag } from "./approvals";
 import { focusApproval } from "./approvals.svelte";
 import { chime } from "./chime";
@@ -185,7 +186,12 @@ async function seekPage(page: string): Promise<void> {
   pageWait.missing = silent;
 }
 
-const openTapped = (tapped: Tapped) => (tapped.page ? openPageFromNotification(tapped.page) : openSeatFromNotification(tapped.session));
+/** A tap opens the Notifications page on that ping's row (COI-6416). A tap naming no
+ * ping, as the Mac's, takes the newest one its seat and page sent. */
+const openTapped = (tapped: Tapped): void => {
+  const named = tapped.note ?? pushlog.list.find((each) => each.session === tapped.session && each.page === tapped.page)?.id;
+  openNotifications(named ?? null);
+};
 
 // A panel route waits for the machine to attach, which resets the panels as it does.
 let pendingRoute: Route | null = null;
@@ -289,7 +295,7 @@ export async function handleNotify(note: Notify): Promise<void> {
     const shown = new Notification(title, options);
     shown.onclick = () => {
       window.focus();
-      openTapped(note);
+      openTapped({ session: note.session, ...(note.page ? { page: note.page } : {}), note: note.id });
     };
   } catch {
     sayHere();
@@ -333,6 +339,7 @@ export async function setAppPush(want: boolean): Promise<void> {
 
 let registering: Promise<void> | null = null;
 let registerFailed = false;
+let registeredAt: number | null = null;
 
 /** On each sign-in with the switch on, the broker gets this launch's token. A failure
  * past the retries shows beside the switch, which alone reads on (COI-5280). */
@@ -349,6 +356,7 @@ export function registerOnSignIn(): Promise<void> {
           appPush.message = "";
         }
         registerFailed = false;
+        registeredAt = Date.now();
       } else if (appPush.on && app.accounts.status === "signed-in") {
         registerFailed = true;
         appPush.failed = true;
@@ -361,9 +369,10 @@ export function registerOnSignIn(): Promise<void> {
   return registering;
 }
 
-/** The app is on screen again: a registration that gave up tries once more. */
+/** The app is on screen again or its link came back: a registration that gave up tries
+ * once more, and an old one is sent again so a dropped token is put back. */
 export function retryRegistration(): void {
-  if (registerFailed) void registerOnSignIn();
+  if (registerFailed || dueForRegistration(registeredAt, Date.now())) void registerOnSignIn();
 }
 
 let pendingTap: PushTap | null = null;

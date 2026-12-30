@@ -71,3 +71,13 @@ func TestBrokerLinkNamesWhyAnEventWillNotLeave(t *testing.T) {
 		t.Errorf("a done event said %q, want sent without the notify feature", got)
 	}
 }
+
+func TestANotifyIDReachesOnlyABrokerThatListsNotifyNote(t *testing.T) {
+	msg := brokerMsg{Type: "treehouse.reg.event.v1", Kind: "notify", Note: "0123456789abcdef"}
+	if got := noteIDForBroker(msg, true); got.Note != msg.Note {
+		t.Fatalf("a broker with notify-note gets the id: %+v", got)
+	}
+	if got := noteIDForBroker(msg, false); got.Note != "" {
+		t.Fatalf("an older broker would end the link on it: %+v", got)
+	}
+}

@@ -15,10 +15,11 @@ import (
 // the unseen ones on subscribe (COI-6389). See references/seat-state.md.
 const (
 	notifyReplayFeature = "notify_replay"
+	notifyLogFeature    = "notify_log"
 	notifyLogFile       = "notifications.json"
 	notifyLogFormat     = "aterm.notifications.v1"
-	// notifyLogKeep and notifyLogLife bound the log: newest 50, nothing past 7 days.
-	notifyLogKeep = 50
+	// notifyLogKeep and notifyLogLife bound the log: newest 200, nothing past 7 days.
+	notifyLogKeep = 200
 	notifyLogLife = 7 * 24 * time.Hour
 )
 
@@ -131,6 +132,28 @@ func (l *notifyLog) unseen() []notifyEvent {
 	return unseenOf(l.trimLocked(l.entries))
 }
 
+// history is every kept notify newest first, and the ids among them a person has seen.
+func (l *notifyLog) history() ([]notifyEvent, []string) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	kept := l.trimLocked(l.entries)
+	pings, seen := make([]notifyEvent, 0, len(kept)), []string{}
+	for _, each := range slices.Backward(kept) {
+		pings = append(pings, each.notifyEvent)
+		if each.Seen {
+			seen = append(seen, each.ID)
+		}
+	}
+	return pings, seen
+}
+
+// notifyLogFrame is `notify_log`, the whole kept history for a notifications page. It
+// only reads, so any attached client may ask.
+func (d *daemon) notifyLogFrame(cl *client, message frame) error {
+	pings, seen := d.notifyLog.history()
+	return cl.c.write(frame{Type: "notify_log", ID: message.ID, Pings: &pings, SeenIDs: &seen})
+}
+
 func unseenOf(entries []loggedNotify) []notifyEvent {
 	out := []notifyEvent{}
 	for _, each := range entries {
@@ -158,10 +181,20 @@ func (d *daemon) noticeSeenFrame(cl *client, message frame) error {
 	return cl.c.write(frame{Type: "notice_seen", ID: message.ID, Unseen: unseen})
 }
 
+// keepAndShowNotice keeps a notice and offers it to attached clients under noticeMu, so
+// a client subscribing meanwhile gets it from its replay or from here, never both.
+func (d *daemon) keepAndShowNotice(event notifyEvent) error {
+	d.noticeMu.Lock()
+	defer d.noticeMu.Unlock()
+	err := d.notifyLog.add(event)
+	d.broadcast(frame{Type: "notify", Notify: &event})
+	return err
+}
+
 // replayNotices sends a new subscriber every unseen notice, oldest first. The replay
 // flag tells it to skip the chime and the system notice it showed when the ping was live.
-func (d *daemon) replayNotices(cl *client) error {
-	for _, event := range d.notifyLog.unseen() {
+func (d *daemon) replayNotices(cl *client, unseen []notifyEvent) error {
+	for _, event := range unseen {
 		if err := cl.c.write(frame{Type: "notify", Notify: &event, Replay: true}); err != nil {
 			return err
 		}

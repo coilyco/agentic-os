@@ -35,6 +35,7 @@ const (
 	enrollEventFeature = "enroll-event"
 	// notifyEventFeature in the ready means reg.event may be a notify.
 	notifyEventFeature = "notify-event"
+	notifyNoteFeature  = "notify-note"
 	// noteEventFeature in the ready means reg.event may be a note, a body of up to 1024
 	// characters. A broker without it gets the note as a clipped notify instead.
 	noteEventFeature = "note-event"
@@ -76,6 +77,7 @@ type brokerMsg struct {
 	Title       string          `json:"title,omitempty"`
 	Body        string          `json:"body,omitempty"`
 	Page        string          `json:"page,omitempty"`
+	Note        string          `json:"note,omitempty"`
 	Channel     string          `json:"channel,omitempty"`
 	Account     string          `json:"account,omitempty"`
 	SID         string          `json:"sid,omitempty"`
@@ -196,6 +198,7 @@ func (l *brokerLink) session(ctx context.Context) (ready bool, err error) {
 	session.hostKind = slices.Contains(ok.Features, hostKindFeature)
 	session.enrollEvent = slices.Contains(ok.Features, enrollEventFeature)
 	session.notifyKind = slices.Contains(ok.Features, notifyEventFeature)
+	session.notifyNote = slices.Contains(ok.Features, notifyNoteFeature)
 	session.noteKind = slices.Contains(ok.Features, noteEventFeature)
 	l.mu.Lock()
 	l.cur = session
@@ -244,6 +247,8 @@ type brokerSession struct {
 	enrollEvent bool
 	// notifyKind is set by a ready listing notify-event, noteKind by one with note-event.
 	notifyKind bool
+	// notifyNote is set by a ready listing notify-note, which reads a notify's id.
+	notifyNote bool
 	noteKind   bool
 }
 

@@ -388,6 +388,12 @@ type frame struct {
 	NotifyID string       `json:"notify_id,omitempty"`
 	// Unseen is every notice a person has not opened, answering a notice_seen.
 	Unseen []notifyEvent `json:"unseen,omitempty"`
+	// NeedsYou and Link ride a notify, and Deadline (above) with them. Pings and SeenIDs
+	// answer a notify_log. See daemon_notify_log.go.
+	NeedsYou bool           `json:"needs_you,omitempty"`
+	Link     string         `json:"link,omitempty"`
+	Pings    *[]notifyEvent `json:"pings,omitempty"`
+	SeenIDs  *[]string      `json:"seen,omitempty"`
 	// Broker and PushLeg are the other two legs of a `notified` reply. See pushReport.
 	Broker  string      `json:"broker,omitempty"`
 	PushLeg *pushReport `json:"push_leg,omitempty"`

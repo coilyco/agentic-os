@@ -1,6 +1,7 @@
 package main
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"testing"
@@ -45,7 +46,7 @@ func TestTheNotifyLogKeepsUnseenNoticesThroughARestart(t *testing.T) {
 	}
 }
 
-func TestTheNotifyLogKeepsTheNewestFiftyForSevenDays(t *testing.T) {
+func TestTheNotifyLogKeepsTheNewestTwoHundredForSevenDays(t *testing.T) {
 	now := time.Date(2026, 12, 29, 21, 0, 0, 0, time.UTC)
 	log := notifyLog{now: func() time.Time { return now }}
 	if err := log.add(logEvent("old", now.Add(-7*24*time.Hour-time.Minute))); err != nil {
@@ -129,5 +130,106 @@ func TestANoticeSeenIsJudgedAsAPinIs(t *testing.T) {
 	nextFrame(t, inside, "welcome")
 	if reply, err := inside.request(frame{Type: "notice_seen", NotifyID: "a1b2c3d4"}); err == nil || reply.Reason != reasonSessionDescendant {
 		t.Fatalf("a process inside a seat = %+v, %v, want %s", reply, err, reasonSessionDescendant)
+	}
+}
+
+// A client that subscribes while a notice is sent gets it once: from its replay if the
+// notice was kept first, live if the client was attached first. Never both (COI-6405).
+func TestANoticeSentWhileAClientSubscribesArrivesOnce(t *testing.T) {
+	t.Setenv(stateDirEnv, t.TempDir())
+	d, _ := wsDaemon(t)
+	for round := range 40 {
+		client := pipeClient(t, d, peerStanding{pids: []int{os.Getpid()}})
+		nextFrame(t, client, "welcome")
+		id := fmt.Sprintf("race-%02d", round)
+		sent := make(chan error, 1)
+		go func() {
+			sent <- d.keepAndShowNotice(notifyEvent{ID: id, Title: "t", Body: "b", At: time.Now().UTC().Format(time.RFC3339)})
+		}()
+		if _, err := client.request(frame{Type: "subscribe", Channel: "sessions"}); err != nil {
+			t.Fatalf("subscribe: %v", err)
+		}
+		if err := <-sent; err != nil {
+			t.Fatal(err)
+		}
+		copies := 0
+		for deadline := time.Now().Add(100 * time.Millisecond); time.Now().Before(deadline); {
+			_ = client.raw.SetReadDeadline(deadline)
+			got, err := client.read()
+			if err != nil {
+				break
+			}
+			if got.Type == "notify" && got.Notify != nil && got.Notify.ID == id {
+				copies++
+			}
+		}
+		_ = client.raw.SetReadDeadline(time.Time{})
+		if copies != 1 {
+			t.Fatalf("round %d: the notice reached the client %d times, want once", round, copies)
+		}
+		client.Close()
+	}
+}
+
+func TestNotifyKeepsWhatItAsksAndNotifyLogAnswersNewestFirstWithWhatIsSeen(t *testing.T) {
+	t.Setenv(stateDirEnv, t.TempDir())
+	coordinator, _ := notifyRig(t, daemonOptions{})
+	deadline := time.Date(2026, 12, 31, 17, 0, 0, 0, time.FixedZone("x", -8*3600))
+	asked, err := dialTest(t).c.request(frame{Type: "notify", Token: coordinator, Title: "Gate", Body: "Approve the pin?",
+		NeedsYou: true, Deadline: &deadline, Link: "https://linear.app/coilyco/issue/COI-6416"})
+	if err != nil {
+		t.Fatalf("a needs_you notify: %v", err)
+	}
+	time.Sleep(notifyGap + 50*time.Millisecond)
+	fyi, err := notifyFrame(t, coordinator, "Done", "Merged.")
+	if err != nil {
+		t.Fatal(err)
+	}
+	client := subscribedClient(t)
+	if _, err := client.request(frame{Type: "notice_seen", NotifyID: fyi.NotifyID}); err != nil {
+		t.Fatal(err)
+	}
+	log, err := client.request(frame{Type: "notify_log"})
+	if err != nil || log.Type != "notify_log" || log.Pings == nil || log.SeenIDs == nil {
+		t.Fatalf("notify_log = %+v, %v", log, err)
+	}
+	pings := *log.Pings
+	if len(pings) != 2 || pings[0].ID != fyi.NotifyID || pings[1].ID != asked.NotifyID {
+		t.Fatalf("newest first, seen or not: %+v", pings)
+	}
+	if got := pings[1]; !got.Needs || got.Deadline != "2027-01-01T01:00:00Z" || got.Link != "https://linear.app/coilyco/issue/COI-6416" {
+		t.Fatalf("the ask is kept: %+v", got)
+	}
+	if pings[0].Needs || pings[0].Deadline != "" || pings[0].Link != "" {
+		t.Fatalf("a plain notify is FYI: %+v", pings[0])
+	}
+	if seen := *log.SeenIDs; len(seen) != 1 || seen[0] != fyi.NotifyID {
+		t.Fatalf("seen = %v, want only the cleared one", seen)
+	}
+	if again := nextFrame(t, subscribedClient(t), "notify"); !again.Replay || again.Notify.ID != asked.NotifyID {
+		t.Fatalf("the unseen replay still comes on subscribe, only the unseen: %+v", again)
+	}
+}
+
+func TestNotifyRefusesADeadlineWithNoAskAndALinkThatIsNotHTTPS(t *testing.T) {
+	t.Setenv(stateDirEnv, t.TempDir())
+	coordinator, _ := notifyRig(t, daemonOptions{})
+	at := time.Now().Add(time.Hour)
+	for _, c := range []struct {
+		name string
+		f    frame
+	}{
+		{"a deadline with no needs_you", frame{Deadline: &at}},
+		{"an http link", frame{NeedsYou: true, Link: "http://example.com/x"}},
+		{"a link with a space", frame{Link: "https://example.com/a b"}},
+		{"a link of no host", frame{Link: "https:///x"}},
+	} {
+		c.f.Type, c.f.Token, c.f.Title, c.f.Body = "notify", coordinator, "Hello", "World"
+		if reply, err := dialTest(t).c.request(c.f); err == nil || reply.Reason != reasonBadText {
+			t.Errorf("%s = %+v, %v, want %s", c.name, reply, err, reasonBadText)
+		}
+	}
+	if pings, _ := (&notifyLog{}).history(); len(pings) != 0 {
+		t.Fatal("an empty log answers an empty list")
 	}
 }

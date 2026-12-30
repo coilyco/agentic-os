@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount, untrack } from "svelte";
-  import { app, openSeat } from "../lib/app.svelte";
+  import { app, openNotifications, openSeat } from "../lib/app.svelte";
   import { unlock } from "../lib/chime";
   import { mayAskNow } from "../lib/native-notify";
   import { pageId } from "../lib/page-link";
@@ -53,8 +53,10 @@
     void app.hosts;
     settlePushTap();
   });
-  // A registration that gave up tries again when the app comes back on screen.
+  // The token is put back at the broker when the app comes back on screen or its link
+  // returns, and a registration that gave up tries again (COI-6377).
   $effect(() => {
+    void app.link.state;
     if (app.pageVisible && app.accounts.status === "signed-in") untrack(retryRegistration);
   });
 
@@ -89,7 +91,8 @@
     void listenForNativeTaps().then((stop) => (stopTaps = stop));
     void startAppPush().then((stop) => (stopAppPush = stop));
     const tapped = (event: MessageEvent) => {
-      const { type, session, page } = (event.data ?? {}) as { type?: unknown; session?: unknown; page?: unknown };
+      const { type, session, page, note } = (event.data ?? {}) as { type?: unknown; session?: unknown; page?: unknown; note?: unknown };
+      if (type === "aterm-open-note") openNotifications(typeof note === "string" && note ? note : null);
       if (type === "aterm-open-seat" && typeof session === "string" && session) openSeatFromNotification(session);
       if (type === "aterm-open-page" && pageId(page)) openPageFromNotification(pageId(page)!);
     };

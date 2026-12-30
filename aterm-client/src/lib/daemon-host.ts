@@ -43,7 +43,7 @@ import { pinsFrom, type Pins } from "./pins";
 import { decodeNotes } from "./notes";
 import { decodeDrafts } from "./stash";
 import { decodeWidgets } from "./widgets";
-import type { PageStoreChannel, PageStoreEntry, PageViewChannel } from "./protocol";
+import type { Notify, PageStoreChannel, PageStoreEntry, PageViewChannel } from "./protocol";
 import { DIRECT_REDIALS } from "./direct-path";
 
 export const FORMAT = "aterm.daemon.v1";
@@ -264,7 +264,10 @@ interface Frame {
   image?: string;
   record?: string;
   /** A coordinator seat's ping, on the sessions channel. */
-  notify?: { id?: string; session?: string; role?: string; identity?: string; title?: string; body?: string; at?: string; page?: string };
+  notify?: WireNotify;
+  /** On a `notify_log`, every kept ping newest first, and the ids cleared. */
+  pings?: WireNotify[];
+  seen?: string[];
   /** On a `notify`, a kept notice sent again to a client that was away. */
   replay?: boolean;
   /** On a `notice_seen`, every notice still unseen. */
@@ -409,6 +412,26 @@ export const PUSH_FEATURE = "web-push";
 /** `welcome.features` names this when the daemon keeps notes (COI-5213). */
 export const NOTES_FEATURE = "notes";
 export const NOTICE_LOG_FEATURE = "notify_replay";
+/** The daemon lists every kept ping on request, for the Notifications page (COI-6416). */
+export const NOTIFY_LOG_FEATURE = "notify_log";
+
+interface WireNotify { id?: string; session?: string; role?: string; identity?: string; title?: string; body?: string; at?: string; page?: string; needs?: boolean; deadline?: string; link?: string }
+
+/** The ping a frame names, or null when it lacks what a row needs. */
+function notifyOf(note: WireNotify | undefined): Notify | null {
+  if (!note?.id || !note.session || !note.title) return null;
+  return { id: note.id, session: note.session, role: note.role ?? "", identity: note.identity ?? "", title: note.title, body: note.body ?? "", at: Date.parse(note.at ?? "") || Date.now(), ...(note.page ? { page: note.page } : {}), ...askOf(note) };
+}
+
+/** What a ping asks of Kai, when the daemon says (COI-6416). Saying nothing is FYI. */
+function askOf(note: { needs?: boolean; deadline?: string; link?: string }): Pick<Notify, "needs" | "deadline" | "link"> {
+  const deadline = Date.parse(note.deadline ?? "");
+  return {
+    ...(note.needs === true ? { needs: true as const } : {}),
+    ...(note.needs === true && deadline ? { deadline } : {}),
+    ...(typeof note.link === "string" && /^https:\/\//.test(note.link) ? { link: note.link } : {}),
+  };
+}
 /** `welcome.features` names this when the daemon stashes unsent drafts (COI-5489). */
 export const DRAFT_STASH_FEATURE = "draft-stash";
 
@@ -1909,6 +1932,7 @@ export class DaemonHost implements HostConnection {
         this.last.features = { type: "features", terminals: this.features.has("terminals"), ...(this.features.has("page-dismissals") ? { pageDismissals: true as const } : {}), ...(this.features.has(NOTES_FEATURE) ? { notes: true as const } : {}), ...(this.features.has(PUSH_FEATURE) ? { webPush: true as const } : {}), ...(feedback ? { feedback: true as const } : {}), ...(frame.version ? { daemonVersion: frame.version } : {}) };
         this.emit(this.last.features);
         if (this.features.has(NOTICE_LOG_FEATURE)) this.emit({ type: "notice_log" });
+        if (this.features.has(NOTIFY_LOG_FEATURE) && this.features.has("notify")) this.request({ type: "notify_log" });
         if (this.features.has("mcp-apps") || this.features.has("artifacts")) this.request({ type: "subscribe", channel: "views" });
         // A client that can show a page subscribes. Without a host browser it stays out,
         // but the Android app takes it: no host's browser opens on a phone (COI-3559).
@@ -2122,11 +2146,17 @@ export class DaemonHost implements HostConnection {
       }
       case "notify": {
         // An older daemon sends none, and one without the feature is not trusted to.
-        const note = frame.notify;
-        if (this.features.has("notify") && note?.id && note.session && note.title) {
+        const notify = this.features.has("notify") ? notifyOf(frame.notify) : null;
+        if (notify) {
           const kept = this.features.has(NOTICE_LOG_FEATURE);
-          this.emit({ type: "notify", notify: { id: note.id, session: note.session, role: note.role ?? "", identity: note.identity ?? "", title: note.title, body: note.body ?? "", at: Date.parse(note.at ?? "") || Date.now(), ...(note.page ? { page: note.page } : {}) }, ...(kept && frame.replay ? { replay: true as const } : {}), ...(kept ? { kept: true as const } : {}) });
+          this.emit({ type: "notify", notify, ...(kept && frame.replay ? { replay: true as const } : {}), ...(kept ? { kept: true as const } : {}) });
         }
+        return;
+      }
+      case "notify_log": {
+        if (!this.features.has(NOTIFY_LOG_FEATURE)) return;
+        const pings = (frame.pings ?? []).map(notifyOf).filter((each): each is Notify => each !== null);
+        this.emit({ type: "notify_log", pings, seen: (frame.seen ?? []).filter((id): id is string => typeof id === "string") });
         return;
       }
       case "notice_seen": {

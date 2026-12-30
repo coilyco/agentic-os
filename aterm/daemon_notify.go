@@ -4,6 +4,8 @@ import (
 	"cmp"
 	"context"
 	"errors"
+	"net/url"
+	"strings"
 	"time"
 )
 
@@ -25,6 +27,42 @@ type notifyEvent struct {
 	At       string `json:"at"`
 	// Page is the Treehouse page a tap opens, in place of the seat.
 	Page string `json:"page,omitempty"`
+	// Needs marks a ping that asks the person something, by Deadline (RFC 3339), about
+	// Link. A missing Needs reads as FYI.
+	Needs    bool   `json:"needs,omitempty"`
+	Deadline string `json:"deadline,omitempty"`
+	Link     string `json:"link,omitempty"`
+}
+
+// notifyAsk is what a notify says beyond its words: whether it needs the person, by
+// when, and the record it is about.
+type notifyAsk struct {
+	Needs    bool
+	Deadline string
+	Link     string
+}
+
+// maxNotifyLink bounds a link, which only ever names a record.
+const maxNotifyLink = 300
+
+// notifyAskOf checks a notify frame's needs_you, deadline and link. A deadline means
+// nothing without needs_you, so it is refused rather than dropped.
+func notifyAskOf(message frame) (notifyAsk, error) {
+	ask := notifyAsk{Needs: message.NeedsYou}
+	if message.Deadline != nil {
+		if !ask.Needs {
+			return notifyAsk{}, withReason(reasonBadText, withExit(exitUsage, errors.New("a deadline needs needs_you")))
+		}
+		ask.Deadline = message.Deadline.UTC().Format(time.RFC3339)
+	}
+	if link := strings.TrimSpace(message.Link); link != "" {
+		parsed, err := url.Parse(link)
+		if err != nil || parsed.Scheme != "https" || parsed.Host == "" || len(link) > maxNotifyLink || cleanLine(link, maxNotifyLink) != link || strings.ContainsAny(link, " \t") {
+			return notifyAsk{}, withReason(reasonBadText, withExit(exitUsage, errors.New("a link is an https URL of at most 300 characters")))
+		}
+		ask.Link = link
+	}
+	return ask, nil
 }
 
 // notify answers a coordinator seat's ping for Kai. The token names the seat, and the
@@ -53,10 +91,14 @@ func (d *daemon) notify(cl *client, message frame) error {
 	if message.PageID != "" && !pageIDPattern.MatchString(message.PageID) {
 		return withExit(exitUsage, errors.New("a page id is pg_ and 20 lowercase base32 characters"))
 	}
+	ask, err := notifyAskOf(message)
+	if err != nil {
+		return err
+	}
 	if !d.reserveNotify(sender.name, time.Now()) {
 		return withReason(reasonTooSoon, withExit(exitUsage, errors.New("this seat notified a moment ago, so try again after ten seconds")))
 	}
-	event, delivered, out := d.pingOutcome(sender, title, body, message.PageID)
+	event, delivered, out := d.pingOutcome(sender, title, body, message.PageID, ask)
 	push := out.Push.report(notifyPushWait)
 	d.logf("notify %s from %s: offered %d, broker %s, push %s (%d of %d)", event.ID, event.Session, delivered, out.Broker, push.State, push.Accepted, push.Tried)
 	return cl.c.write(frame{Type: "notified", ID: message.ID, NotifyID: event.ID, Session: event.Session, Delivered: delivered, Broker: out.Broker, PushLeg: &push})
@@ -65,28 +107,28 @@ func (d *daemon) notify(cl *client, message frame) error {
 // ping puts a coordinator seat's words in front of the person: attached clients, then
 // pushes. page is the Treehouse page a tap opens, empty for the seat.
 func (d *daemon) ping(sender *ptySession, title, body, page string) (notifyEvent, int) {
-	event, delivered, _ := d.pingOutcome(sender, title, body, page)
+	event, delivered, _ := d.pingOutcome(sender, title, body, page, notifyAsk{})
 	return event, delivered
 }
 
 // pingOutcome is ping, and also what the broker and Web Push legs did.
-func (d *daemon) pingOutcome(sender *ptySession, title, body, page string) (notifyEvent, int, pushOutcome) {
+func (d *daemon) pingOutcome(sender *ptySession, title, body, page string, ask notifyAsk) (notifyEvent, int, pushOutcome) {
 	event := notifyEvent{
 		ID: randomID(8), Session: sender.name, Role: sender.role, Identity: sender.identity,
 		Title: title, Body: body, At: time.Now().UTC().Format(time.RFC3339), Page: page,
+		Needs: ask.Needs, Deadline: ask.Deadline, Link: ask.Link,
 	}
 	delivered := d.subscriberCount()
-	if err := d.notifyLog.add(event); err != nil {
+	if err := d.keepAndShowNotice(event); err != nil {
 		d.logf("notify %s was not kept: %v", event.ID, err)
 	}
-	d.broadcast(frame{Type: "notify", Notify: &event})
 	tag := "aterm-" + event.Session
 	if page != "" {
 		tag = "treehouse-page-" + page
 	}
 	out := d.users.NotifyPush(pushPayload{
 		Kind: "notify", Session: event.Session, Role: event.Role, Identity: event.Identity,
-		Title: title, Body: body, Tag: tag, Page: page,
+		Title: title, Body: body, Tag: tag, Page: page, Note: event.ID,
 	})
 	return event, delivered, out
 }
