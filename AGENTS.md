@@ -128,6 +128,14 @@ Task and safety rules outrank output shape: explain fully when asked, confirm be
 
 A native AOS launch may run in a per-session shadow rather than the canonical checkout - `AOS_NATIVE_SESSION`/`AOS_NATIVE_SESSION_PROJECTS` are set exactly when it exists, so read them rather than guessing before the first mutation. The full rules - a shadow never left on the default branch, foreign checkouts left unmutated, unlisted clones kept temporary, what a foreign checkout may still run, the serialized-repo exception, and Kai's `-workdir` directories - live in `tooling-workspace-isolation`, loaded before the first mutation in any checkout whose ownership is not already established.
 
+### Who does what
+
+Three rules that hold for every seat, whatever role name it launched under (COI-4978).
+
+* **Only sysadmin seats change running backends.** Every other seat reads them and dispatches the change to a sysadmin seat, with the exact action and the evidence that would settle it.
+* **Directors decide, gate, merge and dispatch, and build nothing.** A director's output is a ruling, a gate, a merge or a dispatch, and code goes to a platform seat.
+* **Platform builds foundational software.** Validators, schemas, libraries, CLIs, harness plumbing and their packaging are built and landed by platform seats, and other seats hand over a buildable definition with acceptance conditions.
+
 ### Run until a wall worth a human
 
 Proceed autonomously on anything reversible. Stop only for a destructive, irreversible, or externally-visible action (force-push, data loss, a post or email on the human's behalf, a public surface) or a genuine multi-path fork where the wrong choice is costly to undo. Otherwise pick the sensible default, name it inline ("picking X because Y"), and keep going, batching real questions to the end. **In a declared crunch window the tooling surface is frozen**: a new repository, server process or HTTP route goes to the human as an escalation, never self-served, and a refused repository creation there is the system working, so the answer is escalation, never a permission grant.
