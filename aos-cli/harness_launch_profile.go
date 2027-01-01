@@ -175,11 +175,21 @@ func runLaunchAgent(_ context.Context, cmd *cli.Command) error {
 // back to its own default, so the number is shared with aterm/exit.go.
 const exitCrossRoleLaunch = 10
 
-// refuseUnattendedCrossRoleLaunch: a headless seat launches its own role only (COI-1123).
-// A person's shell sets neither the role nor the marker, so a human is untouched.
+// launchAuthorizedEnv is set by treehouse once the daemon allowed this launch, kept equal
+// to launchAuthorizedEnv in aterm/daemon_launch_gate.go.
+const launchAuthorizedEnv = "AOS_LAUNCH_AUTHORIZED"
+
+// directorRole launches any role, attended or not (COI-6487).
+const directorRole = "prod-director"
+
+// refuseUnattendedCrossRoleLaunch: a headless seat launches its own role only (COI-1123),
+// but a prod-director or a daemon-allowed role passes (COI-6487).
 func refuseUnattendedCrossRoleLaunch(role string) error {
 	caller := strings.TrimSpace(os.Getenv("AGENT_GIT_ATTRIBUTION_ROLE"))
-	if caller == "" || caller == role || os.Getenv(atermSessionOriginEnv) != "headless" {
+	if caller == "" || caller == role || caller == directorRole || os.Getenv(atermSessionOriginEnv) != "headless" {
+		return nil
+	}
+	if os.Getenv(launchAuthorizedEnv) == role {
 		return nil
 	}
 	return cli.Exit(fmt.Sprintf(

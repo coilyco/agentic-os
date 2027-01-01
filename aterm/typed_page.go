@@ -512,6 +512,8 @@ func (d *daemon) pageSend(from, target, text, body string) *pendingSend {
 		msg:  peerMessage{ID: randomID(6), From: from, Target: target, Accepted: time.Now().UTC()},
 		text: text,
 		done: make(chan struct{}), d: d,
+		// Only the daemon names the owner here, and a page script cannot.
+		direct: from == "the owner",
 	}
 	pending.shown, pending.cut = bodyHead(body)
 	return pending
