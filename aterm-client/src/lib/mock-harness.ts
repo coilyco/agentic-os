@@ -26,6 +26,26 @@ export const CLAUDE_DIALOG: Frame = (cols) =>
     " Enter to confirm · Esc to cancel",
   ].map((row) => row.slice(0, cols));
 
+/** A shell script the harness could not check, which names rm (COI-6482). */
+export const CLAUDE_UNCHECKED_SCRIPT: Frame = (cols) =>
+  [
+    "─".repeat(cols),
+    " Bash command",
+    "",
+    "   bash -c 'set -e; cd /var/lib/treehouse/seats/tmp; for d in old-*; do",
+    "   [ -d \"$d\" ] && rm -rf \"$d\"; done; find . -maxdepth 1 -name \"*.log\" -mtime +7 -exec rm {} +;",
+    "   echo cleaned'",
+    "   Remove seat scratch directories older than a week",
+    "",
+    " This shell -c script runs rm and could not be checked.",
+    "",
+    " Do you want to proceed?",
+    " ❯ 1. Yes",
+    "   2. No",
+    "",
+    " Esc to cancel · Tab to amend",
+  ].map((row) => row.slice(0, cols));
+
 /** An MCP server's form holding a seat, as Claude Code draws it (COI-6368). */
 export const CLAUDE_MCP_FORM: Frame = (cols) =>
   [
