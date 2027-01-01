@@ -649,6 +649,10 @@ const (
 	originHeadless = "headless"
 )
 
+// launchGateFeature is how a client knows the daemon answers a launch_check frame, the
+// cross-role launch decision (COI-6487).
+const launchGateFeature = "launch-gate"
+
 // originFeature is how a client knows a view may carry `origin`.
 const originFeature = "origin"
 

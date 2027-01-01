@@ -960,7 +960,7 @@ func (d *daemon) serveConn(c *conn, peer peerStanding) {
 		return
 	}
 	defer d.unlink(cl)
-	welcome := frame{Type: "welcome", Format: daemonFormat, DaemonID: d.daemonID(), Node: d.node, Contained: d.contained, Version: version, PID: os.Getpid(), Features: []string{transcriptFeature, transcriptSearchFeature, transcriptSearchAllFeature, sendNewFeature, sendWaitFeature, sendIdleFeature, sendAlertFeature, sendInterruptFeature, sendOutcomeFeature, closeFeature, closeSelfFeature, holdFeature, statusFeature, meshStatusFeature, clearFeature, dropFeature, queueFeature, redirectFeature, contextFeature, claimFeature, typingGuardFeature, passkeyFeature, passkeyCheckFeature, approvalFeature, sessionsDeltaFeature, pingFeature, terminalsFeature, terminalLabelFeature, openURLFeature, artifactsFeature, artifactFocusFeature, mcpAppsFeature, inboxFeature, durableMailFeature, ptySizeFeature, deviceKeyFeature, githubTokenFeature, connLogFeature, githubWorkflowsFeature, askRelayFeature, askPendingFeature, stageFeature, composeFeature, inputIDFeature, stateAgeFeature, lastReplyFeature, activityFeature, backgroundFeature, closeUnpushedFeature, reopenFeature, dismissFeature, reloadFeature, originFeature, notifyFeature, hostKindFeature, hostKeepFeature, hostNameFeature, hostResolveFeature, pinsFeature, notifyReplayFeature, notifyLogFeature, pageDismissalsFeature, notesFeature, noticesFeature, harnessFeature, placementFeature, loginFeature, sessionSizeFeature, timersFeature, watchesFeature, widgetsFeature, seatFilesFeature, pageReadFeature, draftStashFeature, pageViewsFeature, ackFeature, menusFeature, chartFeature, secretFormFeature, seatHintsFeature, autoResumeFeature, programStatusFeature, effortFeature}, HostKind: string(d.hostKind()), Placement: d.placementPointer(), SeatLimit: d.seatLimit, SeatRoles: d.seatRoles}
+	welcome := frame{Type: "welcome", Format: daemonFormat, DaemonID: d.daemonID(), Node: d.node, Contained: d.contained, Version: version, PID: os.Getpid(), Features: []string{transcriptFeature, transcriptSearchFeature, transcriptSearchAllFeature, sendNewFeature, sendWaitFeature, sendIdleFeature, sendAlertFeature, sendInterruptFeature, sendOutcomeFeature, closeFeature, closeSelfFeature, holdFeature, statusFeature, meshStatusFeature, clearFeature, dropFeature, queueFeature, redirectFeature, contextFeature, claimFeature, typingGuardFeature, passkeyFeature, passkeyCheckFeature, approvalFeature, sessionsDeltaFeature, pingFeature, terminalsFeature, terminalLabelFeature, openURLFeature, artifactsFeature, artifactFocusFeature, mcpAppsFeature, inboxFeature, durableMailFeature, ptySizeFeature, deviceKeyFeature, githubTokenFeature, connLogFeature, githubWorkflowsFeature, askRelayFeature, askPendingFeature, stageFeature, composeFeature, inputIDFeature, stateAgeFeature, lastReplyFeature, activityFeature, backgroundFeature, closeUnpushedFeature, reopenFeature, dismissFeature, reloadFeature, originFeature, notifyFeature, hostKindFeature, hostKeepFeature, hostNameFeature, hostResolveFeature, pinsFeature, notifyReplayFeature, notifyLogFeature, pageDismissalsFeature, notesFeature, noticesFeature, harnessFeature, placementFeature, loginFeature, sessionSizeFeature, timersFeature, watchesFeature, widgetsFeature, seatFilesFeature, pageReadFeature, draftStashFeature, pageViewsFeature, ackFeature, menusFeature, chartFeature, secretFormFeature, seatHintsFeature, autoResumeFeature, programStatusFeature, effortFeature, launchGateFeature}, HostKind: string(d.hostKind()), Placement: d.placementPointer(), SeatLimit: d.seatLimit, SeatRoles: d.seatRoles}
 	if d.hostKind() == hostDurable {
 		welcome.Features = append(welcome.Features, pageStoreFeature, pageReplyFeature, typedPageFeature)
 	}
@@ -1353,6 +1353,8 @@ func (d *daemon) handle(cl *client, message frame) error {
 			return err
 		}
 		return cl.c.write(frame{Type: "claimed", ID: message.ID, Session: name})
+	case "launch_check":
+		return d.launchCheck(cl.c, message)
 	case "ping":
 		// A cheap probe: frames on one connection are handled in order, so a pong proves the
 		// input before it landed, as list does without the roster (COI-3992).
@@ -1867,6 +1869,9 @@ func (d *daemon) sendLocal(c *conn, message frame, sender *ptySession) error {
 		if !safeRoleSlug(message.Target) || d.session(message.Target) != nil {
 			return withExit(exitUsage, fmt.Errorf("new opens an instance of a role, and %q is not a role slug", message.Target))
 		}
+		if err := crossRoleRefusal(sender, message.Target); err != nil {
+			return err
+		}
 		pending.target, pending.fresh = message.Target, true
 		pending.setState("launching", "a new instance was asked to open")
 		d.mu.Lock()
@@ -1905,6 +1910,9 @@ func (d *daemon) sendLocal(c *conn, message frame, sender *ptySession) error {
 			d.trackAck(sender, pending.msg.ID, targets[0].name, "", targets[0].role, targets[0].identity, within, pending.stateLine)
 		}
 	case message.Launch && safeRoleSlug(message.Target):
+		if err := crossRoleRefusal(sender, message.Target); err != nil {
+			return err
+		}
 		pending.target = message.Target
 		pending.setState("launching", "no live session, one was asked to open")
 		d.mu.Lock()
@@ -2377,6 +2385,9 @@ type pendingSend struct {
 	// event or inbox entry. paths go ahead of text. See references/compose.md.
 	human bool
 	paths []string
+	// direct is words Kai herself sent: a composer send or the owner's page reply. Only
+	// these make a turn a direct request. See daemon_launch_gate.go.
+	direct bool
 	// note rides on "delivered", set by the one goroutine typing the message.
 	note string
 	// typed is that the text reached the seat's box, so a failure after it may still

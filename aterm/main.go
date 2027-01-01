@@ -52,6 +52,9 @@ type commandDeps struct {
 	ledger func() []ledgerEntry
 	// roles is the role list. Nil reads the embedded roles.json.
 	roles func() (roles.Document, error)
+	// authorize asks the daemon whether this seat may open a seat of the role (COI-6487).
+	// Nil asks nothing.
+	authorize func(role string) error
 	// notice carries the slow-call line. A nil writer stays silent, which is
 	// what a test wants unless it is asserting on the notice itself.
 	notice io.Writer
@@ -91,6 +94,8 @@ func systemDeps() commandDeps {
 		claim:  claimPoolName,
 		ledger: func() []ledgerEntry { return readLedger(ledgerDir()) },
 		notice: os.Stderr,
+
+		authorize: authorizeLaunch,
 	}
 }
 
@@ -518,6 +523,11 @@ func resolveInvocation(
 	native := selected.nativeSeats()
 	if len(native) == 0 {
 		return "", "", nil, withExit(exitOffRoster, fmt.Errorf("role %s has no launchable native seat", role))
+	}
+	if deps.authorize != nil {
+		if err := deps.authorize(role); err != nil {
+			return "", "", nil, err
+		}
 	}
 	if seat == "" {
 		picked, err := defaultSeat(ctx, deps, aosBin, selected)

@@ -133,6 +133,8 @@ type ptySession struct {
 	modeTracker
 	lastOutput time.Time
 	lastInput  time.Time
+	// turnDirect is that the latest input to the seat was Kai's own. Guarded by mu.
+	turnDirect bool
 	// edits counts a person's keys that changed the box, and editedLast is the latest.
 	edits      uint64
 	editedLast time.Time
@@ -940,6 +942,9 @@ func (s *ptySession) typeInput(data []byte) error {
 	}
 	s.mu.Lock()
 	s.lastInput = time.Now()
+	if !atCard && bytes.ContainsRune(data, '\r') {
+		s.turnDirect = true
+	}
 	drafting, counted := s.unsentDraft() != draftNone, s.draft
 	before := s.keys
 	before.tail = slices.Clone(before.tail)
@@ -1483,6 +1488,9 @@ func (s *ptySession) deliverNext(now time.Time) {
 	typing := &delivery{s: s, base: s.edits}
 	trace := s.deliveryTrace(now)
 	s.mu.Unlock()
+	if !next.direct {
+		s.noteInput(false)
+	}
 	if next.human {
 		s.noteTyped(next, time.Now())
 	} else {
@@ -1530,6 +1538,9 @@ func (s *ptySession) deliverNext(now time.Time) {
 	if err != nil {
 		next.setState("failed", "writing to "+s.name+": "+err.Error())
 		return
+	}
+	if next.direct {
+		s.noteInput(true)
 	}
 	next.setState("delivered", next.note)
 	s.d.pushSessions()
