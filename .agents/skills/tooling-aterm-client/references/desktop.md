@@ -25,6 +25,8 @@ On the Mac, View > Reload (Cmd+R) fires a cancelable `treehouse:reload` window e
 open. A window whose client never loaded is reloaded by the shell. On Windows, Ctrl+R is
 WebView2's own. No Windows menu binds it, which would take it from shell history search.
 
+**Reload never swaps the client.** The app runs the bundle it was installed with, so Cmd+R keeps an old client until `keep-current` installs the staged build (10 minutes idle, COI-6462). The banner's first field is the client sha, which reads `dev` here because the build comes from a git archive (COI-6463).
+
 ## Allow Folder Access
 
 The app menu's Allow Folder Access runs `treehouse grant-folders` through the login shell, off the menu's thread because macOS waits on the person for each folder. A dialog then shows the verb's lines, one per folder, and its error when it failed. A second click while one runs does nothing. What the verb does and why: [the folder grant](../../../../docs/treehouse-desktop-grant.md) (COI-5740).
