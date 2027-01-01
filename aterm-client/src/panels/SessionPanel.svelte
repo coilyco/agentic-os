@@ -43,6 +43,7 @@
   import { CONTINUE_KEYS, codeKeys, detectLogin, loginKey, methodKeys, RETRY_KEYS, type Login } from "../lib/login";
   import { openExternal } from "../lib/open-external";
   import { isBlank } from "../lib/screen";
+  import { readPermission } from "../lib/permission";
   import { readScreenMenu, screenChoiceAllowed, type ScreenMenu } from "../lib/screen-menu";
   import type { Ask, Session } from "../lib/protocol";
   import type { Role } from "../lib/roster";
@@ -555,6 +556,8 @@
     readLogin(detectLogin(rows));
     screenMenu = readScreenMenu(session.tui, rows);
     const found = screenChoiceAllowed(session.tui, screenMenu) ? detectChoice(rows) : null;
+    const laid = found && session.tui === "permission" ? readPermission(rows) : null;
+    if (found && laid) found.permission = laid;
     lastFound = found;
     readForm(!found && !screenMenu && !detectLogin(rows) ? readScreenForm(session.tui, rows) : null);
     if (found || screenMenu || menuFooterShowing(rows)) {
@@ -885,7 +888,7 @@
               {@const current = choice}
               {#key shownKey}
                 <div class="overlay" data-card="screen" data-sheet={sheet} role={sheet ? "dialog" : undefined} aria-label={sheet ? `${session.identity} is asking` : undefined} use:fitsViewport={sheet}>
-                  <ChoiceCard {sheet} also={alsoWaiting} choice={current} tabs={dialogTabs} ontab={goToTab} onmove={() => app.connection?.input(session.id, "\x1b[B")} onpreview={(index) => press(keysToPreview(current, index))} memo={cardMemo(memoKey(screenScope(session.id), current?.options ?? []), tickedRows(current?.options ?? []))} identity={session.identity} locked={!app.typing.allowed || reconnecting()} lockedLabel={reconnecting() ? "Reconnecting" : "Read only"} onanswer={(picks, text, note) => answer(current.multi ? keysForPicks(current, picks, text) : keysFor(current, picks[0] ?? 0, text, note))} oncancel={() => answer(CANCEL)} />
+                  <ChoiceCard {sheet} since={session.stateSince} also={alsoWaiting} choice={current} tabs={dialogTabs} ontab={goToTab} onmove={() => app.connection?.input(session.id, "\x1b[B")} onpreview={(index) => press(keysToPreview(current, index))} memo={cardMemo(memoKey(screenScope(session.id), current?.options ?? []), tickedRows(current?.options ?? []))} identity={session.identity} locked={!app.typing.allowed || reconnecting()} lockedLabel={reconnecting() ? "Reconnecting" : "Read only"} onanswer={(picks, text, note) => answer(current.multi ? keysForPicks(current, picks, text) : keysFor(current, picks[0] ?? 0, text, note))} oncancel={() => answer(CANCEL)} />
                 </div>
               {/key}
             {/if}

@@ -1,6 +1,7 @@
 // Reads a harness's own select menu off the screen so the client can offer
 // native buttons for it. Shape and safeguards: the choices reference.
 import type { Ask } from "./protocol";
+import type { PermissionView } from "./permission";
 
 export interface ChoiceOption {
   label: string;
@@ -34,6 +35,8 @@ export interface Choice {
   notes?: boolean;
   /** "2 of 4", on a seat's multi-question ask. */
   step?: string;
+  /** A permission prompt laid out for reading (COI-6482), set by the pane. */
+  permission?: PermissionView;
 }
 
 const CURSOR = "❯";
@@ -284,6 +287,8 @@ export function followReading(shown: Choice, found: Choice): void {
     if (shown.options[at] && shown.options[at]!.preview !== option.preview) shown.options[at]!.preview = option.preview;
   });
   if (found.header !== "" && shown.header !== found.header) shown.header = found.header;
+  // The countdown ticks on each redraw.
+  if (found.permission) shown.permission = found.permission;
   // A counter in the question ticks in place, without making a new card.
   if (shown.question !== found.question && !clippedOf(shown.question, found.question)) shown.question = found.question;
 }

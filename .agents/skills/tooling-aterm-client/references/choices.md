@@ -84,3 +84,9 @@ A worker that needs Kai calls `send_user_question`, shaped like `ask_choice`, in
 * **The answer.** `answered` goes straight to the asking worker with `card_seat` on it (MCP `shown_on`), and the director gets one `[from aterm daemon]` line quoting it. A dismissed or withdrawn question reaches the director the same way.
 * **Not built.** The director cannot edit or add context before Kai sees the question.
 * **The client.** The answer card sits on the asker. The director's pane lists one strip per waiting worker, under the screen, with the question's first two lines and "Go to Beetle-Ox" (`RelayNotice.svelte`, which `no-jump.test.ts` holds to a tap). A strip is no dialog, so the director's composer still sends. The tap opens the seat, unfolds a card folded on a phone, and gives the card the keyboard. Both rows are marked until `asked`: the asker's says "asking you" and the director's "Beetle-Ox asks you". The glow, sound, toast and title point at the asker only, so one question counts once, as the phone push already does. A repeated `ask` with a known id replaces the first, which moves the button. A daemon without feature `ask-relay` never sets the fields, and the tool refuses to run against one.
+
+## Permission prompts (COI-6482)
+
+* **Read from the screen.** When the daemon says `tui: permission`, `lib/permission.ts` lays the prompt's rows out on the card: the heading, the script in a monospace box with its line breaks kept (it scrolls sideways, never rewraps), the harness's reason as its own line, then the harness's own question above Yes and No.
+* **Time.** "Waiting" counts from the seat's `stateSince`. "Blocks itself in" appears only when the screen prints `block this request in M:SS`, and counts down between redraws. With no such text the card shows waiting time alone, and it never invents a deadline.
+* **A short screen.** A dialog taller than the screen loses its rule and heading, and the rest still reads.
