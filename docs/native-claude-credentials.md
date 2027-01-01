@@ -91,8 +91,8 @@ matched the command string, missing `just <verb>` while blocking the direct call
 
 * **Harness memory directory** - per role (COI-6470), not host-global. The
   native launch denies `Edit(**/.claude/projects/**/memory/**)` for a claude
-  role whose `auto_memory` is false, and the base keeps `autoMemoryEnabled:
-  false` for other launches. See [aterm-roles.md](aterm-roles.md).
+  role whose `auto_memory` is false and sets its auto memory by env var. The
+  base keeps `autoMemoryEnabled: false`. See [aterm-roles.md](aterm-roles.md).
 
 `BASE_ALLOWED_PERMISSIONS` carries three ssh host rules, the first two Kai's call 2026-09-20 and `kai@kai-server` added under COI-2723, that each miss a flagged `ssh -o ...`: `teable:coilyco-flight-deck/agentic-os#7992`. A `sudo -n` on kserv matches its sudoers entry by absolute path and exact arguments, so `autoMode.allow` names those forms.
 Its `aosguard` rules (COI-2659, COI-2662) are exact `describe` for `aws`, then `*`, `ops *`, `update *`, and `ops <area> *` per area in `aosguard ops --help`.

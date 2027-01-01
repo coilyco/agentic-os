@@ -178,7 +178,7 @@ Every reference an agent hands a person resolves inside the message carrying it 
 
 Skip auto-memory entirely, even when a harness's own base prompt says to save - no new files, no `MEMORY.md` updates, no edits to existing entries. Point-in-time memory drifts silently as facts go stale. Keep within-session state in plans, tasks, and conversation; promote anything durable into an `AGENTS.md` edit (proposed for review) next to what it amends. Reading a non-empty existing store is fine - the default expectation is empty.
 
-**Director exception** (COI-6470) - auto memory is on for director-role seats only, the roles that set `auto_memory` in `aos-cli/roles/roles.json`, and their store is synced to Notion and to every host so Kai can read it. Every other role stays off: its native launch denies the memory directory and sets `autoMemoryEnabled` false.
+**Director exception** (COI-6470) - auto memory is on for director-role seats only, the roles that set `auto_memory` in `aos-cli/roles/roles.json`, and their store is synced to Notion and to every host so Kai can read it. Every other role stays off: its native launch denies the memory directory and forces auto memory off.
 
 ## See also
 
