@@ -47,11 +47,6 @@ SKILL_CLASS_KINDS = {
         "plugin-skill-body",
         "plugin-skill-resource",
     ),
-    "role-composed": (
-        "role-composed-frontmatter",
-        "role-composed-body",
-        "role-composed-resource",
-    ),
     "role": (
         "role-skill-frontmatter",
         "role-skill-body",
@@ -323,9 +318,6 @@ def _canonical_skill(
             f"bundle skill {source_id}/{skill_id} has no measured provider root"
         )
     ordinary = provider / ".agents" / "skills" / skill_id
-    composed = provider / ".agents" / "composed" / skill_id
-    if (composed / "COMPOSED.md").is_file():
-        return "role-composed", source_id, composed
     if (ordinary / "SKILL.md").is_file():
         kind = "personality" if skill_id.startswith("personality-") else "ordinary-skill"
         return kind, source_id, ordinary
@@ -404,14 +396,9 @@ def _bundle_skill_components(
                 provider_label = (
                     "provider" if source_id == SOURCE_ID else f"provider:{source_id}"
                 )
-                if kind == "role-composed":
-                    source_entrypoint = (
-                        f"{provider_label}:.agents/composed/{skill_id}/COMPOSED.md"
-                    )
-                else:
-                    source_entrypoint = (
-                        f"{provider_label}:.agents/skills/{skill_id}/SKILL.md"
-                    )
+                source_entrypoint = (
+                    f"{provider_label}:.agents/skills/{skill_id}/SKILL.md"
+                )
             delivery_entrypoint = f"{skills_delivery}/{skill_id}/SKILL.md"
             components.extend(
                 _skill_entrypoint(

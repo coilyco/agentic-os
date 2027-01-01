@@ -28,7 +28,7 @@ Route every dev command through the [`justfile`](justfile): `just <verb> <args>`
 
 ## Validation
 
-This repo ships and dogfoods the catalog pre-commit suite (catalog-trifecta, documentation-layout, code-comments, check-skills, check-composed-skills, dead-cross-links, repo-pointer-skills), so run `pre-commit run --all-files` before committing. Per-repo opt-outs live under `[tool.agentic-os.*]` in `pyproject.toml`. **No new Playwright tests** (COI-4053), and **tests never encode or reinterpret configuration** ([test rules](.agents/skills/tooling-aos-authoring-contracts/SKILL.md#tests)).
+This repo ships and dogfoods the catalog pre-commit suite (catalog-trifecta, documentation-layout, code-comments, check-skills, dead-cross-links, repo-pointer-skills), so run `pre-commit run --all-files` before committing. Per-repo opt-outs live under `[tool.agentic-os.*]` in `pyproject.toml`. **No new Playwright tests** (COI-4053), and **tests never encode or reinterpret configuration** ([test rules](.agents/skills/tooling-aos-authoring-contracts/SKILL.md#tests)).
 
 ## Safety
 

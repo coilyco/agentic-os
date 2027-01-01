@@ -20,7 +20,7 @@ from agentic_os.pre_commit import check_documentation_layout as cdocs
 # A misplaced skill under a path documentation-layout rejects, carrying a
 # relative link that resolves in the catalogue and not in a bake.
 BAKED = "agent/bundles/qa/content/skills/roster/role-qa/SKILL.md"
-BAKED_BODY = "See [Shows](../personal-preference-shows/COMPOSED.md).\n"
+BAKED_BODY = "See [Shows](../personal-preference-shows/SKILL.md).\n"
 
 
 def _write(root: Path, rel: str, body: str) -> None:

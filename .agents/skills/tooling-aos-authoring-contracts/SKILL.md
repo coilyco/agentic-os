@@ -32,7 +32,7 @@ Config splits on three axes, each a distinct owner: **permission/surface** (AOSg
 
 ## Skills
 
-`.agents/skills/` ships generalizable, public-safe ordinary skills, and `.agents/composed/` ships public-safe role-scoped sources that agent-compose promotes only after role selection. Both directories are canonical and harness-specific setup owns installation and discovery, so edit `SKILL.md` or `COMPOSED.md` here rather than an installed copy.
+`.agents/skills/` ships generalizable, public-safe skills. It is canonical and harness-specific setup owns installation and discovery, so edit `SKILL.md` here rather than an installed copy.
 
 ## Keep FEATURES.md current
 

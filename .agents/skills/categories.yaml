@@ -19,24 +19,6 @@ categories:
     prefix: tooling-
     enforce_status: false
 
-  - id: writing
-    kind: prefix
-    prefix: writing-
-    enforce_status: false
-
-  # House taste promoted from agentic-os-kai. Org-owned, so it lives in the
-  # public catalogue.
-  - id: personal-preferences
-    kind: exact
-    exact: personal-preferences
-    role: router
-    enforce_status: false
-
-  - id: personal-preference
-    kind: prefix
-    prefix: personal-preference-
-    enforce_status: false
-
   # Estate-owned context. `kai-` held this slot until the prefix sweep moved
   # the owner tag off skills that describe the operation rather than the person;
   # skills that genuinely describe Kai keep `kai-` and live in agentic-os-kai.

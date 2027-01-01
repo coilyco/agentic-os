@@ -4,7 +4,6 @@ from __future__ import annotations
 import subprocess
 from pathlib import Path
 
-import pytest
 
 import agentic_os.config as cfg
 from agentic_os.pre_commit import check_source_doc_refs as sdr
@@ -56,23 +55,23 @@ def test_existing_root_relative_doc_passes(monkeypatch, tmp_path: Path) -> None:
     assert _run(monkeypatch, repo) == 0
 
 
-def test_composed_entrypoint_reference_is_validated(
+def test_skill_entrypoint_reference_is_validated(
     monkeypatch, tmp_path: Path, capsys
 ) -> None:
     repo = _repo(tmp_path)
-    _write(repo, ".agents/composed/live/COMPOSED.md", "# Live\n")
+    _write(repo, ".agents/skills/live/SKILL.md", "# Live\n")
     _write(
         repo,
         "scripts/tool.sh",
-        "# See .agents/composed/live/COMPOSED.md.\n"
-        "# See .agents/composed/missing/COMPOSED.md.\n",
+        "# See .agents/skills/live/SKILL.md.\n"
+        "# See .agents/skills/missing/SKILL.md.\n",
     )
     _git(repo, "add", "-A")
 
     assert _run(monkeypatch, repo) == 1
     err = capsys.readouterr().err
-    assert ".agents/composed/missing/COMPOSED.md" in err
-    assert ".agents/composed/live/COMPOSED.md" not in err
+    assert ".agents/skills/missing/SKILL.md" in err
+    assert ".agents/skills/live/SKILL.md" not in err
 
 
 def test_yaml_embedded_shell_comment_is_scanned(
@@ -180,12 +179,11 @@ def test_line_citations_that_pass(monkeypatch, tmp_path: Path) -> None:
     assert _run(monkeypatch, repo) == 0
 
 
-@pytest.mark.parametrize("tree", [".agents/skills", ".agents/composed"])
 def test_a_skill_reference_page_pointer_is_validated(
-    monkeypatch, tmp_path: Path, capsys, tree: str
+    monkeypatch, tmp_path: Path, capsys
 ) -> None:
     repo = _repo(tmp_path)
-    page = f"{tree}/alpha/references/report.md"
+    page = ".agents/skills/alpha/references/report.md"
     _write(repo, "tool.py", f"# See {page}\n")
     _git(repo, "add", "-A")
     assert _run(monkeypatch, repo) == 1

@@ -42,10 +42,6 @@ aos-clean *ARGS:
 aos-container-smoke *ARGS:
     @go run -C aos-cli . --role eng-platform --layout codex --image agentic-os:aos-local acompose -- sh testdata/codex-smoke.sh "$@"
 
-# Launch the full local image as the frontend Codex variant and verify its projected AGENTS.md briefing, selected composed skill, entry-point promotion, and role isolation.
-aos-frontend-smoke *ARGS:
-    @./aos-cli/aos --role frontend-eng --layout codex --image agentic-os:aos-local --auth=false --no-substrate acompose -- sh scripts/aos-frontend-smoke.sh "$@"
-
 # Render the default standalone composed-container launch without starting Docker.
 aos-dry-run *ARGS:
     @./aos-cli/aos --role eng-platform --dry-run acompose -- codex --version "$@"
@@ -412,7 +408,7 @@ gen-caps-reference *ARGS:
 gen-repo-pointer-skill *ARGS:
     @uv run python -m agentic_os.generators.generate_repo_pointer_skill "$@"
 
-# Regenerate agentic_os/seed_skills_data.py from seed: frontmatter on the composed coding-<lang> sources. Run after editing a seed block; check-seed-skills-drift fails on staleness. See docs/skill-discipline-authoring.md.
+# Regenerate agentic_os/seed_skills_data.py from seed: frontmatter on the coding-<lang> skills. Run after editing a seed block; check-seed-skills-drift fails on staleness. See docs/skill-discipline-authoring.md.
 gen-seed-skills *ARGS:
     @uv run python -m agentic_os.generators.generate_seed_skills "$@"
 

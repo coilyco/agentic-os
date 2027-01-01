@@ -97,7 +97,7 @@ entry points, then run the first check. If the same repo also exists under
 `/substrate`, `/workspace/agentic-os` is authoritative.
 
 **Launch integration** - a change crossing AOS, agent-compose, or AOSguard.
-Run `rg -n -e --composed -e --guarded aos-cli docs`. Ownership splits: `.agents/roles.kdl`
+Run `rg -n -e --composed -e --guarded aos-cli docs`. Ownership splits: agent-compose
 owns behavioral composition, `.agents/harness-launch-profiles.yaml` owns
 role-to-default-agent mapping, the `justfile` owns repository commands,
 agent-compose owns named seats and pronouns, and AOSguard owns its separate
