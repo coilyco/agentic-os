@@ -1,6 +1,6 @@
 ---
 name: tooling-aos-authoring-contracts
-description: The authoring contracts for agentic-os and the repos that consume it - validator authoring versus fleet rollout, config placement, shipping for any user, skill directory layout, FEATURES.md, size caps, and code comments. Load before authoring a hook validator, config, skill, or shipped product code. Triggers - pre-commit hook authoring, rollout, config placement, hardcoded operator value, FEATURES.md, size cap, code comment, SKILL.md, COMPOSED.md.
+description: The authoring contracts for agentic-os and the repos that consume it - validator authoring versus fleet rollout, config placement, shipping for any user, skill directory layout, FEATURES.md, size caps, and code comments. Load before authoring a hook validator, config, skill, or shipped product code. Triggers - pre-commit hook authoring, rollout, config placement, hardcoded operator value, FEATURES.md, size cap, code comment, SKILL.md.
 ---
 
 # Authoring contracts
