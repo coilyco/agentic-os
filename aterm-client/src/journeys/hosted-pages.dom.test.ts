@@ -92,11 +92,14 @@ it("opens the seat that published a page, on its machine, and shows no button wh
   await signedIn([named, published("pg_2", "Older page")]);
   Object.assign(app.hostedPages, { open: { page: "pg_1", title: "Join address", url: "https://pages.invalid/s/1/sig/pg_1/index.html", load: 1 } });
   const reader = await screen.findByRole("dialog", { name: "Join address" });
-  fireEvent.click(within(reader).getByRole("button", { name: "Open the seat that published this page" }));
+  fireEvent.click(within(reader).getByRole("button", { name: "More" }));
+  fireEvent.click(await within(reader).findByRole("menuitem", { name: "Open seat" }));
   await until(() => app.selectedSession === SEATS.imp.id, "the publishing seat");
   await until(() => !screen.queryByRole("dialog", { name: "Join address" }), "the reader to close");
 
   Object.assign(app.hostedPages, { open: { page: "pg_2", title: "Older page", url: "https://pages.invalid/s/2/sig/pg_2/index.html", load: 2 } });
   const older = await screen.findByRole("dialog", { name: "Older page" });
-  expect(within(older).queryByRole("button", { name: "Open the seat that published this page" }), "no publisher named").toBeNull();
+  fireEvent.click(within(older).getByRole("button", { name: "More" }));
+  await within(older).findByRole("menu");
+  expect(within(older).queryByRole("menuitem", { name: "Open seat" }), "no publisher named").toBeNull();
 }, 30_000);

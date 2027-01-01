@@ -39,8 +39,10 @@
   let failed = $state("");
   const ready = $derived(!disabled && !sending && text.trim() !== "");
   let box = $state<HTMLTextAreaElement>();
-  // Grows with what is quoted so the draft reads whole, and past eight rows it scrolls.
-  const rows = $derived(Math.min(Math.max(text.split("\n").length, 2), 8));
+  // One line until the person is in it, so the page keeps the height. While focused it grows
+  // with what is quoted so the draft reads whole, and past eight rows it scrolls (COI-6450).
+  let focused = $state(false);
+  const rows = $derived(focused ? Math.min(Math.max(text.split("\n").length, 2), 8) : 1);
 
   /** Adds a quote under the draft, and puts the caret beneath it to write. */
   export async function quote(selected: string): Promise<void> {
@@ -90,7 +92,7 @@
 
 <form class="reply" onsubmit={submit}>
   <div class="row">
-    <textarea class="th-textarea" {rows} bind:this={box} bind:value={text} onkeydown={keys} aria-label={`Reply to ${from}`} placeholder={`Reply to ${from}`}></textarea>
+    <textarea class="th-textarea" class:collapsed={!focused} {rows} bind:this={box} bind:value={text} onkeydown={keys} onfocus={() => (focused = true)} onblur={() => (focused = false)} aria-label={`Reply to ${from}`} placeholder={`Reply to ${from}`}></textarea>
     <button type="submit" class="button primary" disabled={!ready}>{sending ? "Sending" : "Send"}</button>
   </div>
   {#if failed}
@@ -104,6 +106,8 @@
   .reply { display: flex; flex-direction: column; gap: 6px; }
   .row { display: flex; align-items: flex-end; gap: 8px; }
   textarea { flex: 1; width: auto; min-width: 0; max-height: 30vh; }
+  /* The field's own 96px floor is for the open box, and the collapsed one is a single tap target. */
+  textarea.collapsed { min-height: 44px; height: 44px; resize: none; overflow: hidden; }
   button { min-width: 64px; }
   button:disabled { opacity: 0.6; }
   .note { margin: 0; font-size: 13px; color: var(--muted); }

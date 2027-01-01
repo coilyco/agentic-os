@@ -150,14 +150,10 @@
   <div class="reader" use:backCloses={closePage} role="dialog" aria-modal="true" aria-labelledby="reader-title" tabindex="-1" bind:this={dialog} onkeydown={keys}>
     <header>
       <button type="button" class="button square" bind:this={back} aria-label="Back" use:tip={"Back"} onclick={closePage}><Icon name="back" /></button>
-      <div class="who">
-        <h2 id="reader-title" class="th-heading th-heading--sm">{row?.title ?? "This page is gone"}</h2>
-        {#if row}<p class="from">{fromText(row)}</p>{/if}
-      </div>
+      <h2 id="reader-title" class="th-heading th-heading--sm">{row?.title ?? "This page is gone"}</h2>
       {#if row?.waiting}<span class="chip">Waiting</span>{/if}
-      <!-- The seat that published it, one tap away, on the machine that keeps the page (COI-6385). -->
-      {#if page && row && !row.seatEnded}<button type="button" class="button" aria-label={`Open ${row.from}'s seat`} onclick={() => openPublisher(page.session)}>Open seat</button>{/if}
-      {#if row}<PageMenu {address} title={row.title} onfail={(message, address) => (menuFailed = { message, address })} />{/if}
+      <!-- The seat that published it is one tap away on the machine that keeps the page (COI-6385), in the menu (COI-6450). -->
+      {#if row}<PageMenu {address} title={row.title} from={fromText(row)} onseat={page && !row.seatEnded ? () => openPublisher(page.session) : undefined} onfail={(message, address) => (menuFailed = { message, address })} />{/if}
     </header>
     <PageLinks {frame} onfail={(message, address) => (menuFailed = { message, address })} />
     <PageRefs {frame} />
@@ -222,14 +218,14 @@
 {/if}
 
 <style>
+  /* The reader scrolls, so the header leaves with the top of the page and is back on scroll-up,
+     and the frame keeps 85% of the height whatever the header and the reply field add (COI-6450). */
   .reader {
-    position: fixed; inset: 0; z-index: 70; display: flex; flex-direction: column; gap: 10px; background: var(--ground); color: var(--text);
-    padding: max(var(--top-clear), calc(var(--safe-top) + var(--stamp-row) + 8px)) calc(var(--safe-right) + 12px) calc(var(--bottom-clear) + 8px) calc(var(--safe-left) + 12px);
+    position: fixed; inset: 0; z-index: 70; display: flex; flex-direction: column; gap: 6px; background: var(--ground); color: var(--text); overflow-y: auto;
+    padding: calc(var(--safe-top) + 6px) calc(var(--safe-right) + 12px) calc(var(--bottom-clear) + 6px) calc(var(--safe-left) + 12px);
   }
-  header { display: flex; align-items: center; gap: 10px; }
-  .who { flex: 1; min-width: 0; }
-  h2 { overflow-wrap: anywhere; }
-  .from { margin: 2px 0 0; font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
+  header { flex: none; display: flex; align-items: center; gap: 8px; }
+  h2 { flex: 1; min-width: 0; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .leave { min-width: 44px; font-size: 14px; }
   iframe:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
   .chip { flex: none; padding: 2px 8px; border-radius: 999px; font: 600 11px var(--font-mono); letter-spacing: 0.04em; text-transform: uppercase; color: var(--brand-ink); background: var(--brand); }
@@ -240,6 +236,6 @@
   .warn { margin: 0; font-size: 14px; color: var(--warn-text); }
   .address { margin: 0; font-size: 13px; color: var(--muted); overflow-wrap: anywhere; }
   code { font-family: var(--font-mono); user-select: all; }
-  iframe { flex: 1; min-height: 0; width: 100%; border: 1px solid var(--line); border-radius: 10px; background: transparent; }
+  iframe { flex: 1 0 85vh; flex-basis: 85dvh; width: 100%; border: 1px solid var(--line); border-radius: 10px; background: transparent; }
   .reader { animation: swell-in 200ms var(--ease-arrive); }
 </style>

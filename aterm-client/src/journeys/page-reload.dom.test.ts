@@ -20,7 +20,7 @@ it("shows nothing to press until the page is published over", async () => {
   bed = await startBed();
   await bed.load();
   const reader = await openPage();
-  expect(within(reader).queryByRole("button", { name: /reload|more/i })).toBeNull();
+  expect(within(reader).queryByRole("button", { name: /reload/i })).toBeNull();
 
   (await state()).list = [entry("second")];
   await until(() => within(reader).queryByRole("button", { name: "Updated, reload" }), "the chip");

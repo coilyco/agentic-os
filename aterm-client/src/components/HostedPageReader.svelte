@@ -126,11 +126,10 @@
     <header>
       <button type="button" class="button square" bind:this={back} aria-label="Back" use:tip={"Back"} onclick={closeHostedPage}><Icon name="back" /></button>
       <h2 id="hosted-title" class="th-heading th-heading--sm">{open.title}</h2>
-      {#if publisher}<button type="button" class="button" aria-label="Open the seat that published this page" onclick={openPublisher}>Open seat</button>{/if}
       <span role="status">
-        {#if stale}<button type="button" class="updated" onclick={reload} disabled={reloading}>{reloading ? "Reloading" : "Updated, reload"}</button>{/if}
+        {#if stale}<button type="button" class="updated" aria-label="Updated, reload" onclick={reload} disabled={reloading}>{reloading ? "Reloading" : "Updated"}</button>{/if}
       </span>
-      <PageMenu {address} title={open.title} reload={IN_APP ? reload : undefined} onshare={app.hostedPages.share.available && !open.removed ? () => (sharing = !sharing) : undefined} onfail={(message, address) => (failed = { message, address })} />
+      <PageMenu {address} title={open.title} onseat={publisher ? openPublisher : undefined} reload={IN_APP ? reload : undefined} onshare={app.hostedPages.share.available && !open.removed ? () => (sharing = !sharing) : undefined} onfail={(message, address) => (failed = { message, address })} />
     </header>
     {#if open.removed}
       <p class="note" role="status">{PAGE_REMOVED} Go Back to the list.</p>
@@ -164,8 +163,6 @@
       {:else if locked}
         <p class="note" role="status">This device is locked, so a reply cannot be sent. Unlock it here, and your draft stays.</p>
         <Unlock />
-      {:else}
-        <p class="note">This page cannot send answers itself. Reply here.</p>
       {/if}
       {#key open.page}
         <PageReply bind:this={replyBox} page={open.page} from="the seat that published it" kept={false} disabled={!reply || offline || locked} send={(text) => sendPublishedReply(open.page, text)} onlocked={() => (refusedLocked = true)} />
@@ -175,26 +172,23 @@
 {/if}
 
 <style>
+  /* The reader scrolls, so the header leaves with the top of the page and is back on scroll-up,
+     and the frame keeps 85% of the height whatever the header and the reply field add (COI-6450). */
   .reader {
-    position: fixed; inset: 0; z-index: 70; display: flex; flex-direction: column; gap: 10px; background: var(--ground); color: var(--text);
-    padding: max(var(--top-clear), calc(var(--safe-top) + var(--stamp-row) + 8px)) calc(var(--safe-right) + 12px) calc(var(--bottom-clear) + 8px) calc(var(--safe-left) + 12px);
+    position: fixed; inset: 0; z-index: 70; display: flex; flex-direction: column; gap: 6px; background: var(--ground); color: var(--text); overflow-y: auto;
+    padding: calc(var(--safe-top) + 6px) calc(var(--safe-right) + 12px) calc(var(--bottom-clear) + 6px) calc(var(--safe-left) + 12px);
   }
   .connect { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
   .connect .note { margin: 0; }
-  header { display: flex; align-items: center; gap: 10px; }
-  h2 { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  header { flex: none; display: flex; align-items: center; gap: 8px; }
+  h2 { flex: 1; min-width: 0; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .note { margin: 0; font-size: 13px; color: var(--muted); }
   .failure { margin: 0; padding: 10px 12px; border-radius: 8px; color: var(--danger-text); background: var(--danger-fill); }
   /* No fill of our own: a page on the dark scheme draws light text, and the engine paints
      white behind a light page itself (COI-4859). */
-  iframe { flex: 1; min-height: 0; width: 100%; border: 0; border-radius: 8px; background: transparent; }
+  iframe { flex: 1 0 85vh; flex-basis: 85dvh; width: 100%; border: 0; border-radius: 8px; background: transparent; }
   iframe:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
   button:disabled { opacity: 0.6; cursor: progress; }
-  /* The chip would squeeze the title to a few letters, so on a narrow screen it drops a row. */
-  @media (max-width: 480px) {
-    header { flex-wrap: wrap; }
-    header [role="status"]:has(button) { order: 1; flex-basis: 100%; display: flex; justify-content: flex-end; }
-  }
   .updated { min-height: 36px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--control-line); background: transparent; color: var(--text-soft); font: 13px var(--font-body); white-space: nowrap; }
   .updated:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
   code { font-family: var(--font-mono); font-size: 13px; overflow-wrap: anywhere; user-select: all; }
