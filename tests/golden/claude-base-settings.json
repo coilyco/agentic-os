@@ -10,9 +10,7 @@
     "cc-plugin-easel@builtin": false
   },
   "permissions": {
-    "deny": [
-      "Edit(**/.claude/projects/**/memory/**)"
-    ],
+    "deny": [],
     "allow": [
       "Bash(ssh coilysiren@ser8:*)",
       "Bash(ssh firem@kai-tower-3026:*)",

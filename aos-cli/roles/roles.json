@@ -74,6 +74,7 @@
       "opens_on": "messages",
       "pinned_by_default": true,
       "denied_tools": ["AskUserQuestion"],
+      "auto_memory": true,
       "seats": [
         {"key": "claude", "harness": "claude", "name": "Griffin", "tier": "frontier"}
       ]

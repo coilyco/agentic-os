@@ -58,6 +58,7 @@ func TestParseRejectsWhatItCannotUse(t *testing.T) {
 		"extra role field":         {role(`"seats":[],"skill":"role-a"`), "decode"},
 		"denied tool with a comma": {role(`"seats":[],"denied_tools":["One,Two"]`), "bare tool name"},
 		"empty denied tool":        {role(`"seats":[],"denied_tools":[""]`), "bare tool name"},
+		"auto memory not a bool":   {role(`"seats":[],"auto_memory":"yes"`), "decode"},
 		"two word adjective":       {strings.Replace(role(`"seats":[]`), `"roles"`, `"identity_adjectives":["Very Calm"],"roles"`, 1), "one word"},
 	}
 	for name, testCase := range cases {
@@ -94,5 +95,20 @@ func TestDeniedToolsReadsOneRolesListAndCopiesIt(t *testing.T) {
 	}
 	if document.DeniedTools("b") != nil || document.DeniedTools("archived") != nil {
 		t.Error("a role with no list, or one the file lacks, carries no denials")
+	}
+}
+
+func TestAutoMemoryReadsOneRolesFlag(t *testing.T) {
+	document, err := Parse([]byte(`{"format":"aos.roles.v2","roles":[
+		{"slug":"a","display_name":"A","color":"#000000","identity":{"name":"X"},"auto_memory":true,"seats":[]},
+		{"slug":"b","display_name":"B","color":"#000000","identity":{"name":"Y"},"seats":[]}]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !document.AutoMemory("a") {
+		t.Error("a role that sets the flag keeps auto memory")
+	}
+	if document.AutoMemory("b") || document.AutoMemory("archived") {
+		t.Error("a role that leaves the flag out, or one the file lacks, has auto memory off")
 	}
 }
