@@ -42,7 +42,6 @@ pre-commit run dead-cross-links --all-files
 
 The structural validators enforce the category taxonomy from
 `.agents/skills/categories.yaml`. `check-skills` covers ordinary sources.
-`check-composed-skills` covers role-scoped sources and their isolation.
 
 ## Opinionated discipline
 

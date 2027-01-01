@@ -38,9 +38,6 @@ DEFAULT_HOOK_IDS = [
     "actions-run-one-line",
     "source-doc-refs",
     "check-skills",
-    # Sibling of check-skills over .agents/composed, authored here and never
-    # shipped, so aosk grew six unselected sources green. Inert without one.
-    "check-composed-skills",
     "dead-cross-links",
     "repo-pointer-skills",
     "misplaced-skills",

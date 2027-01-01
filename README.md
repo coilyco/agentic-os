@@ -40,7 +40,7 @@ and consumed by every repo in the fleet through
 [`.pre-commit-config.yaml`](.pre-commit-config.yaml) rather than forked. It
 validates repository layout and documentation shape (`documentation-layout`), the README, AGENTS, and FEATURES trifecta plus its
 cross-links (`catalog-trifecta`, `dead-cross-links`, `source-doc-refs`), skill
-and composed-skill conventions (`check-skills`, `check-composed-skills`),
+and skill conventions (`check-skills`),
 comment density (`code-comments`), and an offline secret scan.
 
 Size caps come from a declared band. A repo picks `small` or `large` and there

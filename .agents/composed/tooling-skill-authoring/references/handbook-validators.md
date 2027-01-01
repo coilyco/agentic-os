@@ -34,12 +34,6 @@ What it checks:
 12. **SKILL.md size caps.** Cap in [`check_documentation_layout.py`](../../../../agentic_os/pre_commit/check_documentation_layout.py), same as all Markdown. Push detail into a sibling `<topic>.md` file.
 13. **Symlinks under `.agents/skills/`.** Symlink dirs are skipped, not validated. The loader follows them, and the validator walks the canonical target.
 
-### `check-composed-skills` (upstream) - role isolation
-
-Reads the ordinary category spec and walks `.agents/composed/`. It requires
-`COMPOSED.md`, applies the content checks above, and rejects any `SKILL.md`,
-symlink, non-directory entry, or name shared with `.agents/skills/`.
-
 ### `dead-cross-links` (upstream) - cross-link check
 
 Walks every Markdown file in the repo, including both skill source roots,
