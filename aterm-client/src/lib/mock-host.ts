@@ -17,7 +17,7 @@ import type { TranscriptItem } from "./transcript";
 import type { MachineKind } from "./machine-kind";
 import { Refusal, typingNotice } from "./typing";
 import { parseRoster } from "./roster";
-import { CLAUDE_BOX, CLAUDE_DIALOG, CLAUDE_MCP_FORM, drawHarness, loginFrame, type Frame, type LoginStage } from "./mock-harness";
+import { CLAUDE_BOX, CLAUDE_DIALOG, CLAUDE_MCP_FORM, CLAUDE_UNCHECKED_SCRIPT, drawHarness, loginFrame, type Frame, type LoginStage } from "./mock-harness";
 import { mockLogins } from "./mock-logins";
 import { mockNotes } from "./mock-notes";
 import { mockDrafts } from "./mock-drafts";
@@ -313,6 +313,7 @@ export class MockHost implements HostConnection {
     if (each.id === "frontend-eng-imp-dragonfly-dj99") return { transcript, frame: CLAUDE_BOX };
     if (each.id === "eng-platform-beetle-ox-eb64") return { transcript, frame: CLAUDE_DIALOG };
     if (each.id === "sysadmin-senior-turtle-ox-gj84") return { transcript, frame: CLAUDE_MCP_FORM };
+    if (each.id === "scientist-heron-ox-lg01") return { transcript, frame: CLAUDE_UNCHECKED_SCRIPT };
     if (each.id === LOGIN_SEAT) return { transcript: [], frame: this.login.stage === "done" ? CLAUDE_BOX : loginFrame(this.login.stage, this.login.typed) };
     return null;
   }
