@@ -288,6 +288,9 @@ func runNativeShadow(ctx context.Context, cmd *cli.Command) error {
 			return err
 		}
 	}
+	if command, err = applyRoleMemoryPolicy(command, harness, role); err != nil {
+		return err
+	}
 	if nativeLaunchSpecEnabled() {
 		if command, err = resolveSpecLaunch(ctx, command); err != nil {
 			return err
