@@ -81,10 +81,6 @@ enforced, the H1 pattern, required sections, forbidden body strings, size caps,
 and stale skill-name backtick refs (a name leading a list item outside a fence
 must resolve, `retired_skill_names` lists absences). `check-skills-changed` is opt-in.
 
-**check-composed-skills** validates `.agents/composed/` against the ordinary
-taxonomy, requires `COMPOSED.md`, and rejects discoverable entrypoints,
-symlinks, invalid entries, and ordinary-name collisions.
-
 **dead-cross-links** walks every Markdown file, extracts inline `[text](target)`
 links, and fails on any local target that does not resolve. A link escaping the
 repo root is a hard violation rather than a skip, while an internal `../` link

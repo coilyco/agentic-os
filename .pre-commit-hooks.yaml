@@ -13,7 +13,6 @@
 #       - id: actions-run-one-line
 #       - id: source-doc-refs
 #       - id: check-skills
-#       - id: check-composed-skills
 #       - id: dead-cross-links
 #       - id: repo-pointer-skills
 #       - id: git-workflow
@@ -160,17 +159,6 @@
   additional_dependencies: [pyyaml]
   pass_filenames: true
   files: ^(\.agents/skills|\.claude/skills|skills)/
-  verbose: true
-  stages: [pre-commit, pre-push]
-
-- id: check-composed-skills
-  name: composed skill conventions
-  description: Validate role-composed COMPOSED.md sources against the ordinary skill taxonomy while preventing native discovery and name collisions, and pair the catalogue with .agents/roles.kdl in both directions - every role selects something, and every source is selected by some role or listed under [tool.agentic-os.check-composed-skills] unselected.
-  entry: check-composed-skills
-  language: python
-  additional_dependencies: [pyyaml]
-  pass_filenames: false
-  always_run: true
   verbose: true
   stages: [pre-commit, pre-push]
 
