@@ -40,7 +40,10 @@ type Role struct {
 	PinnedByDefault bool `json:"pinned_by_default,omitempty"`
 	// OpensOn is the tab a client opens the role's seats on. Absent leaves it to the client.
 	OpensOn string `json:"opens_on,omitempty"`
-	Seats   []Seat `json:"seats"`
+	// DeniedTools are tool names a Claude or goose launch of this role removes, in Claude's
+	// spelling, added to the host's own denials. docs/aterm-roles.md.
+	DeniedTools []string `json:"denied_tools,omitempty"`
+	Seats       []Seat   `json:"seats"`
 }
 
 // OpensOnTabs are the values OpensOn may take. A client opens only the tabs it has.
@@ -59,6 +62,16 @@ type Seat struct {
 	Name     string `json:"name"`
 	Pronouns string `json:"pronouns,omitempty"`
 	Tier     string `json:"tier,omitempty"`
+}
+
+// DeniedTools returns a copy of the role's denied tools. A role the list lacks has none.
+func (d Document) DeniedTools(slug string) []string {
+	for _, role := range d.Roles {
+		if role.Slug == slug {
+			return slices.Clone(role.DeniedTools)
+		}
+	}
+	return nil
 }
 
 // Slugs returns the live role slugs in file order.
@@ -123,6 +136,13 @@ func validateRole(role Role, seen map[string]bool) error {
 		return fmt.Errorf("the role list gives %q no identity name", role.Slug)
 	case role.OpensOn != "" && !slices.Contains(OpensOnTabs, role.OpensOn):
 		return fmt.Errorf("the role list gives %q opens_on %q, want one of %v", role.Slug, role.OpensOn, OpensOnTabs)
+	}
+	// The launch joins these into one comma-separated flag, so a separator inside a
+	// name would split it into two tools.
+	for _, tool := range role.DeniedTools {
+		if tool == "" || strings.ContainsAny(tool, ", \t\n") {
+			return fmt.Errorf("the role list gives %q denied tool %q, want one bare tool name", role.Slug, tool)
+		}
 	}
 	keys := map[string]bool{}
 	for _, seat := range role.Seats {

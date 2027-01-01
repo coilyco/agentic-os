@@ -44,19 +44,21 @@ func TestParseRejectsWhatItCannotUse(t *testing.T) {
 	}
 	one := `{"slug":"a","display_name":"A","color":"#000000","identity":{"name":"X"},"seats":[]}`
 	cases := map[string]struct{ raw, want string }{
-		"not json":           {`{`, "decode"},
-		"old format":         {`{"format":"aos.roles.v1","roles":[]}`, "unsupported contract"},
-		"no roles":           {`{"format":"aos.roles.v2","roles":[]}`, "empty"},
-		"unsafe slug":        {strings.Replace(role(`"seats":[]`), `"slug":"a"`, `"slug":"../a"`, 1), "unsafe"},
-		"duplicate role":     {`{"format":"aos.roles.v2","roles":[` + one + `,` + one + `]}`, "twice"},
-		"no display name":    {strings.Replace(role(`"seats":[]`), `"display_name":"A"`, `"display_name":" "`, 1), "display name"},
-		"bad color":          {strings.Replace(role(`"seats":[]`), `#000000`, `green`, 1), "#rrggbb"},
-		"no identity":        {strings.Replace(role(`"seats":[]`), `"name":"X"`, `"name":""`, 1), "identity name"},
-		"seat without key":   {role(`"seats":[{"harness":"claude","name":"X"}]`), "seat with no key"},
-		"duplicate seat":     {role(`"seats":[{"key":"c","harness":"claude","name":"X"},{"key":"c","harness":"codex","name":"X"}]`), "twice"},
-		"unknown tab":        {role(`"seats":[],"opens_on":"files"`), "opens_on"},
-		"extra role field":   {role(`"seats":[],"skill":"role-a"`), "decode"},
-		"two word adjective": {strings.Replace(role(`"seats":[]`), `"roles"`, `"identity_adjectives":["Very Calm"],"roles"`, 1), "one word"},
+		"not json":                 {`{`, "decode"},
+		"old format":               {`{"format":"aos.roles.v1","roles":[]}`, "unsupported contract"},
+		"no roles":                 {`{"format":"aos.roles.v2","roles":[]}`, "empty"},
+		"unsafe slug":              {strings.Replace(role(`"seats":[]`), `"slug":"a"`, `"slug":"../a"`, 1), "unsafe"},
+		"duplicate role":           {`{"format":"aos.roles.v2","roles":[` + one + `,` + one + `]}`, "twice"},
+		"no display name":          {strings.Replace(role(`"seats":[]`), `"display_name":"A"`, `"display_name":" "`, 1), "display name"},
+		"bad color":                {strings.Replace(role(`"seats":[]`), `#000000`, `green`, 1), "#rrggbb"},
+		"no identity":              {strings.Replace(role(`"seats":[]`), `"name":"X"`, `"name":""`, 1), "identity name"},
+		"seat without key":         {role(`"seats":[{"harness":"claude","name":"X"}]`), "seat with no key"},
+		"duplicate seat":           {role(`"seats":[{"key":"c","harness":"claude","name":"X"},{"key":"c","harness":"codex","name":"X"}]`), "twice"},
+		"unknown tab":              {role(`"seats":[],"opens_on":"files"`), "opens_on"},
+		"extra role field":         {role(`"seats":[],"skill":"role-a"`), "decode"},
+		"denied tool with a comma": {role(`"seats":[],"denied_tools":["One,Two"]`), "bare tool name"},
+		"empty denied tool":        {role(`"seats":[],"denied_tools":[""]`), "bare tool name"},
+		"two word adjective":       {strings.Replace(role(`"seats":[]`), `"roles"`, `"identity_adjectives":["Very Calm"],"roles"`, 1), "one word"},
 	}
 	for name, testCase := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -72,5 +74,25 @@ func TestParseRejectsWhatItCannotUse(t *testing.T) {
 func TestEmbeddedRolesLoad(t *testing.T) {
 	if _, err := Load(); err != nil {
 		t.Fatalf("the shipped roles.json does not load: %v", err)
+	}
+}
+
+func TestDeniedToolsReadsOneRolesListAndCopiesIt(t *testing.T) {
+	document, err := Parse([]byte(`{"format":"aos.roles.v2","roles":[
+		{"slug":"a","display_name":"A","color":"#000000","identity":{"name":"X"},"denied_tools":["One","mcp__two"],"seats":[]},
+		{"slug":"b","display_name":"B","color":"#000000","identity":{"name":"Y"},"seats":[]}]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := document.DeniedTools("a")
+	if !slices.Equal(got, []string{"One", "mcp__two"}) {
+		t.Fatalf("a = %v", got)
+	}
+	got[0] = "Changed"
+	if document.DeniedTools("a")[0] != "One" {
+		t.Error("a caller edit reached the loaded list")
+	}
+	if document.DeniedTools("b") != nil || document.DeniedTools("archived") != nil {
+		t.Error("a role with no list, or one the file lacks, carries no denials")
 	}
 }

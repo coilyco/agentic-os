@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -10,6 +11,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/coilyco/agentic-os/aos-cli/roles"
 )
 
 // fakeSpecComposer puts an agent-compose on PATH that writes the given spec for
@@ -411,5 +414,81 @@ func TestSpecLaunchDeniesTheRolesToolsBesideACallerSettings(t *testing.T) {
 	}
 	if !slices.Contains(got, "--disallowedTools=One,mcp__two") {
 		t.Fatalf("the role's denied tools are missing from %q", got)
+	}
+}
+
+// roleListWith makes the launch read a role list whose one role denies tools, so the
+// tests pin the merge and never the shipped list's contents.
+func roleListWith(t *testing.T, role string, denied ...string) {
+	t.Helper()
+	encoded, err := json.Marshal(denied)
+	if err != nil {
+		t.Fatal(err)
+	}
+	document, err := roles.Parse([]byte(`{"format":"aos.roles.v2","roles":[{"slug":"` + role +
+		`","display_name":"R","color":"#000000","identity":{"name":"X"},"denied_tools":` + string(encoded) + `,"seats":[]}]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	previous := loadRoleList
+	loadRoleList = func() (roles.Document, error) { return document, nil }
+	t.Cleanup(func() { loadRoleList = previous })
+}
+
+func TestSpecLaunchAddsTheRoleListDenialsToTheComposers(t *testing.T) {
+	roleListWith(t, "eng-platform", "Table", "One")
+	spec := specFixture(t, "claude")
+	spec.DeniedTools = []string{"One", "mcp__two"}
+	fakeSpecComposer(t, spec)
+	got, err := resolveSpecLaunch(context.Background(),
+		[]string{"agent-compose", "launch", "platform", "claude"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Contains(got, "--disallowedTools=One,mcp__two,Table") {
+		t.Fatalf("want the composer's denials then the table's, repeats dropped, got %q", got)
+	}
+}
+
+// The composer sends none once its roster stops carrying them, and the table alone holds.
+func TestSpecLaunchDeniesTheRoleListToolsWithNoComposerDenials(t *testing.T) {
+	roleListWith(t, "eng-platform", "Table")
+	spec := specFixture(t, "claude")
+	fakeSpecComposer(t, spec)
+	got, err := resolveSpecLaunch(context.Background(),
+		[]string{"agent-compose", "launch", "platform", "claude", "--settings=/mine.json"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Contains(got, "--disallowedTools=Table") {
+		t.Fatalf("the role list's denial is missing from %q", got)
+	}
+}
+
+func TestSpecLaunchLeavesACodexLaunchWithoutRoleListDenials(t *testing.T) {
+	roleListWith(t, "eng-platform", "Table")
+	spec := specFixture(t, "codex")
+	fakeSpecComposer(t, spec)
+	got, err := resolveSpecLaunch(context.Background(),
+		[]string{"agent-compose", "launch", "platform", "codex"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, arg := range got {
+		if strings.Contains(arg, "Table") {
+			t.Fatalf("codex holds no denied tools, got %q", got)
+		}
+	}
+}
+
+func TestSpecLaunchRefusesWhenTheRoleListCannotLoad(t *testing.T) {
+	previous := loadRoleList
+	loadRoleList = func() (roles.Document, error) { return roles.Document{}, errors.New("broken") }
+	t.Cleanup(func() { loadRoleList = previous })
+	spec := specFixture(t, "claude")
+	fakeSpecComposer(t, spec)
+	if _, err := resolveSpecLaunch(context.Background(),
+		[]string{"agent-compose", "launch", "platform", "claude"}); err == nil || !strings.Contains(err.Error(), "role denials") {
+		t.Fatalf("a seat must not start without its denials, got %v", err)
 	}
 }
