@@ -43,7 +43,10 @@ type Role struct {
 	// DeniedTools are tool names a Claude or goose launch of this role removes, in Claude's
 	// spelling, added to the host's own denials. docs/aterm-roles.md.
 	DeniedTools []string `json:"denied_tools,omitempty"`
-	Seats       []Seat   `json:"seats"`
+	// AutoMemory turns Claude's auto memory on for this role. Absent reads false, and
+	// the memory directory is then denied. docs/aterm-roles.md.
+	AutoMemory bool   `json:"auto_memory,omitempty"`
+	Seats      []Seat `json:"seats"`
 }
 
 // OpensOnTabs are the values OpensOn may take. A client opens only the tabs it has.
@@ -72,6 +75,16 @@ func (d Document) DeniedTools(slug string) []string {
 		}
 	}
 	return nil
+}
+
+// AutoMemory reports whether the role keeps auto memory. A role the list lacks is off.
+func (d Document) AutoMemory(slug string) bool {
+	for _, role := range d.Roles {
+		if role.Slug == slug {
+			return role.AutoMemory
+		}
+	}
+	return false
 }
 
 // Slugs returns the live role slugs in file order.

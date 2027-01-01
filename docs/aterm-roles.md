@@ -1,6 +1,6 @@
 # Role list
 
-`aos-cli/roles/roles.json` is the one list of live roles, read by `aos-cli/roles` (`roles.Load`) and by nothing else. It holds the document-level `identity_adjectives` and, per role, the slug, display name, color, purpose, identity (name, pronouns), `pinned_by_default`, `denied_tools` and every seat (key, harness, name, pronouns, tier). A seat keeps its harness whether or not `agent-compose launch` can start it, and the launcher filters to the native ones.
+`aos-cli/roles/roles.json` is the one list of live roles, read by `aos-cli/roles` (`roles.Load`) and by nothing else. It holds the document-level `identity_adjectives` and, per role, the slug, display name, color, purpose, identity (name, pronouns), `pinned_by_default`, `denied_tools`, `auto_memory` and every seat (key, harness, name, pronouns, tier). A seat keeps its harness whether or not `agent-compose launch` can start it, and the launcher filters to the native ones.
 
 - **Readers** - the picker, `--list`, the named-launch seat check, seat naming, bundles, the daemon's pin flag and the `seat_profile` check in `aos-cli/native_mcp_scope.go` all load it through that package. No aos process runs `agent-compose catalog roles`.
 - **Why it lives in aos-cli** - aterm imports aos-cli, so aos-cli cannot import aterm, and `go:embed` cannot reach outside its package directory.
@@ -11,4 +11,6 @@
 
 See [aterm](aterm.md).
 
-`denied_tools` are the tool names a Claude or goose launch of that role removes, in Claude's spelling. The spec launch adds them to the composer's list and passes the union as `--disallowedTools` (`withRoleDeniedTools` in `aos-cli/native_launch_spec.go`). The fleet and host denials are a separate layer, the `permissions.deny` the host's `~/.claude/settings.json` carries. Claude unions the two, and a tool either layer denies stays denied whatever `--allowedTools` says.
+`auto_memory` turns Claude's auto memory on for a launch of the role, and absent reads false (COI-6470). The spec launch writes `autoMemoryEnabled` into the role's settings fragment from it, and a claude role that leaves it false also gets `Edit(**/.claude/projects/**/memory/**)` in `--disallowedTools` (`withRoleLaunchPolicy` in `aos-cli/native_launch_spec.go`). The host's `~/.claude/settings.json` carries no memory deny, because a deny beats any allow and would bind the roles that keep memory. `RETIRED_DENIED_PERMISSIONS` clears the old host rule from converged hosts. A caller's own `--settings` replaces the fragment, so only the flag carries the deny there.
+
+`denied_tools` are the tool names a Claude or goose launch of that role removes, in Claude's spelling. The spec launch adds them to the composer's list and passes the union as `--disallowedTools` (`withRoleLaunchPolicy` in `aos-cli/native_launch_spec.go`). The fleet and host denials are a separate layer, the `permissions.deny` the host's `~/.claude/settings.json` carries. Claude unions the two, and a tool either layer denies stays denied whatever `--allowedTools` says.

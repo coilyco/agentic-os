@@ -35,6 +35,8 @@ type nativeLaunchSpec struct {
 	// DeniedTools: tool names the role removes, in Claude's spelling. Claude takes
 	// them as settings and flags, goose as never_allow, and the rest ignore them.
 	DeniedTools []string `json:"denied_tools"`
+	// AutoMemory is the role list's verdict, set by the launch, never by the composer.
+	AutoMemory bool `json:"-"`
 }
 
 func nativeLaunchSpecEnabled() bool {
@@ -201,7 +203,7 @@ func nativeSpecIdentityArgs(ctx context.Context, spec nativeLaunchSpec, inventor
 	if err != nil {
 		return nil, err
 	}
-	if spec, err = withRoleDeniedTools(spec, role); err != nil {
+	if spec, err = withRoleLaunchPolicy(spec, role); err != nil {
 		return nil, err
 	}
 	scope, err := nativeSpecMCPScope(ctx, spec, role, inventoryHome, nativeSpecStateDir(spec), args)
@@ -242,9 +244,13 @@ func nativeSpecIdentityArgs(ctx context.Context, spec nativeLaunchSpec, inventor
 // instead of pinning the shipped one.
 var loadRoleList = roles.Load
 
-// withRoleDeniedTools unions the role's roles.json denials into the spec's.
+// nativeMemoryDeny is per role, since a deny beats any allow and a host-global one
+// would bind the roles that keep memory. An Edit rule covers every editing tool.
+const nativeMemoryDeny = "Edit(**/.claude/projects/**/memory/**)"
+
+// withRoleLaunchPolicy unions the role's denials into the spec's and reads auto_memory.
 // A list that cannot load refuses the launch, since a seat without denials is the loss.
-func withRoleDeniedTools(spec nativeLaunchSpec, role string) (nativeLaunchSpec, error) {
+func withRoleLaunchPolicy(spec nativeLaunchSpec, role string) (nativeLaunchSpec, error) {
 	if spec.Harness != "claude" && spec.Harness != "goose" {
 		return spec, nil
 	}
@@ -257,6 +263,10 @@ func withRoleDeniedTools(spec nativeLaunchSpec, role string) (nativeLaunchSpec, 
 		if !slices.Contains(merged, tool) {
 			merged = append(merged, tool)
 		}
+	}
+	spec.AutoMemory = document.AutoMemory(role)
+	if spec.Harness == "claude" && !spec.AutoMemory && !slices.Contains(merged, nativeMemoryDeny) {
+		merged = append(merged, nativeMemoryDeny)
 	}
 	spec.DeniedTools = merged
 	return spec, nil
@@ -301,6 +311,8 @@ func writeNativeClaudeSettings(ctx context.Context, spec nativeLaunchSpec, role,
 	if configured := strings.TrimSpace(os.Getenv("CLAUDE_CONFIG_DIR")); configured != "" {
 		claudeDir = configured
 	}
+	// Overrides the host's base value, since --settings outranks user settings.
+	bundle.Settings.AutoMemoryEnabled = &spec.AutoMemory
 	if err := writeClaudeUI(claudeDir, bundle); err != nil {
 		return "", err
 	}

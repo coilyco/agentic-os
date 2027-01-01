@@ -85,6 +85,9 @@ type claudeUISettings struct {
 		Command string `json:"command"`
 	} `json:"subagentStatusLine"`
 	Env map[string]string `json:"env,omitempty"`
+	// AutoMemoryEnabled is set by the spec launch from the role list. A pointer, so the
+	// other writers of this file leave the key out and the host's own value stands.
+	AutoMemoryEnabled *bool `json:"autoMemoryEnabled,omitempty"`
 }
 
 type claudeUIBundle struct {
