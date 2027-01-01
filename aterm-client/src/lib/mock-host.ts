@@ -43,6 +43,8 @@ const TURN_TOKENS = 3000;
 // The one code the signed-out mock seat accepts. Any other draws the refusal.
 const MOCK_CODE = "demo-code#demo-state";
 const LOGIN_SEAT = "scientist-heron-ox-lg01";
+// A Claude seat held on a shell script the harness could not check (COI-6482).
+const UNCHECKED_SEAT = "sysadmin-senior-turtle-ox-pm55";
 
 // The warnings Kai saw a terminal print on 2026-11-30, on the mock's first claude seat.
 const NOTICE_SEAT = "frontend-eng-imp-dragonfly-dj99";
@@ -277,6 +279,7 @@ export class MockHost implements HostConnection {
     { ...session("eng-platform-beetle-ox-eb64", "eng-platform", "claude", "Beetle-Ox", "idle", 0, { tokens: 535_004, source: "claude" }), ...said("Waiting for the daemon to come back after its restart", 3 * 3600) },
     { ...session("sysadmin-senior-turtle-ox-gj84", "sysadmin-senior", "goose", "Turtle-Ox", "idle", 0, { tokens: 4_260, window: 1_000_000, source: "proxy" }), degraded: ["host-converge", "telemetry"] },
     session("scientist-frog-ox-va67", "scientist", "claude", "Frog-Ox", "working", 1),
+    { ...session(UNCHECKED_SEAT, "sysadmin-senior", "claude", "Turtle-Ox", "idle"), tui: "permission", stateSince: Date.now() - 47_000 },
     // A Claude seat with no login, so its sign-in screens can be driven (COI-3678).
     session(LOGIN_SEAT, "scientist", "claude", "Heron-Ox", "idle"),
     { ...session("sysadmin-access-turtle-ox-kt21", "sysadmin-access", "goose", "Turtle-Ox", "failed"), failure: "goose did not start. Exit 4, goose is not on this host's PATH." },
@@ -313,7 +316,7 @@ export class MockHost implements HostConnection {
     if (each.id === "frontend-eng-imp-dragonfly-dj99") return { transcript, frame: CLAUDE_BOX };
     if (each.id === "eng-platform-beetle-ox-eb64") return { transcript, frame: CLAUDE_DIALOG };
     if (each.id === "sysadmin-senior-turtle-ox-gj84") return { transcript, frame: CLAUDE_MCP_FORM };
-    if (each.id === "scientist-heron-ox-lg01") return { transcript, frame: CLAUDE_UNCHECKED_SCRIPT };
+    if (each.id === UNCHECKED_SEAT) return { transcript, frame: CLAUDE_UNCHECKED_SCRIPT };
     if (each.id === LOGIN_SEAT) return { transcript: [], frame: this.login.stage === "done" ? CLAUDE_BOX : loginFrame(this.login.stage, this.login.typed) };
     return null;
   }
