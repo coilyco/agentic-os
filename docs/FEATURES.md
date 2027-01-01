@@ -28,7 +28,6 @@ Major shipped capabilities, not files.
   stale `aos`, refuses off-TTY, fails open. `AOS_SKIP_UPDATE_GATE=1` bypasses.
 - [Agent-compose provider](context-budget.md) - scoped skills,
   personality, and deployed roles.
-- Role-composed skills - v2 Core Roster method slices.
 - [AOS launcher](aos-cli.md) - role context with
   [convergence](aos-convergence.md), [connectivity and
   kubeconfig](aos-connectivity.md), check-ins, [MCP bridge](mcp-bridge.md).

@@ -14,9 +14,8 @@ hooks themselves are in
 
 ## 1. Layout
 
-A repo using these hooks ships ordinary skills under `.agents/skills/`.
-Role-scoped sources may live under `.agents/composed/`, where harnesses cannot
-discover them directly. The layout the hooks expect:
+A repo using these hooks ships skills under `.agents/skills/`. The layout the
+hooks expect:
 
 ```
 <your-repo>/
@@ -27,17 +26,12 @@ discover them directly. The layout the hooks expect:
 │   │   └── references/        # optional, for content that overflows SKILL.md
 │   └── <another-skill>/
 │       └── SKILL.md
-├── .agents/composed/
-│   └── <role-scoped-skill>/
-│       └── COMPOSED.md        # promoted to SKILL.md only when selected
-├── .agents/roles.kdl          # role-to-composed-skill allowlist
 └── .pre-commit-config.yaml    # declares this repo's hook subscriptions
 ```
 
-Every source is a peer directory directly under its owning root. **Sources
-must be flat**, never nested inside another source. Ordinary skills are
-globally discoverable. Composed sources are visible only after agent-compose
-selects the current role and promotes `COMPOSED.md` to `SKILL.md`.
+Every skill is a peer directory directly under `.agents/skills/`. **Skills
+must be flat**, never nested inside another skill. Every skill is globally
+discoverable.
 
 ## 2. Categories
 

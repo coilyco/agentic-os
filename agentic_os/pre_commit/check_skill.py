@@ -293,9 +293,9 @@ def check_stale_skill_refs(
         # cross-link, so it is not an intent signal for the stale-rename check.
         if not (md_path.parent / path_part).resolve().is_relative_to(REPO_ROOT):
             continue
-        # Pull the basename for either source entry point, else the last segment.
+        # Pull the basename for the entry point, else the last segment.
         seg = path_part.rstrip("/").split("/")[-1]
-        if seg in {"SKILL.md", "COMPOSED.md"}:
+        if seg == "SKILL.md":
             parts = path_part.rstrip("/").split("/")
             if len(parts) >= 2:
                 seg = parts[-2]
@@ -599,12 +599,6 @@ def main(argv: list[str] | None = None, hook_id: str = HOOK_ID) -> int:
         "Default: autodetect .agents/skills, .claude/skills, skills.",
     )
     parser.add_argument(
-        "--entrypoint",
-        choices=("SKILL.md", "COMPOSED.md"),
-        default="SKILL.md",
-        help="Entrypoint filename required in each skill directory.",
-    )
-    parser.add_argument(
         "--spec-path",
         default=None,
         help="Category spec path relative to the repo root. Defaults to categories.yaml under --skills-dir.",
@@ -637,14 +631,13 @@ def main(argv: list[str] | None = None, hook_id: str = HOOK_ID) -> int:
 
     # Mutate the module globals so the rest of the validator's call graph
     # (which references SKILLS_DIR / SPEC_PATH directly) sees the override.
-    global SKILLS_DIR, SPEC_PATH, ENTRYPOINT_NAME
+    global SKILLS_DIR, SPEC_PATH
     SKILLS_DIR = (REPO_ROOT / (ns.skills_dir or detect_skills_dir())).resolve()
     SPEC_PATH = (
         (REPO_ROOT / ns.spec_path).resolve()
         if ns.spec_path
         else SKILLS_DIR / "categories.yaml"
     )
-    ENTRYPOINT_NAME = ns.entrypoint
 
     if not SKILLS_DIR.is_dir():
         # No-op for repos without a skills surface.

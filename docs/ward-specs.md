@@ -10,8 +10,7 @@ recorded below, because the repository defining the schema is archived.
 
 ## Ownership
 
-* Agent-compose owns behavioral roles, seats, identity, personalities, and
-  composed skills in [`.agents/roles.kdl`](../.agents/roles.kdl).
+* Agent-compose owns behavioral roles, seats, identity, and personalities.
 * AOS owns the selected harness, role-to-default-agent mapping in
   [`harness-launch-profiles.yaml`](../.agents/harness-launch-profiles.yaml), image,
   deployment defaults, and the immutable context-bundle adapter.
@@ -35,7 +34,6 @@ follows:
   embedded AOS launch-profile YAML registry. Harness model, effort, verbosity,
   endpoint, and local defaults remain harness-owned. Ward-bound launches do not
   receive AOS-owned `WARD_*` model environment.
-* Role behavior and composed skills remain in `.agents/roles.kdl`.
 * Seat names and pronouns remain canonical in agent-compose. AOS does not
   duplicate its person registry.
 * Role-derived command grants were retired rather than moved. Ward workflows
