@@ -19,9 +19,9 @@ const loginPoll = 2 * time.Second
 func newLoginCommand() *cli.Command {
 	return &cli.Command{
 		Name:      "login",
-		Usage:     "renew an expired AWS SSO or gcloud login, approved by the person from any device",
-		ArgsUsage: "<aws|gcloud>",
-		Description: "Run it when a command fails on an expired login. The daemon runs the CLI's own sign-in,\n" +
+		Usage:     "renew an AWS SSO, gcloud or Claude Code login, approved by the person from any device",
+		ArgsUsage: "<aws|gcloud|claude>",
+		Description: "Run it when a command fails on an expired login, or before a Claude Code sign-in ends. The daemon runs the CLI's own sign-in,\n" +
 			"pings the person, and shows a sign-in card. This waits until they finish, then exits 0.\n" +
 			"A sign-in already running is joined, so many seats ping once. No link or code is printed\n" +
 			"inside a seat. A terminal outside every seat is shown the link too.",
@@ -32,7 +32,7 @@ func newLoginCommand() *cli.Command {
 		Action: func(ctx context.Context, cmd *cli.Command) error {
 			provider := cmd.Args().First()
 			if _, ok := loginProviders[provider]; cmd.Args().Len() != 1 || !ok {
-				return withExit(exitUsage, errors.New("treectl login needs one of aws or gcloud"))
+				return withExit(exitUsage, errors.New("treectl login needs one of aws, gcloud or claude"))
 			}
 			c, err := dialDaemon(false)
 			if err != nil {

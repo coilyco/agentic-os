@@ -71,7 +71,7 @@ func (d *daemon) loginStart(cl *client, message frame) error {
 	}
 	provider, ok := loginProviders[message.Provider]
 	if !ok {
-		return withExit(exitUsage, fmt.Errorf("no login named %q: want aws or gcloud", message.Provider))
+		return withExit(exitUsage, fmt.Errorf("no login named %q: want aws, gcloud or claude", message.Provider))
 	}
 	ssoSession := ""
 	if provider.name == "aws" {
@@ -101,13 +101,16 @@ func (d *daemon) startLogin(provider loginProvider, ssoSession string, sender *p
 				fmt.Errorf("the %s sign-in ended a moment ago, so wait a minute", provider.title)))
 		}
 	}
-	binary, err := exec.LookPath(provider.binary)
+	binary, err := provider.find()
 	if err != nil {
 		return withExit(exitFailure, fmt.Errorf("%s is not on the daemon's PATH", provider.binary))
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), loginTimeout)
 	command := exec.CommandContext(ctx, binary, provider.args(ssoSession)...)
-	command.Env = loginEnv(os.Environ())
+	if command.Env, err = provider.env(os.Environ()); err != nil {
+		cancel()
+		return withExit(exitFailure, err)
+	}
 	command.WaitDelay = 2 * time.Second
 	stdin, err := command.StdinPipe()
 	if err != nil {
