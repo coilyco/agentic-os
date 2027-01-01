@@ -15,8 +15,6 @@
   import PageRefs from "./PageRefs.svelte";
   import QuoteButton from "./QuoteButton.svelte";
   import { PAGE_REMOVED } from "../lib/treehouse-pages";
-  import ReadAloudButton from "./ReadAloudButton.svelte";
-  import { pageText } from "../lib/page-text";
   import { noteScroll, takeScroll } from "../lib/spot.svelte";
 
   // A page this host keeps opens live, answering through window.treehouse. A
@@ -161,7 +159,6 @@
       {#if page && row && !row.seatEnded}<button type="button" class="button" aria-label={`Open ${row.from}'s seat`} onclick={() => openPublisher(page.session)}>Open seat</button>{/if}
       {#if row}<PageMenu {address} title={row.title} onfail={(message, address) => (menuFailed = { message, address })} />{/if}
     </header>
-    {#if page?.html && row}<ReadAloudButton id={`page:${page.id}`} text={() => `${row.title}.\n\n${pageText(page.html ?? "")}`} source="page" />{/if}
     <PageLinks {frame} onfail={(message, address) => (menuFailed = { message, address })} />
     <PageRefs {frame} />
     <PageFormNotice {frame} replyBelow={!!reply} />
@@ -185,8 +182,6 @@
             <button type="button" class="button primary leave" onclick={() => { closePage(); showHost(); }}>Go to the host page</button>
           {/if}
         </div>
-      {:else}
-        <p class="note" role="status">Answers on this page are kept on its machine, and {row.from} reads them.{#if row.seatEnded} That seat has ended, and the answers stay with the page.{/if}</p>
       {/if}
       {#if doc}
         <iframe bind:this={frame} title={row.title} sandbox={PAGE_SANDBOX} srcdoc={doc} referrerpolicy="no-referrer" onload={framed}></iframe>

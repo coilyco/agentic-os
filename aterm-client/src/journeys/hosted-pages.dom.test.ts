@@ -23,7 +23,7 @@ it("frames a page with scripts only and no referrer, and Back closes it", async 
   await until(() => !screen.queryByRole("dialog", { name: "Launch checklist" }), "the reader to close");
 });
 
-it("shows no Read aloud on a hosted page whose words the pages server cannot give (COI-6401)", async () => {
+it("shows no Read aloud on a hosted page (COI-6462)", async () => {
   bed = await startBed();
   await bed.load();
   Object.assign(await state(), { open: { page: "pg_1", title: "Launch checklist", url: "https://pages.invalid/s/1/sig/pg_1/index.html", load: 1 } });

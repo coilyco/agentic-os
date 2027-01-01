@@ -2451,16 +2451,6 @@ export function refreshMachines(): Promise<void> {
   return refreshBrokered();
 }
 
-/** The words of a hosted page for reading aloud, or null when it has none to read. */
-export async function hostedPageText(page: string): Promise<{ text: string; truncated: boolean } | null> {
-  try {
-    const got = await pagesClient?.text(page);
-    return got && got.text.trim() ? { text: got.text, truncated: got.truncated } : null;
-  } catch {
-    return null;
-  }
-}
-
 /** The read-aloud route, when this device is signed in to the broker (COI-6398). */
 export const speechRoute = (): BrokerClient | null => (brokerClient && app.accounts.status === "signed-in" ? brokerClient : null);
 

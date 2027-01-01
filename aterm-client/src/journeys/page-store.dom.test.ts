@@ -34,7 +34,7 @@ it("a hosted page opens live, with the bridge, in a script-only sandbox, and no 
   expect(doc.indexOf("Content-Security-Policy"), "the policy is pinned first").toBeLessThan(doc.indexOf("window.treehouse"));
   expect(within(open).getAllByRole("button")[0]!.getAttribute("aria-label") ?? within(open).getAllByRole("button")[0]!.textContent).toMatch(/Back/);
   expect(within(open).queryByText("Open on claude.ai")).toBeNull();
-  expect(open.textContent).toContain("Answers on this page are kept on its machine");
+  expect(open.textContent, "the reader carries no note about where answers are kept (COI-6462)").not.toContain("Answers on this page are kept on its machine");
 });
 
 it("an offline machine says so in the reader", async () => {

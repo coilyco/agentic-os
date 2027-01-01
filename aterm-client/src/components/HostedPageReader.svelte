@@ -11,8 +11,7 @@
   import PageReply from "./PageReply.svelte";
   import Unlock from "./Unlock.svelte";
   import QuoteButton from "./QuoteButton.svelte";
-  import ReadAloudButton from "./ReadAloudButton.svelte";
-  import { app, attachForReply, hostedPageText, closeHostedPage, connectForReply, openSeatOn, publishedPageAddress, replyMachineNear, sendPublishedReply } from "../lib/app.svelte";
+  import { app, attachForReply, closeHostedPage, connectForReply, openSeatOn, publishedPageAddress, replyMachineNear, sendPublishedReply } from "../lib/app.svelte";
   import { publisherOf } from "../lib/page-seat";
   import { IN_APP } from "../lib/build";
   import { reloadHere } from "../lib/reload";
@@ -67,16 +66,6 @@
   }
   let refusedLocked = $state(false);
   const locked = $derived(refusedLocked || !app.typing.allowed);
-  // The page's words, asked for when it opens. No button shows for a page that has none.
-  let words = $state<{ page: string; text: string; truncated: boolean } | null>(null);
-  $effect(() => {
-    const page = shown;
-    words = null;
-    if (page === null || app.hostedPages.open?.removed) return;
-    void hostedPageText(page).then((got) => {
-      if (got && app.hostedPages.open?.page === page) words = { page, ...got };
-    });
-  });
   let frame = $state<HTMLIFrameElement>();
   let replyBox = $state<{ quote(text: string): Promise<void> }>();
   function reload(): void {
@@ -147,10 +136,6 @@
       <p class="note" role="status">{PAGE_REMOVED} Go Back to the list.</p>
     {:else}
       {#if sharing}<HostedPageShare />{/if}
-      {#if words && open}
-        <ReadAloudButton id={`hosted:${words.page}`} text={() => `${open.title}.\n\n${words?.text ?? ""}`} source="page" />
-        {#if words.truncated}<p class="note">This page is longer than the part that is read aloud.</p>{/if}
-      {/if}
       <PageLinks {frame} onfail={(message, address) => (failed = { message, address })} />
       <PageRefs {frame} />
       <PageFormNotice {frame} replyBelow={!!reply} />
