@@ -9,6 +9,8 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+
+	"github.com/coilyco/agentic-os/aos-cli/roles"
 )
 
 // Spec mode: agent-compose composes and projects, then hands aos a launch spec,
@@ -199,6 +201,9 @@ func nativeSpecIdentityArgs(ctx context.Context, spec nativeLaunchSpec, inventor
 	if err != nil {
 		return nil, err
 	}
+	if spec, err = withRoleDeniedTools(spec, role); err != nil {
+		return nil, err
+	}
 	scope, err := nativeSpecMCPScope(ctx, spec, role, inventoryHome, nativeSpecStateDir(spec), args)
 	flags := scope.Flags
 	if err != nil {
@@ -231,6 +236,30 @@ func nativeSpecIdentityArgs(ctx context.Context, spec nativeLaunchSpec, inventor
 		flags = append(flags, "--disallowedTools="+strings.Join(spec.DeniedTools, ","))
 	}
 	return flags, nil
+}
+
+// loadRoleList is roles.json. A variable so a test can hand the launch a list of its own
+// instead of pinning the shipped one.
+var loadRoleList = roles.Load
+
+// withRoleDeniedTools unions the role's roles.json denials into the spec's.
+// A list that cannot load refuses the launch, since a seat without denials is the loss.
+func withRoleDeniedTools(spec nativeLaunchSpec, role string) (nativeLaunchSpec, error) {
+	if spec.Harness != "claude" && spec.Harness != "goose" {
+		return spec, nil
+	}
+	document, err := loadRoleList()
+	if err != nil {
+		return spec, fmt.Errorf("read the role denials: %w", err)
+	}
+	merged := slices.Clone(spec.DeniedTools)
+	for _, tool := range document.DeniedTools(role) {
+		if !slices.Contains(merged, tool) {
+			merged = append(merged, tool)
+		}
+	}
+	spec.DeniedTools = merged
+	return spec, nil
 }
 
 // nativeSpecStateDir holds what aos renders for one launch.

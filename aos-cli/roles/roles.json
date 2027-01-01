@@ -73,6 +73,7 @@
       "identity": {"name": "Griffin"},
       "opens_on": "messages",
       "pinned_by_default": true,
+      "denied_tools": ["AskUserQuestion"],
       "seats": [
         {"key": "claude", "harness": "claude", "name": "Griffin", "tier": "frontier"}
       ]
