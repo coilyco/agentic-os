@@ -1,5 +1,5 @@
-// COI-6398: a page's Read aloud starts only from a click. Without the ElevenLabs route it
-// reads in the device's voice and says so, and Stop ends it.
+// COI-6398: Read aloud starts only from a click, in the device's voice when the
+// ElevenLabs route is missing, and says so. COI-6462: a reply has it, a page does not.
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { fireEvent, screen, SEATS, startBed, until, within, type Bed } from "./bed.ts";
 
@@ -38,31 +38,12 @@ async function reader(): Promise<HTMLElement> {
   return until(() => screen.queryByRole("dialog", { name: "Launch notes" }), "the reader");
 }
 
-it("reads nothing until Read aloud is clicked, then reads the page's words in the device voice and says so", async () => {
-  const voice = deviceVoice();
+it("a page in the reader carries no Read aloud and no note about where its answers are kept (COI-6462)", async () => {
   const open = await reader();
   await new Promise((done) => setTimeout(done, 100));
-  expect(voice.synth.speak, "nothing at rest").not.toHaveBeenCalled();
-
-  fireEvent.click(within(open).getByRole("button", { name: "Read this page aloud" }));
-  await until(() => voice.said.length > 0, "the device voice to speak");
-  const words = voice.said.join(" ");
-  expect(words).toContain("Launch notes.");
-  expect(words).toContain("Ship on Friday.");
-  expect(words, "script text is not read").not.toContain("x()");
-  await until(() => within(open).queryByText(/Reading in this device's voice/), "the visible note");
-  expect(within(open).getByText(/ElevenLabs is not available here\./)).toBeTruthy();
-
-  fireEvent.click(within(open).getByRole("button", { name: "Stop reading" }));
-  await until(() => within(open).queryByRole("button", { name: "Read this page aloud" }), "the button to return");
-  expect(voice.synth.cancel).toHaveBeenCalled();
-}, 30_000);
-
-it("says so when this device has no voice at all", async () => {
-  const open = await reader();
-  fireEvent.click(within(open).getByRole("button", { name: "Read this page aloud" }));
-  await until(() => within(open).queryByText(/no voice to read with/), "the note");
-}, 30_000);
+  expect(within(open).queryByRole("button", { name: /aloud/i })).toBeNull();
+  expect(open.textContent).not.toContain("kept on its machine");
+});
 
 it("reads a seat's whole reply from its sheet only on a click, and ends the read when the sheet closes", async () => {
   const voice = deviceVoice();
