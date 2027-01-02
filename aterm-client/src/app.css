@@ -230,3 +230,12 @@ main:has([data-sliding]) { position: relative; z-index: 8; overflow: visible; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after, *::backdrop { animation: none !important; transition: none !important; }
 }
+
+/* COI-6454 prototype, option C: machine as a band, rows show the role. Not for merge. */
+html[data-rows="c"] :is(.sidebar, .menu) > h3:not(#hosts-label):not(#roles-label),
+html[data-rows="c"] .group > h3 {
+  margin: 12px 0 4px; padding: 7px 10px; border-radius: 8px; background: var(--selected);
+  font: 600 15px var(--font-body); color: var(--text); letter-spacing: 0;
+}
+html[data-rows="c"] :is(.sidebar, .menu) > h3:not(#hosts-label):not(#roles-label) .count,
+html[data-rows="c"] .group > h3 .count { color: var(--text-soft); font-weight: 400; }

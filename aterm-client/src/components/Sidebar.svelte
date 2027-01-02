@@ -363,7 +363,7 @@
     data-tip-side="right"
     use:tip={glowing.has(session.id) ? "" : `${icons ? `${session.identity} // ` : ""}${about(session, asking)}`}
   >
-    <SeatCard name={session.identity} {code} machine={others.groups.length ? hereLabel : ""} summary={summary(session, asking)} waiting={waiting(session, asking)}>
+    <SeatCard name={session.identity} {code} role={role.displayName} machine={others.groups.length ? hereLabel : ""} summary={summary(session, asking)} waiting={waiting(session, asking)}>
       {#snippet creature()}
         <span class="avatar">
           <Creature role={role.slug} color={role.color} size={icons || (narrow && !sheet) ? 36 : 28} />
