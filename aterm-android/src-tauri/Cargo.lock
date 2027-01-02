@@ -197,6 +197,7 @@ dependencies = [
  "tauri-plugin-listen",
  "tauri-plugin-notification",
  "tauri-plugin-opener",
+ "tauri-plugin-passkey",
  "tauri-plugin-push",
  "tauri-plugin-savefile",
  "tauri-plugin-sharetarget",
@@ -4421,6 +4422,16 @@ dependencies = [
  "url",
  "windows",
  "zbus 5.19.0",
+]
+
+[[package]]
+name = "tauri-plugin-passkey"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "tauri",
+ "tauri-plugin",
+ "thiserror 2.0.21",
 ]
 
 [[package]]

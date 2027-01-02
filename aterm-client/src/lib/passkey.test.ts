@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
-  CODE_SPENT, createCredential, creationOptions, credentialJson, fromBase64Url, getCredential, passkeyFailure, PasskeyError,
+  appAssertion, CODE_SPENT, createCredential, creationOptions, credentialJson, fromBase64Url, getCredential, passkeyFailure, PasskeyError,
   passkeySupport, relyingParty, requestOptions, rpMismatch, toBase64Url,
 } from "./passkey";
 
@@ -152,3 +152,45 @@ describe("running the ceremony in the browser", () => {
 function named(name: string): Error {
   return Object.assign(new Error(name), { name });
 }
+
+describe("the app asserting through the phone's Credential Manager (COI-6530)", () => {
+  const RESPONSE = { id: "abc", rawId: "abc", type: "public-key", response: { clientDataJSON: "e30", authenticatorData: "AQ", signature: "Ag", userHandle: null } };
+
+  it("passes the daemon's options to the plugin as JSON and returns the credential JSON untouched", async () => {
+    const invoke = vi.fn(async () => ({ responseJson: JSON.stringify(RESPONSE) }));
+    const credential = await getCredential(REQUEST, "tauri.localhost", invoke);
+    expect(credential).toEqual(RESPONSE);
+    expect(invoke).toHaveBeenCalledTimes(1);
+    const [command, args] = invoke.mock.calls[0] as unknown as [string, { requestJson: string }];
+    expect(command).toBe("plugin:passkey|get");
+    expect(JSON.parse(args.requestJson)).toEqual(REQUEST.publicKey);
+  });
+
+  it("runs from the app's own page with no browser passkey API, which the browser path would refuse", async () => {
+    const invoke = vi.fn(async () => ({ responseJson: JSON.stringify(RESPONSE) }));
+    expect(rpMismatch("coilyco.dev", "tauri.localhost")).toBe(true);
+    await expect(getCredential(REQUEST, "tauri.localhost", invoke)).resolves.toEqual(RESPONSE);
+  });
+
+  it("words each code the plugin rejects with, and a rejection with none", async () => {
+    const rejects = (value: unknown) => vi.fn(async () => Promise.reject(value));
+    await expect(appAssertion(rejects({ code: "cancelled", message: "x" }), REQUEST)).rejects.toThrow("The passkey prompt was closed.");
+    await expect(appAssertion(rejects({ code: "no_credential", message: "x" }), REQUEST)).rejects.toThrow(/holds no passkey for coilyco\.dev/);
+    await expect(appAssertion(rejects({ code: "unsupported", message: "x" }), REQUEST)).rejects.toThrow(/cannot use a passkey on this device/);
+    await expect(appAssertion(rejects("boom"), REQUEST)).rejects.toThrow("The phone stopped the passkey prompt.");
+    for (const attempt of [rejects({ code: "other" }), rejects(null)]) await expect(appAssertion(attempt, REQUEST)).rejects.toBeInstanceOf(PasskeyError);
+  });
+
+  it("refuses an answer with no credential JSON instead of sending the daemon nothing", async () => {
+    for (const answer of [null, {}, { responseJson: "" }, { responseJson: 5 }]) {
+      await expect(appAssertion(async () => answer, REQUEST)).rejects.toThrow(/could not read/);
+    }
+    await expect(appAssertion(async () => ({ responseJson: "{not json" }), REQUEST)).rejects.toBeInstanceOf(PasskeyError);
+  });
+
+  it("refuses options with no publicKey before the phone is asked", async () => {
+    const invoke = vi.fn();
+    await expect(appAssertion(invoke, { nothing: true })).rejects.toThrow(/cannot read/);
+    expect(invoke).not.toHaveBeenCalled();
+  });
+});

@@ -1,5 +1,7 @@
 // The browser half of the passkey ceremony: the daemon's WebAuthn JSON in, the
 // browser's credential back out as JSON. The relying party is the daemon's to name.
+import { IN_APP } from "./build";
+import { bridge, type Invoke } from "./device-key";
 import { deviceWords } from "./device-words";
 
 /** The daemon spends an enrollment code when it begins, so a later failure loses it. */
@@ -106,8 +108,35 @@ export function passkeyFailure(error: unknown, rpId?: string): string {
   }
 }
 
+/** The app's plugin for the assertion, which its page cannot run itself (COI-6530). */
+export function appPasskey(scope: unknown = globalThis): Invoke | null {
+  return IN_APP ? bridge(scope) : null;
+}
+
+/** What each rejection code from the app's plugin means to the person. */
+const APP_FAILURES: Record<string, string> = {
+  cancelled: "The passkey prompt was closed.",
+  no_credential: "This phone holds no passkey for coilyco.dev. Make one at coilyco.dev in Chrome, signed in to the same Google account, then try again.",
+  unsupported: "This app cannot use a passkey on this device. On a phone it needs Google Play services and a screen lock.",
+};
+
+/** Asks Credential Manager for the assertion. The JSON passes through unchanged. */
+export async function appAssertion(invoke: Invoke, raw: unknown): Promise<unknown> {
+  const request = JSON.stringify(publicKeyOf(raw));
+  try {
+    const answer = (await invoke("plugin:passkey|get", { requestJson: request })) as { responseJson?: unknown } | null;
+    if (typeof answer?.responseJson !== "string" || answer.responseJson === "") throw new PasskeyError("The phone answered the passkey prompt in a way the app could not read.");
+    return JSON.parse(answer.responseJson);
+  } catch (error) {
+    if (error instanceof PasskeyError) throw error;
+    const code = (error as { code?: unknown } | null)?.code;
+    throw new PasskeyError((typeof code === "string" && APP_FAILURES[code]) || "The phone stopped the passkey prompt.");
+  }
+}
+
 /** Why this page cannot run a ceremony at all, or null. Check before a code is sent. */
 export function passkeySupport(): string | null {
+  if (appPasskey()) return null;
   if (typeof navigator === "undefined" || !navigator.credentials?.create || !navigator.credentials?.get) return "This browser cannot make or use passkeys.";
   if (typeof isSecureContext !== "undefined" && !isSecureContext) return "Passkeys need a secure page, and this one is not.";
   return null;
@@ -121,6 +150,7 @@ function ready(rpId: string | undefined, hostname: string): void {
 
 /** Creates the passkey the daemon asked for, as the JSON the daemon reads. */
 export async function createCredential(raw: unknown, hostname = location.hostname): Promise<unknown> {
+  if (appPasskey()) throw new PasskeyError("The app cannot make a passkey yet. Make it at coilyco.dev, and the app then uses it.");
   const rpId = relyingParty(raw);
   ready(rpId, hostname);
   try {
@@ -133,7 +163,8 @@ export async function createCredential(raw: unknown, hostname = location.hostnam
 }
 
 /** Asserts the passkey the daemon asked for, and returns the assertion as JSON. */
-export async function getCredential(raw: unknown, hostname = location.hostname): Promise<unknown> {
+export async function getCredential(raw: unknown, hostname = location.hostname, app: Invoke | null = appPasskey()): Promise<unknown> {
+  if (app) return appAssertion(app, raw);
   const rpId = relyingParty(raw);
   ready(rpId, hostname);
   try {

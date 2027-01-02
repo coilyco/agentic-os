@@ -30,6 +30,7 @@ const (
 	daemonCanonicalPinRolesEnv = "ATERM_DAEMON_CANONICAL_PIN_ROLES"
 	daemonAllowOwnersEnv       = "ATERM_DAEMON_ALLOW_OWNERS"
 	daemonAllowOrigins         = "ATERM_DAEMON_ALLOW_ORIGINS"
+	daemonPasskeyAppOrigins    = "ATERM_DAEMON_PASSKEY_APP_ORIGINS"
 	clientDirEnv               = "ATERM_CLIENT_DIR"
 	// A whois answer is reused this long, so a page load's requests make one call.
 	whoisTTL = time.Minute
