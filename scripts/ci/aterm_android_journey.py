@@ -84,6 +84,9 @@ def by_text(text: str, selector: str = "button,[role=tab],[role=button],a,li,[ar
 # The row's label opens with the seat's identity. Its role reads as a display name once
 # the catalog knows it, so the role slug is not a stable thing to find the row by.
 SEAT_ROW = by_text("emulator-seat", ".overview button.open, nav button")
+# Seats lists pinned seats until All is tapped (COI-6385), and the lane's seat is not
+# pinned. The DOM beds store that choice, a device taps it as a person does.
+SHOW_ALL = "(()=>{const b=[...document.querySelectorAll('[aria-label=\"Seats to list\"] button')].find(e=>e.textContent.trim().startsWith('All'));if(!b||b.getAttribute('aria-pressed')==='true')return false;b.click();return true})()"
 
 
 class Journey:
@@ -111,14 +114,20 @@ class Journey:
         self.shot(name)
 
     def evidence(self) -> None:
-        (self.out / "window.txt").write_text(adb("shell", "dumpsys", "window", check=False))
-        (self.out / "logcat.txt").write_text(adb("logcat", "-d", "-t", "4000", check=False))
+        # Named by the shot count, so a later failed step keeps the first one's files.
+        tag = f"{self.shots:02d}-"
+        (self.out / f"{tag}window.txt").write_text(adb("shell", "dumpsys", "window", check=False))
+        (self.out / f"{tag}logcat.txt").write_text(adb("logcat", "-d", "-t", "4000", check=False))
+        # Play services fills the tail, so the app's own lines come from the whole buffer.
+        whole = adb("logcat", "-d", check=False).splitlines()
+        own = re.compile(r"treehouse|chromium|ActivityManager|ActivityTaskManager|AndroidRuntime|lmkd|libprocessgroup")
+        (self.out / f"{tag}logcat-app.txt").write_text("\n".join(line for line in whole if own.search(line)) + "\n")
         if self.page:
             try:
-                (self.out / "page.txt").write_text(self.page.text())
+                (self.out / f"{tag}page.txt").write_text(self.page.text())
             except (Fail, OSError):
                 pass
-        (self.out / "ui.xml").write_text(self.ui_xml())
+        (self.out / f"{tag}ui.xml").write_text(self.ui_xml())
 
     def ui_xml(self) -> str:
         adb("shell", "uiautomator", "dump", "/sdcard/ui.xml", check=False)
@@ -227,6 +236,7 @@ class Journey:
             if self.seat_view_showing() and not self.seat_row_present():
                 self.wait_composer(20)
                 return
+            page.js(SHOW_ALL)
             try:
                 page.tap(SEAT_ROW)
             except Fail:

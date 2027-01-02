@@ -143,9 +143,11 @@ def test_the_stub_seat_is_told_which_socket_its_daemon_listens_on(tmp_path: Path
 def _journey(tmp_path: Path, **stubs):
     journey = _load("aterm_android_journey")
     me = journey.Journey(argparse.Namespace(out=str(tmp_path)))
-    me.page = types.SimpleNamespace(tap=lambda *_a, **_k: tapped.append(1), text=lambda: "")
+    me.page = types.SimpleNamespace(tap=lambda *_a, **_k: tapped.append(1), text=lambda: "", js=lambda script: scripts.append(script))
     tapped: list[int] = []
+    scripts: list[str] = []
     me.tapped = tapped
+    me.scripts = scripts
     for name, value in stubs.items():
         setattr(me, name, value)
     return journey, me
@@ -168,4 +170,11 @@ def test_a_covered_message_box_fails_with_where_it_is_and_what_covers_it(tmp_pat
 def test_open_seat_still_taps_the_row_when_one_is_there(tmp_path: Path) -> None:
     _, me = _journey(tmp_path, seat_view_showing=lambda: True, seat_row_present=lambda: True, composer_visible=lambda: True)
     me.open_seat()
+    assert me.tapped == [1]
+
+
+def test_open_seat_chooses_all_seats_before_it_taps_the_row(tmp_path: Path) -> None:
+    journey, me = _journey(tmp_path, seat_view_showing=lambda: False, composer_visible=lambda: True)
+    me.open_seat()
+    assert me.scripts == [journey.SHOW_ALL]
     assert me.tapped == [1]
