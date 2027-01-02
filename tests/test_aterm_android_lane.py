@@ -181,3 +181,20 @@ def test_menu_input_fails_a_menu_that_was_typed_the_message(tmp_path: Path, spec
     (tmp_path / "menu-input.bin").write_bytes(b"a message")
     with pytest.raises(lane_mod.J.Fail):
         lane.op_menu_input(spec)
+
+
+def test_seat_reply_hands_its_text_to_the_seat_and_fails_the_run_when_the_seat_refuses(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    lane_mod, lane = _lane(tmp_path, FakePage())
+    lane.saved["n"] = "one"
+    calls: list[list[str]] = []
+
+    def run(cmd, **_kw):
+        calls.append(cmd)
+        return type("Done", (), {"returncode": 0, "stdout": "seat x replied, turn 1\n", "stderr": ""})()
+
+    monkeypatch.setattr(lane_mod.subprocess, "run", run)
+    assert lane.op_seat_reply({"text": "Reply $n."}).startswith("seat x replied")
+    assert calls[0][-4:] == ["say", "s", "x", "Reply one."]
+    monkeypatch.setattr(lane_mod.subprocess, "run", lambda *_a, **_k: type("Done", (), {"returncode": 1, "stdout": "", "stderr": "no transcript"})())
+    with pytest.raises(lane_mod.Fail, match="no transcript"):
+        lane.op_seat_reply({"text": "again"})

@@ -178,3 +178,56 @@ def test_open_seat_chooses_all_seats_before_it_taps_the_row(tmp_path: Path) -> N
     me.open_seat()
     assert me.scripts == [journey.SHOW_ALL]
     assert me.tapped == [1]
+
+
+def _spawned(seat, tmp_path: Path, **opts) -> dict:
+    sent: list[dict] = []
+
+    def fake_talk(_sock: str):
+        def send(frame: dict, reply: bool = True) -> dict:
+            sent.append(frame)
+            return {"type": "spawned", "session": frame["session"], "pid": 1}
+
+        return send, {}
+
+    seat.talk = fake_talk
+    args = argparse.Namespace(socket=str(tmp_path / "d.sock"), seat="seat", log=str(tmp_path / "seat.log"), **opts)
+    assert seat.start(args) == 0
+    return sent[0]
+
+
+def test_the_stub_seat_is_a_plain_seat_unless_its_step_file_has_it_reply(tmp_path: Path) -> None:
+    """Only a transcript seat passes for claude, so no other step file's seat changes (COI-6511)."""
+    seat = _load("aterm_android_seat")
+    plain = _spawned(seat, tmp_path)
+    assert "seat" not in plain
+    kept = _spawned(seat, tmp_path, transcript=True)
+    assert kept["seat"] == "claude" and "--session-id" in kept["argv"]
+    assert seat.stub_transcript(str(tmp_path / "d.sock")).is_file()
+    assert f"CLAUDE_CONFIG_DIR={seat.stub_transcript(str(tmp_path / 'd.sock')).parents[2]}" in kept["env"]
+
+
+def _says(seat, tmp_path: Path, text: str) -> None:
+    assert seat.say_seat(argparse.Namespace(socket=str(tmp_path / "d.sock"), seat="seat", text=text)) == 0
+
+
+def test_each_reply_is_a_later_finished_turn_the_daemon_can_tell_apart(tmp_path: Path) -> None:
+    """A reply's `last_reply_at` is its line's timestamp, so two calls in one instant must still differ."""
+    seat = _load("aterm_android_seat")
+    _spawned(seat, tmp_path, transcript=True)
+    for text in ("first", "second", "third"):
+        _says(seat, tmp_path, text)
+    lines = [json.loads(each) for each in seat.stub_transcript(str(tmp_path / "d.sock")).read_text().splitlines()]
+    assert [each["type"] for each in lines] == ["user", "assistant"] * 3
+    assert len({each["uuid"] for each in lines}) == 6
+    replies = [each for each in lines if each["type"] == "assistant"]
+    assert [each["message"]["content"][0]["text"] for each in replies] == ["first", "second", "third"]
+    assert all(each["message"]["stop_reason"] == "end_turn" for each in replies)
+    stamps = [each["timestamp"] for each in replies]
+    assert stamps == sorted(set(stamps))
+
+
+def test_a_reply_asked_of_a_seat_with_no_transcript_says_so(tmp_path: Path) -> None:
+    seat = _load("aterm_android_seat")
+    with pytest.raises(SystemExit, match="--transcript"):
+        _says(seat, tmp_path, "nobody listens")
