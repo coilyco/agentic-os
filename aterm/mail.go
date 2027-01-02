@@ -43,6 +43,10 @@ type savedMail struct {
 	// time so a client can still judge it stale (daemon_activity.go).
 	Activity   string     `json:"activity,omitempty"`
 	ActivityAt *time.Time `json:"activity_at,omitempty"`
+	// AutoResume and ResumedFor keep the resume opt-in and the limit reset it last fired
+	// for, so a restart drops neither and resumes no event twice (auto_resume.go).
+	AutoResume bool       `json:"auto_resume,omitempty"`
+	ResumedFor *time.Time `json:"resumed_for,omitempty"`
 }
 
 // savedSend is a message not yet final. Typing marks one the daemon was writing,
@@ -88,7 +92,7 @@ func saveSend(p *pendingSend) savedSend {
 // writeMail replaces path whole, or removes it when there is nothing to keep. It
 // holds message bodies, so only the owner may read it.
 func writeMail(path string, mail savedMail) error {
-	if len(mail.Inbox) == 0 && len(mail.Pending) == 0 && len(mail.Composed) == 0 && len(mail.Typed) == 0 && len(mail.Echoes) == 0 && mail.Draft == nil && mail.Activity == "" {
+	if len(mail.Inbox) == 0 && len(mail.Pending) == 0 && len(mail.Composed) == 0 && len(mail.Typed) == 0 && len(mail.Echoes) == 0 && mail.Draft == nil && mail.Activity == "" && !mail.AutoResume && mail.ResumedFor == nil {
 		if err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
 			return err
 		}
@@ -139,6 +143,7 @@ func (s *ptySession) writeMailLocked() {
 	sending, parked := s.sending, s.parked
 	draft := s.savedDraftLocked()
 	activity, activityAt := s.activity, s.activityAt
+	autoResume, resumedFor := s.autoResume, s.resumedFor
 	var before int
 	if parked != nil {
 		before = parked.before
@@ -149,6 +154,11 @@ func (s *ptySession) writeMailLocked() {
 	if activity != "" {
 		at := activityAt.UTC()
 		mail.Activity, mail.ActivityAt = activity, &at
+	}
+	mail.AutoResume = autoResume
+	if !resumedFor.IsZero() {
+		at := resumedFor.UTC()
+		mail.ResumedFor = &at
 	}
 	for _, p := range queue {
 		saved := saveSend(p)
@@ -282,6 +292,11 @@ func (d *daemon) restoreSession(s *ptySession) []*pendingSend {
 		// A line the seat set since the adoption is newer than the kept one.
 		if line := cleanActivity(mail.Activity); line != "" && s.activity == "" && mail.ActivityAt != nil {
 			s.activity, s.activityAt = line, *mail.ActivityAt
+		}
+		// The switch was off on a fresh adoption, so a kept one is the only source.
+		s.autoResume = mail.AutoResume
+		if mail.ResumedFor != nil {
+			s.resumedFor = *mail.ResumedFor
 		}
 		s.mu.Unlock()
 		now := time.Now()

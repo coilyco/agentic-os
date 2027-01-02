@@ -36,6 +36,8 @@ func (d *daemon) autoResume(s *ptySession, now time.Time) {
 	}
 	s.resumedFor = *view.Until
 	s.mu.Unlock()
+	// Before the send, so a restart between the two never resumes this event twice.
+	s.saveMail()
 	s.enqueue(resumePending(d, s, now))
 	d.logf("%s's usage limit is over, so it was sent %q", s.name, resumeWord)
 }
@@ -77,6 +79,7 @@ func (d *daemon) autoResumeFrame(cl *client, message frame) error {
 		}
 	}
 	s.mu.Unlock()
+	s.saveMail()
 	d.pushSessions()
 	return cl.c.write(frame{Type: "auto_resume", ID: message.ID, Session: s.name, AutoResume: message.AutoResume})
 }
