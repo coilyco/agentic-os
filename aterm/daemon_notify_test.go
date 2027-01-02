@@ -37,9 +37,10 @@ func notifyRig(t *testing.T, options daemonOptions) (coordinator, worker string)
 	return coordinator, hand.token()
 }
 
+// notifyFrame sends a ping that pushes, so it is marked asked. A bare notify is quiet.
 func notifyFrame(t *testing.T, token, title, body string) (frame, error) {
 	t.Helper()
-	return dialTest(t).c.request(frame{Type: "notify", Token: token, Title: title, Body: body})
+	return dialTest(t).c.request(frame{Type: "notify", Token: token, Title: title, Body: body, Asked: true})
 }
 
 func subscribedClient(t *testing.T) *conn {

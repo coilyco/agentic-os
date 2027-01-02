@@ -33,13 +33,15 @@ type notifyEvent struct {
 	Deadline string `json:"deadline,omitempty"`
 	Link     string `json:"link,omitempty"`
 	// Quiet marks a ping kept for the Notifications page alone: no phone or watch push.
+	// pingOutcome sets it on every ping that is neither a need nor asked for.
 	Quiet bool `json:"quiet,omitempty"`
 }
 
 // notifyAsk is what a notify says beyond its words: whether it needs the person, by
-// when, and the record it is about.
+// when, and the record it is about. Asked is a result she requested, pushed like a need.
 type notifyAsk struct {
 	Needs    bool
+	Asked    bool
 	Deadline string
 	Link     string
 	Quiet    bool
@@ -51,9 +53,9 @@ const maxNotifyLink = 300
 // notifyAskOf checks a notify frame's needs_you, deadline and link. A deadline means
 // nothing without needs_you, so it is refused rather than dropped.
 func notifyAskOf(message frame) (notifyAsk, error) {
-	ask := notifyAsk{Needs: message.NeedsYou, Quiet: message.Quiet}
-	if ask.Quiet && ask.Needs {
-		return notifyAsk{}, withReason(reasonBadText, withExit(exitUsage, errors.New("a quiet ping asks nothing, so it cannot set needs_you")))
+	ask := notifyAsk{Needs: message.NeedsYou, Asked: message.Asked, Quiet: message.Quiet}
+	if ask.Quiet && (ask.Needs || ask.Asked) {
+		return notifyAsk{}, withReason(reasonBadText, withExit(exitUsage, errors.New("a quiet ping pushes nothing, so it cannot set needs_you or asked")))
 	}
 	if message.Deadline != nil {
 		if !ask.Needs {
@@ -117,8 +119,10 @@ func (d *daemon) ping(sender *ptySession, title, body, page string, ask notifyAs
 	return event, delivered
 }
 
-// pingOutcome is ping, and also what the broker and Web Push legs did.
+// pingOutcome is ping, plus what the broker and Web Push legs did. It is the one push
+// gate: only needs or asked pushes, so a call site that says nothing is quiet (COI-6371).
 func (d *daemon) pingOutcome(sender *ptySession, title, body, page string, ask notifyAsk) (notifyEvent, int, pushOutcome) {
+	ask.Quiet = ask.Quiet || !(ask.Needs || ask.Asked)
 	event := notifyEvent{
 		ID: randomID(8), Session: sender.name, Role: sender.role, Identity: sender.identity,
 		Title: title, Body: body, At: time.Now().UTC().Format(time.RFC3339), Page: page,

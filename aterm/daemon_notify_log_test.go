@@ -254,11 +254,57 @@ func TestAQuietNotifyIsKeptAndShownButNeverPushed(t *testing.T) {
 	}
 }
 
-func TestANotifyThatIsQuietAndNeedsKaiIsRefused(t *testing.T) {
+func TestANotifyThatIsQuietAndNeedsKaiOrIsAskedForIsRefused(t *testing.T) {
 	t.Setenv(stateDirEnv, t.TempDir())
 	coordinator, _ := notifyRig(t, daemonOptions{})
-	reply, err := dialTest(t).c.request(frame{Type: "notify", Token: coordinator, Title: "Gate", Body: "Approve?", Quiet: true, NeedsYou: true})
-	if err == nil || reply.Reason != reasonBadText {
-		t.Fatalf("quiet with needs_you = %+v, %v, want %s", reply, err, reasonBadText)
+	for name, f := range map[string]frame{
+		"quiet with needs_you": {Quiet: true, NeedsYou: true},
+		"quiet with asked":     {Quiet: true, Asked: true},
+	} {
+		f.Type, f.Token, f.Title, f.Body = "notify", coordinator, "Gate", "Approve?"
+		if reply, err := dialTest(t).c.request(f); err == nil || reply.Reason != reasonBadText {
+			t.Errorf("%s = %+v, %v, want %s", name, reply, err, reasonBadText)
+		}
+	}
+}
+
+// COI-6371: a notify that sets neither needs_you nor asked is quiet by default.
+func TestANotifyThatSaysNothingOfNeedOrAskIsQuietByDefault(t *testing.T) {
+	t.Setenv(stateDirEnv, t.TempDir())
+	coordinator, _ := notifyRig(t, daemonOptions{})
+	client := subscribedClient(t)
+	reply, err := dialTest(t).c.request(frame{Type: "notify", Token: coordinator, Title: "Pin bump merged", Body: "Nothing to do."})
+	if err != nil {
+		t.Fatalf("a bare notify: %v", err)
+	}
+	if reply.Broker != brokerSilent || reply.PushLeg == nil || reply.PushLeg.State != pushSilent {
+		t.Fatalf("the legs of a bare ping = %q, %+v, want silent", reply.Broker, reply.PushLeg)
+	}
+	if live := nextFrame(t, client, "notify"); live.Notify == nil || !live.Notify.Quiet {
+		t.Fatalf("an attached client gets it marked quiet: %+v", live)
+	}
+}
+
+// COI-6371: needs_you and asked each open the push legs, and neither is marked quiet.
+func TestANotifyThatNeedsKaiOrWasAskedForIsNotQuiet(t *testing.T) {
+	t.Setenv(stateDirEnv, t.TempDir())
+	coordinator, _ := notifyRig(t, daemonOptions{})
+	client := subscribedClient(t)
+	for name, f := range map[string]frame{
+		"needs_you": {NeedsYou: true},
+		"asked":     {Asked: true},
+	} {
+		time.Sleep(notifyGap + 50*time.Millisecond)
+		f.Type, f.Token, f.Title, f.Body = "notify", coordinator, "Result "+name, "Here it is."
+		reply, err := dialTest(t).c.request(f)
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		if reply.Broker == brokerSilent || reply.PushLeg == nil || reply.PushLeg.State == pushSilent {
+			t.Errorf("%s left the push legs silent: %q, %+v", name, reply.Broker, reply.PushLeg)
+		}
+		if live := nextFrame(t, client, "notify"); live.Notify == nil || live.Notify.Quiet {
+			t.Errorf("%s reached a client marked quiet: %+v", name, live)
+		}
 	}
 }

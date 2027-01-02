@@ -395,6 +395,7 @@ type frame struct {
 	// answer a notify_log. See daemon_notify_log.go.
 	NeedsYou bool           `json:"needs_you,omitempty"`
 	Quiet    bool           `json:"quiet,omitempty"`
+	Asked    bool           `json:"asked,omitempty"`
 	Link     string         `json:"link,omitempty"`
 	Pings    *[]notifyEvent `json:"pings,omitempty"`
 	SeenIDs  *[]string      `json:"seen,omitempty"`
