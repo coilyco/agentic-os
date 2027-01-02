@@ -353,7 +353,7 @@ func newMCPServer(backend mcpBackend) *mcp.Server {
 			"push services accepted. Report only what those say, never that Kai saw it.",
 	}, func(_ context.Context, _ *mcp.CallToolRequest, input notifyKaiInput) (*mcp.CallToolResult, any, error) {
 		result, err := backend.notify(notifyArgs{Title: input.Title, Body: input.Body, Page: input.Page,
-			Link: input.Link, Deadline: input.Deadline, NeedsYou: input.NeedsYou, Quiet: input.Quiet})
+			Link: input.Link, Deadline: input.Deadline, NeedsYou: input.NeedsYou, Asked: input.Asked, Quiet: input.Quiet})
 		if err != nil {
 			return textResult(err.Error(), true)
 		}

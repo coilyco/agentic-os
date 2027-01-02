@@ -45,6 +45,8 @@ type notifyAsk struct {
 	Deadline string
 	Link     string
 	Quiet    bool
+	// Legacy is a notify from a seat that cannot say asked, so its silence pushes as it did.
+	Legacy bool
 }
 
 // maxNotifyLink bounds a link, which only ever names a record.
@@ -103,6 +105,7 @@ func (d *daemon) notify(cl *client, message frame) error {
 	if err != nil {
 		return err
 	}
+	ask.Legacy = !message.Stated && !ask.Needs && !ask.Asked && !ask.Quiet
 	if !d.reserveNotify(sender.name, time.Now()) {
 		return withReason(reasonTooSoon, withExit(exitUsage, errors.New("this seat notified a moment ago, so try again after ten seconds")))
 	}
@@ -119,10 +122,10 @@ func (d *daemon) ping(sender *ptySession, title, body, page string, ask notifyAs
 	return event, delivered
 }
 
-// pingOutcome is ping, plus what the broker and Web Push legs did. It is the one push
-// gate: only needs or asked pushes, so a call site that says nothing is quiet (COI-6371).
+// pingOutcome is ping, plus what the broker and Web Push legs did, and the one push gate:
+// needs, asked or a legacy sender pushes, and a call site saying nothing is quiet.
 func (d *daemon) pingOutcome(sender *ptySession, title, body, page string, ask notifyAsk) (notifyEvent, int, pushOutcome) {
-	ask.Quiet = ask.Quiet || !(ask.Needs || ask.Asked)
+	ask.Quiet = ask.Quiet || !(ask.Needs || ask.Asked || ask.Legacy)
 	event := notifyEvent{
 		ID: randomID(8), Session: sender.name, Role: sender.role, Identity: sender.identity,
 		Title: title, Body: body, At: time.Now().UTC().Format(time.RFC3339), Page: page,

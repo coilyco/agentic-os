@@ -268,12 +268,12 @@ func TestANotifyThatIsQuietAndNeedsKaiOrIsAskedForIsRefused(t *testing.T) {
 	}
 }
 
-// COI-6371: a notify that sets neither needs_you nor asked is quiet by default.
+// COI-6371: a notify that states neither needs_you nor asked is quiet by default.
 func TestANotifyThatSaysNothingOfNeedOrAskIsQuietByDefault(t *testing.T) {
 	t.Setenv(stateDirEnv, t.TempDir())
 	coordinator, _ := notifyRig(t, daemonOptions{})
 	client := subscribedClient(t)
-	reply, err := dialTest(t).c.request(frame{Type: "notify", Token: coordinator, Title: "Pin bump merged", Body: "Nothing to do."})
+	reply, err := dialTest(t).c.request(frame{Type: "notify", Token: coordinator, Title: "Pin bump merged", Body: "Nothing to do.", Stated: true})
 	if err != nil {
 		t.Fatalf("a bare notify: %v", err)
 	}
