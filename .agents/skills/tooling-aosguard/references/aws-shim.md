@@ -1,6 +1,6 @@
 # The guarded `aws`
 
-`aws` on a session's PATH is a stub that runs [`scripts/fs-shims/aws_guard.py`](../../../../scripts/fs-shims/aws_guard.py) before the real tool, placed the same way as the [fs guard](fs-shims.md). From a seat it refuses `ssm delete-parameter` and `ssm delete-parameters`, because a deleted parameter cannot be brought back (COI-5072). Every other call passes.
+`aws` on a session's PATH is the umbra guard built from [`scripts/seat-guards/aws`](../../../../scripts/seat-guards/aws/.umbra/aws.guardfile.kdl), which judges the call before the real tool runs. It ships in the seat-guards release tarball, placed the same way as the [fs guard](fs-shims.md). From a seat it refuses `ssm delete-parameter` and `ssm delete-parameters`, because a deleted parameter cannot be brought back (COI-5072). Every other call passes.
 
 It is a guard and not an IAM deny because a seat may run under the operator's own AWS session, which IAM cannot tell apart from the operator.
 
@@ -11,10 +11,6 @@ It is a guard and not an IAM deny because a seat may run under the operator's ow
 * **No config and no override.** `aosguard ops aws` withholds both verbs for any caller.
 
 A refusal is exit 2 and names the operation. It reaches no binary.
-
-## Why it is a script and not an umbra replacement
-
-An umbra `replace` wrap with `default-allow` states this as `never run`, and a global flag missing from umbra's value-flag table, such as `--cli-binary-format raw`, shifts the positionals so the rule misses. A replacement also needs a Go build on every host.
 
 ## What it does not stop
 
@@ -28,4 +24,4 @@ These are the same accepted risks as the fs guard (COI-2730).
 
 ## Tests
 
-`tests/test_aws_shim.py` runs the installed stub in front of a fake `aws`.
+`scripts/ci/seat-guards-test.sh` builds the guardfile and runs the delete and forward cases against a fake `aws`.

@@ -49,8 +49,8 @@ RUN set -eux; \
 COPY --from=aosguard-spec . /tmp/aosguard-spec
 COPY --from=aosguard-python . /tmp/aosguard-python/agentic_os
 COPY --from=fs-shims . /tmp/fs-shims
-# The git/rm/find/mv script guards and the released Go kube and ssh guard, into one dir
-# a seat leads its PATH with. There is no gh guard: seats run the real gh (COI-3072).
+# The released Go guards (git, rm, find, mv, aws, kubectl, helm, ssh, scp, sftp) and
+# claude-env.sh, into one dir a seat leads its PATH with. There is no gh guard: seats run the real gh (COI-3072).
 RUN set -eux; \
     mkdir -p /opt/agentic-os/shims; \
     sh /tmp/fs-shims/install.sh /opt/agentic-os/shims; \
@@ -63,7 +63,8 @@ RUN set -eux; \
     curl --retry 5 --retry-all-errors --retry-delay 2 -fsSL \
       "${guards_base}/${guards_asset}.sha256" -o "/tmp/${guards_asset}.sha256"; \
     (cd /tmp && sha256sum -c "${guards_asset}.sha256"); \
-    tar -xzf "/tmp/${guards_asset}" -C /opt/agentic-os/shims ./kubectl ./helm ./ssh ./scp ./sftp; \
+    tar -xzf "/tmp/${guards_asset}" -C /opt/agentic-os/shims \
+      ./git ./rm ./find ./mv ./aws ./kubectl ./helm ./ssh ./scp ./sftp; \
     rm "/tmp/${guards_asset}" "/tmp/${guards_asset}.sha256"; \
     chmod -R a+rX /opt/agentic-os/shims; rm -rf /tmp/fs-shims
 RUN set -eux; \

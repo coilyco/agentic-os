@@ -55,8 +55,14 @@ install_aosguard_skill() {
 }
 
 build_shims() {
-  local src="$feature_dir/surface/shim-src"
+  local src="$feature_dir/surface/shim-src" asset="seat-guards-linux-$arch.tar.gz"
   sh "$src/fs-shims/install.sh" /opt/agentic-os/shims
+  curl --retry 5 --retry-all-errors --retry-delay 2 -fsSL \
+    "$AOSRELEASEBASE/$SEATGUARDSRELEASE/$asset" -o "$work/$asset"
+  curl --retry 5 --retry-all-errors --retry-delay 2 -fsSL \
+    "$AOSRELEASEBASE/$SEATGUARDSRELEASE/$asset.sha256" -o "$work/$asset.sha256"
+  (cd "$work" && sha256sum -c "$asset.sha256")
+  tar -xzf "$work/$asset" -C /opt/agentic-os/shims ./git ./rm ./find ./mv ./aws
   (cd "$src/seatguard" && CGO_ENABLED=0 go build -trimpath -ldflags "-s -w" \
     -o /opt/agentic-os/shims/kubectl ./seatguard)
   for tool in helm ssh scp sftp; do ln -f /opt/agentic-os/shims/kubectl "/opt/agentic-os/shims/$tool"; done
@@ -110,7 +116,7 @@ open_toolchain_dirs() {
 
 verify_guards() {
   local scratch tool
-  for tool in git rm find mv; do
+  for tool in git rm find mv aws; do
     [ "$(PATH="/opt/agentic-os/shims:$PATH" command -v "$tool")" = "/opt/agentic-os/shims/$tool" ] \
       || { echo "$tool is not the guarded shim" >&2; exit 1; }
     case "$(command -v "$tool")" in /opt/agentic-os/shims/*) echo "plain $tool is a shim" >&2; exit 1 ;; esac

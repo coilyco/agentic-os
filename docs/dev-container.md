@@ -41,9 +41,10 @@ and arm64) and layers features on it.
 - **`agentic-os-media`** - ffmpeg and ImageMagick.
 - **`agentic-os-agent`** - `aos`, `aosguard`, agent-compose, the claude, codex,
   goose, opencode and mcporter harnesses, the Claude managed settings, and the
-  guarded `git`, `rm`, `find` and `mv` shims and the Go `kubectl`, `helm`, `ssh`, `scp`
-  and `sftp` guard. It installs the pinned `aos` and `aosguard` release binaries, and
-  builds the shims and the AOSguard skill in place from sources staged out of the checkout.
+  guarded `git`, `rm`, `find`, `mv` and `aws` shims and the Go `kubectl`, `helm`, `ssh`, `scp`
+  and `sftp` guard. It installs the pinned `aos` and `aosguard` release binaries and the
+  pinned seat-guards release tarball for the first five, and builds the kube and ssh guard
+  and the AOSguard skill in place from sources staged out of the checkout.
   The feature's build fails if a shim is not first on PATH or a guarded
   `git commit --no-verify` is not refused.
 

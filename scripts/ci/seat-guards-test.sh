@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Builds the seat guardfiles with umbra and runs the fs, aws and git cases against them.
-# Needs umbra and Go on PATH. Ports tests/test_fs_shims.py, which stays until this passes.
+# Needs umbra and Go on PATH. Replaces the retired Python fs, git, aws tests (COI-6192).
 set -u
 here=$(cd "$(dirname "$0")/../seat-guards" && pwd)
 work=$(mktemp -d)

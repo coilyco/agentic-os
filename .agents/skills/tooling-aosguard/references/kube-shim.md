@@ -1,6 +1,6 @@
 # The guarded `kubectl` and `helm`
 
-`kubectl` and `helm` on an agent session's PATH are the Go guard [`aosguard-release/seatguard/`](../../../../aosguard-release/seatguard/main.go), run before the real tool and placed beside the [fs guard](fs-shims.md) stubs. A seat that may not change running systems launches with a read-only `KUBECONFIG`. This guard refuses the ordinary ways of naming an admin one instead (COI-4923).
+`kubectl` and `helm` on an agent session's PATH are the Go guard [`aosguard-release/seatguard/`](../../../../aosguard-release/seatguard/main.go), run before the real tool and placed beside the [fs guard](fs-shims.md) binaries. A seat that may not change running systems launches with a read-only `KUBECONFIG`. This guard refuses the ordinary ways of naming an admin one instead (COI-4923).
 
 ## The Go build
 
