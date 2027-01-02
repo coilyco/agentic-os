@@ -465,6 +465,11 @@ type frame struct {
 	ApprovalID string         `json:"approval_id,omitempty"`
 	Approve    *bool          `json:"approve,omitempty"`
 	Approvals  []approvalView `json:"approvals,omitempty"`
+	// A sudo approval is asked with Request and answered with Proof, and ApproveChallenge
+	// is what a phone signs to approve it. See approval_sudo.go.
+	Request          *approvalRequest `json:"approval_request,omitempty"`
+	Proof            *approvalProof   `json:"proof,omitempty"`
+	ApproveChallenge string           `json:"approve_challenge,omitempty"`
 	// HostName is this host's Treehouse display name, on a host_name frame.
 	HostName string `json:"host_name,omitempty"`
 	// HostRoute answers a host_resolve with where the target goes.

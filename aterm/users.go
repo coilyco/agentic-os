@@ -239,7 +239,7 @@ func (u *localUsers) Handles(frameType string) bool {
 	}
 	switch frameType {
 	case "passkey_mint", "passkey_revoke", "passkey_list", "passkey_check", "passkey_enroll_begin", "passkey_enroll_finish", "passkey_assert_begin", "passkey_assert_finish",
-		"approvals", "approval_begin", "approval_answer",
+		"approvals", "approval_begin", "approval_answer", "approval_request",
 		"device_enroll_begin", "device_enroll_finish", "device_assert_begin", "device_assert_finish",
 		"resume", "push_key", "push_subscribe", "push_unsubscribe":
 		return true
@@ -259,7 +259,7 @@ func (u *localUsers) Frame(cl *client, message frame) error {
 		return withExit(exitUsage, errors.New("a brokered channel unlocks with an accounts token, not "+message.Type))
 	}
 	switch message.Type {
-	case "approvals", "approval_begin", "approval_answer":
+	case "approvals", "approval_begin", "approval_answer", "approval_request":
 		return u.approvalFrame(cl, message)
 	case "device_enroll_begin", "device_enroll_finish", "device_assert_begin", "device_assert_finish":
 		return u.deviceKeyFrames(cl, message)

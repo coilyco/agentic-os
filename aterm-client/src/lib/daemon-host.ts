@@ -332,6 +332,8 @@ interface Frame {
   /** On a brokered welcome only: which daemon this is and the channel's nonce. */
   unlock?: { daemon_id?: string; nonce?: string };
   challenge?: string;
+  /** A sudo approval's approve challenge. `challenge` is its deny one (COI-6535). */
+  approve_challenge?: string;
   rows?: number;
   cols?: number;
   label?: string;
@@ -1357,7 +1359,9 @@ export class DaemonHost implements HostConnection {
       const status = invoke ? await keyStatus(invoke, label).catch(() => null) : null;
       const signer = pickSigner({ deviceKey: !!status?.enrolled, passkeyOffered: begun.options !== undefined, passkeyUsable: passkeySupport() === null });
       if (signer === "device-key" && invoke) {
-        const signed = await signApproval(invoke, String(begun.challenge), approvePrompt(approve), label);
+        // Sudo has a challenge per verdict, so an answer is signed and never claimed.
+        const challenge = approve && begun.approve_challenge ? begun.approve_challenge : begun.challenge;
+        const signed = await signApproval(invoke, String(challenge), approvePrompt(approve), label);
         await this.exchange({ type: "approval_answer", approval_id: id, approve, key_id: signed.keyId, signature: signed.signature });
         return;
       }

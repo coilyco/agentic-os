@@ -17,3 +17,5 @@ A passkey or device key enrolled on one daemon unlocks every daemon of hers, and
 **`treectl passkey check` tries an enroll without one** (COI-4003). It asks the daemon for the gates a mint meets, from the list mint itself walks: browser, primary, then approval, Touch ID or the process walk by host kind. It prints each as pass, fail, unknown or finding, where a finding is a refusal of this caller that Kai's terminal would not meet. It mints nothing and prompts for nothing: the Touch ID line asks LocalAuthentication with no interaction allowed. `--host <name>` reaches another daemon over the tailnet, read-only. **A daemon that does not answer is called starting or down** by host uptime, under 10 minutes counting as starting, on the socket dial and on a failed `ATERM_DAEMON_EXEC` hop, which a passkey verb runs as a child so kubectl's own failure is explained.
 
 The test of the whole path is `TestAPasskeyEnrolledOnOneDaemonUnlocksAReplicaOverTheProtocol`.
+
+**Sudo on the Mac reuses this contract** (COI-6535): [sudo-approval.md](sudo-approval.md) covers the `approval_request` frame, the verdict-bound challenges and the root-side check.

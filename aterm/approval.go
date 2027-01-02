@@ -42,21 +42,26 @@ type approvalView struct {
 
 type approval struct {
 	approvalView
-	nonce    []byte
-	settled  chan struct{}
-	approved bool
+	nonce, client []byte
+	settled       chan struct{}
+	approved      bool
+	proof         *approvalProof
 }
 
-// challenge is the SHA-256 of every shown field and the nonce, so a signature approves
-// exactly what the prompt said.
-func (a *approval) challenge() []byte {
+// approvalChallenge is the SHA-256 of every shown field and the nonces, so a signature
+// approves exactly what the prompt said. A verdict and a client nonce bind a sudo answer.
+func approvalChallenge(view approvalView, nonce, client []byte, verdict string) []byte {
 	canonical, _ := json.Marshal(struct {
-		View  approvalView `json:"view"`
-		Nonce []byte       `json:"nonce"`
-	}{a.approvalView, a.nonce})
+		View    approvalView `json:"view"`
+		Nonce   []byte       `json:"nonce"`
+		Client  []byte       `json:"client,omitempty"`
+		Verdict string       `json:"verdict,omitempty"`
+	}{view, nonce, client, verdict})
 	sum := sha256.Sum256(canonical)
 	return sum[:]
 }
+
+func (a *approval) challenge() []byte { return approvalChallenge(a.approvalView, a.nonce, nil, "") }
 
 type approvalStore struct {
 	mu      sync.Mutex
@@ -68,7 +73,7 @@ func newApprovalStore() *approvalStore {
 	return &approvalStore{pending: map[string]*approval{}, now: time.Now}
 }
 
-func (s *approvalStore) open(kind, what, host, asker string) (*approval, error) {
+func (s *approvalStore) open(kind, what, host, asker string, ttl time.Duration, client []byte) (*approval, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.dropExpired()
@@ -80,8 +85,9 @@ func (s *approvalStore) open(kind, what, host, asker string) (*approval, error) 
 		return nil, err
 	}
 	a := &approval{
-		approvalView: approvalView{ID: randomID(8), Kind: kind, What: what, Host: host, Asker: asker, Expires: s.now().Add(approvalTTL).UTC()},
+		approvalView: approvalView{ID: randomID(8), Kind: kind, What: what, Host: host, Asker: asker, Expires: s.now().Add(ttl).UTC()},
 		nonce:        nonce,
+		client:       client,
 		settled:      make(chan struct{}),
 	}
 	s.pending[a.ID] = a
@@ -108,7 +114,7 @@ func (s *approvalStore) get(id string) (*approval, error) {
 }
 
 // settle answers a request once. A second answer finds it gone.
-func (s *approvalStore) settle(id string, approved bool) error {
+func (s *approvalStore) settle(id string, approved bool, proof *approvalProof) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	a, ok := s.pending[id]
@@ -116,7 +122,7 @@ func (s *approvalStore) settle(id string, approved bool) error {
 		return withReason(reasonApprovalExpired, errors.New("no approval with that id is waiting, it was settled or it expired"))
 	}
 	delete(s.pending, id)
-	a.approved = approved
+	a.approved, a.proof = approved, proof
 	close(a.settled)
 	return nil
 }
@@ -135,14 +141,21 @@ func (s *approvalStore) list() []approvalView {
 // awaitApproval holds a guarded action until an enrolled key signs for it, then reports
 // the answer. Nothing is done on a denial or an expiry.
 func (u *localUsers) awaitApproval(cl *client, kind, what string) error {
+	_, err := u.holdApproval(cl, kind, what, approvalTTL, nil)
+	return err
+}
+
+// holdApproval is awaitApproval handing back the settled request, for a caller that
+// passes its proof on.
+func (u *localUsers) holdApproval(cl *client, kind, what string, ttl time.Duration, client []byte) (*approval, error) {
 	who := "an unnamed process"
 	if u.host.callers != nil {
 		who = u.host.callers(cl.pids)
 	}
 	host := cmp.Or(u.name, hostName())
-	a, err := u.approvals.open(kind, what, host, who)
+	a, err := u.approvals.open(kind, what, host, who, ttl, client)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	u.host.logf("approval %s opened for %s asked by %s", a.ID, kind, who)
 	u.announceApprovals()
@@ -154,22 +167,25 @@ func (u *localUsers) awaitApproval(cl *client, kind, what string) error {
 	select {
 	case <-a.settled:
 	case <-time.After(wait):
-		_ = u.approvals.settle(a.ID, false)
+		_ = u.approvals.settle(a.ID, false, nil)
 		u.announceApprovals()
 		u.host.logf("approval %s expired, so nothing changed", a.ID)
-		return withReason(reasonApprovalExpired, errors.New("no enrolled device answered the approval in time, so nothing changed"))
+		return nil, withReason(reasonApprovalExpired, errors.New("no enrolled device answered the approval in time, so nothing changed"))
 	}
 	if !a.approved {
 		u.host.logf("approval %s was denied, so nothing changed", a.ID)
-		return withReason(reasonApprovalDenied, errors.New("an enrolled device denied it, so nothing changed"))
+		return nil, withReason(reasonApprovalDenied, errors.New("an enrolled device denied it, so nothing changed"))
 	}
 	u.host.logf("approval %s was approved", a.ID)
-	return nil
+	return a, nil
 }
 
 // approvalFrame answers the approval frames from a browser or the app. Only a signature
 // by an enrolled key settles a request, and a seat's token never does.
 func (u *localUsers) approvalFrame(cl *client, message frame) error {
+	if message.Type == "approval_request" {
+		return u.approvalRequestFrame(cl, message)
+	}
 	if !cl.web {
 		return withExit(exitUsage, errors.New("an approval is answered from the treehouse client or app"))
 	}
@@ -183,6 +199,9 @@ func (u *localUsers) approvalFrame(cl *client, message frame) error {
 		}
 		reply := frame{Type: "approval_options", ID: message.ID, ApprovalID: a.ID,
 			Challenge: rawURL.EncodeToString(a.challenge())}
+		if a.Kind == sudoKind {
+			return cl.c.write(a.sudoOptions(reply))
+		}
 		if u.passkeys.enrolled() {
 			assertion, session, err := u.passkeys.beginAssert(webauthn.WithChallenge(a.challenge()))
 			if err != nil {
@@ -202,15 +221,16 @@ func (u *localUsers) approvalFrame(cl *client, message frame) error {
 	if err != nil {
 		return err
 	}
-	if err := u.verifyApproval(cl, a, message); err != nil {
+	approve, proof, err := u.checkedAnswer(cl, a, message)
+	if err != nil {
 		u.host.logf("an answer to approval %s did not verify: %v", a.ID, err)
 		return withExit(exitUsage, err)
 	}
-	if err := u.approvals.settle(a.ID, *message.Approve); err != nil {
+	if err := u.approvals.settle(a.ID, approve, proof); err != nil {
 		return err
 	}
 	u.announceApprovals()
-	return cl.c.write(frame{Type: "approval_settled", ID: message.ID, ApprovalID: a.ID, Approve: message.Approve})
+	return cl.c.write(frame{Type: "approval_settled", ID: message.ID, ApprovalID: a.ID, Approve: &approve})
 }
 
 // verifyApproval checks an assertion from approval_begin, or a device key signature over
