@@ -57,9 +57,21 @@
       "text": "Voice mode"
     },
     {
+      "op": "sleep",
+      "seconds": 4
+    },
+    {
+      "op": "shot",
+      "name": "after-tap"
+    },
+    {
+      "op": "eval",
+      "js": "(document.querySelector('.voice')||{innerText:'no .voice element'}).innerText"
+    },
+    {
       "op": "wait",
-      "pattern": "Listening",
-      "timeout": 20
+      "pattern": "Stop voice",
+      "timeout": 30
     },
     {
       "op": "shot",
