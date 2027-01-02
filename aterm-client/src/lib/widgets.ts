@@ -33,6 +33,8 @@ export interface Widget {
   /** The seat that made it, which may have ended. */
   session: string;
   seatEnded: boolean;
+  /** Written by the daemon itself, so no seat owns it and a remove is refused. */
+  builtin: boolean;
 }
 
 export type DrawnBlock =
@@ -146,6 +148,7 @@ export function decodeWidget(raw: unknown): Widget | null {
     error: word(each.error),
     session: word(each.session),
     seatEnded: each.seat_ended === true,
+    builtin: each.builtin === true,
   };
 }
 

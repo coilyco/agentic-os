@@ -82,6 +82,7 @@ A host with a Claude login keeps a daemon-owned `Claude plan usage` tile (COI-64
 * **Fails soft** - an undocumented endpoint, so a 401, 429, timeout or changed answer keeps the last reading and the tile says `Could not update // as of`. A host that never read it draws no tile.
 * **Data** - `week` and `five_hour` hold `percent`, `label`, `resets_at` (RFC 3339) and `resets` (UTC words), plus `extra_usage`, `pace`, `runs_out_at`, `warn` (week at 80 or more) and `read_at`. A tile cannot format for its device, so it words times in UTC, and a client that draws its own bars reads `resets_at` and `runs_out_at` for local time.
 * **Pace** - the week's rate over the last 24 hours of readings, kept in `claude-usage.json` beside `widgets.json` and started over when the week resets.
+* **On the client** - the overview draws it as two bars above the tiles (`PlanUsage.svelte`, COI-6552), never as a tile too. Resets and the run-out time read `resets_at` and `runs_out_at` in the device's zone, and the week turns amber from 80%. No data reads `Usage unavailable`, and a failed read keeps the last bars with `Could not update // as of`.
 * **Ownership** - the record is `builtin`. No seat writes, replaces or removes it, and a client's remove is refused. The daemon stays up while it keeps one.
 
 ## Peers' widgets

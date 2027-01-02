@@ -1,15 +1,19 @@
 <script lang="ts">
   import { onMount, tick } from "svelte";
+  import PlanUsage from "./PlanUsage.svelte";
   import WidgetTile from "./WidgetTile.svelte";
   import { app, removeWidget } from "../lib/app.svelte";
   import { homeScreen, pinToHome } from "../lib/home-widgets";
+  import { isPlanUsage } from "../lib/plan-usage";
   import { decodeWidgets } from "../lib/widgets";
 
   // The pinned tiles. With no widgets there is no section at all.
   // A read-only device reads them too, and only Remove needs typing.
   let now = $state(Date.now());
   let heading = $state<HTMLElement>();
-  const widgets = $derived(app.widgets);
+  // The daemon's plan usage draws as bars above the tiles, never as a tile too (COI-6552).
+  const usage = $derived(app.widgets.find(isPlanUsage));
+  const widgets = $derived(app.widgets.filter((widget) => widget !== usage));
   const onHome = homeScreen() !== null;
 
   const from = (session: string) => app.sessions.find((each) => each.id === session)?.identity ?? session;
@@ -17,8 +21,8 @@
   onMount(() => {
     // Dev server only, `?widgets=fixtures`, until a daemon sends widgets.
     if (import.meta.env.DEV && new URLSearchParams(location.search).get("widgets") === "fixtures") {
-      void import("../testing/widget-frames").then(({ widgetFrames }) => {
-        app.widgets = decodeWidgets(widgetFrames(Date.now()));
+      void import("../testing/widget-frames").then(({ usageFrame, widgetFrames }) => {
+        app.widgets = decodeWidgets([usageFrame(Date.now()), ...widgetFrames(Date.now())]);
       });
     }
     const timer = setInterval(() => (now = Date.now()), 30_000);
@@ -31,6 +35,10 @@
     heading?.focus();
   }
 </script>
+
+{#if usage}
+  <PlanUsage widget={usage} {now} onpin={onHome ? () => pinToHome(app.attachedHostId ?? "", usage.id) : undefined} />
+{/if}
 
 {#if widgets.length}
   <section class="widgets" aria-labelledby="overview-widgets">

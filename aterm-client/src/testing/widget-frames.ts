@@ -47,3 +47,22 @@ export function widgetFrames(now: number): unknown[] {
     { id: "wg_new", definition: definition("Disk on the build box", [{ type: "stat", label: "Free", value: "{free}" }]), session: "sysadmin-senior-gentle-turtle" },
   ];
 }
+
+/** The daemon's own usage widget (COI-6434), read a few minutes ago. */
+export function usageFrame(now: number, more: { week?: number; five?: number; error?: boolean } = {}): unknown {
+  const at = (hours: number) => new Date(now + hours * 3_600_000).toISOString();
+  const week = more.week ?? 86.8;
+  const five = more.five ?? 31.2;
+  const window = (name: string, percent: number, hours: number) => ({ percent, label: `${name} ${percent}%`, resets_at: at(hours), resets: "" });
+  return {
+    id: "wg_claude_usage",
+    builtin: true,
+    definition: { format: WIDGET_FORMAT, title: "Claude plan usage", source: { kind: "push" }, every: "15m", blocks: [{ type: "text", text: "{pace}" }] },
+    data: { week: window("Week", week, 52), five_hour: window("5-hour", five, 3.5), extra_usage: false, pace: "At today's rate the week runs out around Jan 3 09:00 UTC", runs_out_at: at(30), warn: week >= 80, read_at: at(-0.1) },
+    data_at: at(-0.1),
+    failed_at: more.error ? at(-0.02) : "",
+    error: more.error ? "failed" : "",
+    session: "",
+    seat_ended: false,
+  };
+}
