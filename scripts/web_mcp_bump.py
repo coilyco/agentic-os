@@ -104,7 +104,12 @@ def verdict(rollup: list[dict]) -> str:
 
 
 def sh(*command: str) -> str:
-    return subprocess.run(command, cwd=ROOT, check=True, capture_output=True, text=True).stdout
+    """Run one command. Its stderr is the only reason a refusal gives, so a failure prints it before raising."""
+    try:
+        return subprocess.run(command, cwd=ROOT, check=True, capture_output=True, text=True).stdout
+    except subprocess.CalledProcessError as error:
+        print(f"web-mcp: `{' '.join(command[:3])}` failed: {(error.stderr or '').strip()}", file=sys.stderr)
+        raise
 
 
 def wait(number: int, run=sh, sleep=time.sleep, polls: int = 80) -> str:
@@ -137,8 +142,7 @@ def land(branch: str, title: str, body: str, prepare, run=sh, sleep=time.sleep) 
         try:
             run("gh", "pr", "merge", str(number), "--squash")
             return f"merged: {url}"
-        except subprocess.CalledProcessError as error:
-            print(error.stderr, file=sys.stderr)
+        except subprocess.CalledProcessError:
             if attempt == 2:
                 raise
             run("gh", "pr", "update-branch", str(number))

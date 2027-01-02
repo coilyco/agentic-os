@@ -123,6 +123,13 @@ def test_a_red_pull_request_is_never_merged() -> None:
     assert "gh pr merge" not in github.ran
 
 
+def test_a_refused_command_prints_its_stderr(capsys: pytest.CaptureFixture[str]) -> None:
+    with pytest.raises(subprocess.CalledProcessError):
+        bump.sh("sh", "-c", "echo Resource not accessible by integration >&2; exit 1")
+
+    assert "Resource not accessible by integration" in capsys.readouterr().err
+
+
 def test_a_branch_behind_main_is_updated_and_retried() -> None:
     github = GitHub(state="OPEN", refusals=1)
 
