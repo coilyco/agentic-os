@@ -45,8 +45,8 @@ func cleanLine(text string, limit int) string {
 	return strings.TrimRight(string([]rune(out)[:limit]), " ")
 }
 
-// setActivity stores a seat's own line and when it was set. A repeat of the same
-// text still moves the time, since that is how a seat says the line is current.
+// setActivity stores a seat's own line and when it was set, and the mail file keeps
+// both over a restart. A repeat of the same text still moves the time (mail.go).
 func (s *ptySession) setActivity(text string, now time.Time) string {
 	text = cleanActivity(text)
 	s.mu.Lock()
@@ -55,6 +55,9 @@ func (s *ptySession) setActivity(text string, now time.Time) string {
 		s.activityAt = time.Time{}
 	}
 	s.mu.Unlock()
+	// Outside s.mu, which saveMail takes. Clearing persists too, since an empty line
+	// rewrites the file without it.
+	s.saveMail()
 	return text
 }
 

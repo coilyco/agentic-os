@@ -11,7 +11,7 @@ import (
 )
 
 // A seat's queue and inbox, written beside its holder so a daemon restart loses
-// neither (COI-4266). Design: references/restart-mail.md in tooling-aterm-client.
+// neither (COI-4266). Design: references/dead-seats.md in tooling-aterm-client.
 
 // durableMailFeature tells the restart guard that queued mail outlives this daemon.
 const durableMailFeature = "durable-mail"
@@ -39,6 +39,10 @@ type savedMail struct {
 	Echoes []string `json:"echoes,omitempty"`
 	// Draft keeps the age and keys of an unsent draft (draft_stash.go).
 	Draft *savedDraft `json:"draft,omitempty"`
+	// Activity and ActivityAt keep the seat's line over a restart, with its original
+	// time so a client can still judge it stale (daemon_activity.go).
+	Activity   string     `json:"activity,omitempty"`
+	ActivityAt *time.Time `json:"activity_at,omitempty"`
 }
 
 // savedSend is a message not yet final. Typing marks one the daemon was writing,
@@ -84,7 +88,7 @@ func saveSend(p *pendingSend) savedSend {
 // writeMail replaces path whole, or removes it when there is nothing to keep. It
 // holds message bodies, so only the owner may read it.
 func writeMail(path string, mail savedMail) error {
-	if len(mail.Inbox) == 0 && len(mail.Pending) == 0 && len(mail.Composed) == 0 && len(mail.Typed) == 0 && len(mail.Echoes) == 0 && mail.Draft == nil {
+	if len(mail.Inbox) == 0 && len(mail.Pending) == 0 && len(mail.Composed) == 0 && len(mail.Typed) == 0 && len(mail.Echoes) == 0 && mail.Draft == nil && mail.Activity == "" {
 		if err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
 			return err
 		}
@@ -134,6 +138,7 @@ func (s *ptySession) writeMailLocked() {
 	typed, echoes := slices.Clone(s.composerSends), slices.Clone(s.echoes)
 	sending, parked := s.sending, s.parked
 	draft := s.savedDraftLocked()
+	activity, activityAt := s.activity, s.activityAt
 	var before int
 	if parked != nil {
 		before = parked.before
@@ -141,6 +146,10 @@ func (s *ptySession) writeMailLocked() {
 	}
 	s.mu.Unlock()
 	mail := savedMail{Session: s.name, Started: s.started, Inbox: s.inbox.all(), Composed: s.d.composedFor(s.name), Typed: typed, Echoes: echoes, Draft: draft}
+	if activity != "" {
+		at := activityAt.UTC()
+		mail.Activity, mail.ActivityAt = activity, &at
+	}
 	for _, p := range queue {
 		saved := saveSend(p)
 		if finalState(saved.Msg.State) || saved.Msg.From == feedbackFrom {
@@ -270,6 +279,10 @@ func (d *daemon) restoreSession(s *ptySession) []*pendingSend {
 		s.mu.Lock()
 		s.composerSends, s.echoes = mail.Typed, mail.Echoes
 		s.restoreDraftLocked(mail.Draft)
+		// A line the seat set since the adoption is newer than the kept one.
+		if line := cleanActivity(mail.Activity); line != "" && s.activity == "" && mail.ActivityAt != nil {
+			s.activity, s.activityAt = line, *mail.ActivityAt
+		}
 		s.mu.Unlock()
 		now := time.Now()
 		for _, saved := range mail.Pending {
