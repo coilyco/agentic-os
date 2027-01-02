@@ -120,3 +120,9 @@ LiteLLM base URL and `JEV_API_KEY` from SSM
 `OUT/answers.jsonl` and writes `OUT/ranked.json`. FEATURES pages describe
 themselves favorably and carry no usage data, so re-ask a top candidate with the
 facts the page leaves out before acting, as a scheduled event or a live consumer.
+
+`scripts/guard-verdict-eval.py OUT` scores Jev's allow, ask or block verdict on a
+tool call against AOSguard's own accept or reject, read from the umbra audit log
+(COI-1784). It reports agreement, calibration (Brier, ECE) and p50/p99 latency per
+arm, with the guard's error text kept out of the state. It measures Jev and never
+gates a call.
