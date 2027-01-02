@@ -15,8 +15,8 @@ func envelope(role, identity, body string) string {
 	return fmt.Sprintf("%s%s %s] %s", envelopeOpen, role, identity, escapeBody(body))
 }
 
-// withReplyLine tells a goose seat how to answer a peer. Its model otherwise answers on
-// its own screen, which the sender never sees (COI-4653). docs/aterm-daemon.md.
+// withReplyLine tells a goose seat how to answer and what counts as output (COI-4653,
+// COI-6506). It rides every message, as a seat's tools are unknown. docs/aterm-daemon.md.
 func withReplyLine(seat, replyTo, text string) string {
 	if seat != "goose" || replyTo == "" {
 		return text
@@ -25,7 +25,8 @@ func withReplyLine(seat, replyTo, text string) string {
 }
 
 func peerReplyLine(replyTo string) string {
-	return "\n(Reply with send_message to " + replyTo + ". Text on your screen does not reach them.)"
+	return "\n(Reply with send_message to " + replyTo + ". Text on your screen does not reach them. " +
+		"Show command output only when a tool call you made returned it, and write \"not run\" for any command you have no tool to run.)"
 }
 
 // escapeBody neutralises an envelope-shaped line and every control byte, since
