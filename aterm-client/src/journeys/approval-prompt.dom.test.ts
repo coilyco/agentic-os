@@ -4,7 +4,7 @@ import { afterEach, expect, it } from "vitest";
 import { fireEvent, screen, startBed, until, within, type Bed } from "./bed.ts";
 
 let bed: Bed;
-const scope = globalThis as unknown as { __TAURI__?: unknown; signed: string[] };
+const scope = globalThis as unknown as { __TAURI__?: unknown; signed: string[]; challenges: string[] };
 afterEach(async () => {
   delete scope.__TAURI__;
   await bed.stop();
@@ -14,12 +14,14 @@ afterEach(async () => {
 // own command. `refuses` fails it, as an older app would. `hangs` never answers.
 function plugin(how: "signs" | "refuses" | "hangs" = "signs"): void {
   scope.signed = [];
+  scope.challenges = [];
   scope.__TAURI__ = {
     core: {
-      invoke: async (command: string) => {
+      invoke: async (command: string, args?: { challenge?: string }) => {
         if (!command.startsWith("plugin:devicekey|")) return null;
         if (command.endsWith("status")) return { enrolled: true, key_id: "k1", biometric: "ready" };
         scope.signed.push(command);
+        if (args?.challenge) scope.challenges.push(args.challenge);
         if (how === "hangs") return new Promise(() => {});
         if (how === "refuses" && command.endsWith("sign_approval")) throw new Error("Command sign_approval not found");
         return { key_id: "k1", signature: "SIG" };
@@ -91,4 +93,20 @@ it.each([
   fireEvent.click(within(prompt).getByRole("button", { name: "Approve" }));
   await until(() => within(prompt).queryByRole("status")?.textContent === says && true, `"${says}"`);
   if (device === "Mac") expect(prompt.textContent).not.toMatch(/fingerprint|\bphone\b/i);
+});
+
+async function answerSudo(button: "Approve" | "Deny") {
+  const prompt = await toThisMac("signs", [{ id: "ap1", kind: "sudo", what: "Run as root on this Mac for kai: sudo true" }]);
+  fireEvent.click(within(prompt).getByRole("button", { name: button }));
+  await until(() => !screen.queryByRole("alertdialog"), "the prompt to go");
+}
+
+it("a sudo approval signs its approve challenge on Approve, so the answer is signed and not claimed", async () => {
+  await answerSudo("Approve");
+  expect(scope.challenges).toEqual(["APPROVE-CHALLENGE"]);
+});
+
+it("a sudo approval signs the deny challenge on Deny", async () => {
+  await answerSudo("Deny");
+  expect(scope.challenges).toEqual(["AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"]);
 });

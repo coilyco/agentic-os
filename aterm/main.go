@@ -121,6 +121,10 @@ func main() {
 			return requestGithubToken(repo, true)
 		}))
 	}
+	if len(os.Args) > 1 && os.Args[1] == sudoApproveCommand {
+		// Before the parser and the daemon dial: a root PAM shim runs it inside sudo.
+		os.Exit(runSudoApprove(os.Args[2:], os.Stderr))
+	}
 	if len(os.Args) > 1 && os.Args[1] == holdCommand {
 		os.Exit(runHoldVerb(os.Args[2:]))
 	}

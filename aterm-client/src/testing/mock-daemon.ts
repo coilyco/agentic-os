@@ -1021,7 +1021,8 @@ export async function startMock(options: MockOptions = {}): Promise<Mock> {
         case "approval_begin": {
           const one = approvals.get(String(frame.approval_id));
           if (!one) return void send(socket, { type: "error", id: frame.id, error: "no approval with that id is waiting, it was settled or it expired", reason: "approval_expired" });
-          send(socket, { type: "approval_options", id: frame.id, approval_id: one.id, challenge: "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA" });
+          const sudo = one.kind === "sudo" ? { approve_challenge: "APPROVE-CHALLENGE" } : {};
+          send(socket, { type: "approval_options", id: frame.id, approval_id: one.id, challenge: "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA", ...sudo });
           return;
         }
         case "approval_answer": {
