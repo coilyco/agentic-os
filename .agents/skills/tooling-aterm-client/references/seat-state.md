@@ -53,7 +53,7 @@ Daemon fields the seat rows and the pinned reply read (COI-3289, COI-3303, COI-3
 * Only the session's own token names the session. There is no target, and the daemon never reads the line off the screen, so a seat's output cannot set it.
 * The daemon cuts the text to **57 characters** (runes, not bytes) and drops control and format characters. A line break or tab reads as one space. The cut is plain, with no ellipsis added.
 * Setting pushes a `sessions` frame at once. Setting the same text again moves `activity_at` and pushes, which is how a seat says the line is still true. The age is `now - activity_at`, and a client decides what counts as stale.
-* The line ends with the session, and a daemon restart drops it too, since it is held in memory. An adopted seat shows none until it sets one again.
+* The line ends with the session. A daemon restart keeps it: the daemon writes `activity` and `activity_at` into the session's mail file beside the holder (`aterm/mail.go`, COI-6514) on every set and clear, and restores both when it adopts the same run, with the original `activity_at`. A file written before the fields existed restores no line.
 
 ## The screen detector (COI-3788)
 
