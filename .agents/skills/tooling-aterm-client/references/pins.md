@@ -20,6 +20,15 @@ Kai's ask lifted the `session_descendant` refusal for one path. Feature `seat-pi
 * **Each change is kept.** A `seat_pin` leaves a quiet notice on her Notifications page, `<identity> pinned <seat>.`, and never pushes. Jev chose keeping it (0.83 yes). A read leaves none.
 * **The person's own writes are unchanged.** `pin` and `pins_merge` still refuse a process inside a seat.
 
+## A canonical seat per role (COI-6524)
+
+Seat names change on every relaunch, so a pin by name goes stale. A host names the roles whose one canonical seat it keeps pinned, with `treectl daemon --canonical-pin-roles prod-director` or `ATERM_DAEMON_CANONICAL_PIN_ROLES` (a comma list). Each host decides for itself, so one on ser8 only, or one on ser8 and one on kai-server, is set per host and not in code. With no role named, the daemon does nothing here.
+
+* **Exactly one live seat of each named role is pinned**, and every other live seat of it is unpinned.
+* **The canonical seat** is the one of the role pinned last by name, else the newest. A new seat takes the pin when none of its role is live, and pinning another seat of the role, by a person or by `pin_seat`, moves it.
+* **It runs** on each seat start and end, after the daemon adopts seats on a restart, and after every pin change. An ended seat's name is dropped from both lists.
+* **Unpinning the canonical seat does not stick** while it is the only live seat of its role, since one is always pinned. Pin another seat instead.
+
 ## The client
 
 `togglePinned` shows the flip at once and sends `pin`, and the daemon's `pins` answer replaces it on every client. A refused write puts back the daemon's last set and says why. On a daemon's first `pins` the client sends its local set as `pins_merge`, once, and notes that daemon in `aterm.pins-merged.v1`. A host without the feature keeps `aterm.pins.v1`. Journey: `shared-pins`, two clients on one mock daemon.

@@ -41,10 +41,12 @@ func (d *daemon) seatPinFrame(cl *client, message frame) error {
 		return err
 	}
 	d.broadcast(frame{Type: "pins", Pins: &set})
+	d.reconcileCanonicalPins()
+	settled := d.pins.snapshot()
 	verb := "unpinned"
 	if *message.Pinned {
 		verb = "pinned"
 	}
 	d.ping(sender, "A seat changed your pins", cleanLine(cmp.Or(sender.identity, sender.name)+" "+verb+" "+message.Session+".", maxNotifyBody), "", notifyAsk{Quiet: true})
-	return cl.c.write(frame{Type: "pins", ID: message.ID, Pins: &set})
+	return cl.c.write(frame{Type: "pins", ID: message.ID, Pins: &settled})
 }

@@ -167,5 +167,8 @@ func (d *daemon) pinFrame(cl *client, message frame) error {
 		return err
 	}
 	d.broadcast(frame{Type: "pins", Pins: &set})
-	return cl.c.write(frame{Type: "pins", ID: message.ID, Pins: &set})
+	d.reconcileCanonicalPins()
+	// A new value: the broadcast above still holds a pointer to set.
+	settled := d.pins.snapshot()
+	return cl.c.write(frame{Type: "pins", ID: message.ID, Pins: &settled})
 }
