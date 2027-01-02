@@ -145,7 +145,7 @@ func stableBinary() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	// treectl first, so a plist never names an alias that will stop working.
+	// treectl first, so a plist never names a name the formula no longer links.
 	for _, name := range []string{commandName, filepath.Base(self)} {
 		if onPath, err := exec.LookPath(name); err == nil {
 			a, errA := filepath.EvalSymlinks(onPath)

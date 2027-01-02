@@ -8,6 +8,7 @@ import (
 	"io"
 	"math"
 	"os"
+	"os/exec"
 	"slices"
 	"strconv"
 	"strings"
@@ -780,11 +781,11 @@ func runSelf(args []string) error {
 	if err != nil {
 		return err
 	}
-	command := selfCommand(self, args...)
+	command := exec.Command(self, args...)
 	// The daemon and a shadow seat both launch from an environment whose home
 	// is not the projects root's, so the child starts on the canonical one.
 	if environ := canonicalEnviron(os.Environ(), readCanonicalLaunch()); environ != nil {
-		command.Env = append(environ, selfCallEnv+"=1")
+		command.Env = environ
 	}
 	output, err := command.CombinedOutput()
 	if err != nil {

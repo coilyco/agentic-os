@@ -48,7 +48,7 @@ func TestAHopThatFailsBeforeTreehouseRunsSaysStartingOrDown(t *testing.T) {
 
 	uptimeOf(t, 90*time.Second)
 	script := hopScript(t, `error: unable to upgrade connection: container not found ("daemon")`, 1)
-	err := runHop(script, []string{script, "env", "ATERM_EXEC_HOP=1", "aterm", "passkey", "enroll"})
+	err := runHop(script, []string{script, "treehouse", "passkey", "enroll"})
 	if err == nil || !strings.Contains(err.Error(), "before treehouse ran") || !strings.Contains(err.Error(), "still starting") || exitCodeFor(err) != exitMissing {
 		t.Fatalf("kubectl failing right after a boot should read as starting: %v", err)
 	}

@@ -16,7 +16,7 @@ Proof for one capped seat user on kserv, kept host-neutral for the cloud target 
 
 **The daemon runs as `kai` with the loopback websocket off and the tailnet listener on**, so Kai's client reaches it over the tailnet and a passkey gates typing. Other local users share the host, which is why loopback stays off.
 
-* **Install** `aterm-linux-amd64` from a release at or after `aos-v0.557.0`, the first with the tailnet fix (0b61d321), and check it against that release's `SHA256SUMS`.
+* **Install** `treehouse-linux-amd64` from a release at or after `aos-v0.557.0`, the first with the tailnet fix (0b61d321), and check it against that release's `SHA256SUMS`.
 * **Unit.** A user service running `treectl daemon --websocket "" --tailnet-port 7419 --idle 0` with `ATERM_DAEMON_WS=` set empty in the unit as well. It carries no cgroup properties, since a user scope cannot cap CPU there. The operator caps `user-1000.slice` for the pilot day.
 * **Certificate.** By default the listener runs `tailscale cert`, which needs the tailscaled operator grant, and a seat on the host can then control tailscaled. Set `ATERM_DAEMON_TAILNET_CERT_DIR` to a directory a root job keeps filled with `tls.crt` and `tls.key` and the daemon only reads them, again whenever their mtime moves, and refuses a pair that does not name the node (COI-5382).
 * **Check** with `ss -ltnp`. The only treehouse listener is the tailnet address on 7419, and nothing on 127.0.0.1.

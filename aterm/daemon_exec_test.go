@@ -60,8 +60,8 @@ func TestADaemonExecPrefixReRunsTheCommandThroughIt(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), "captured") {
 		t.Fatalf("dial did not exec through the prefix: %v", err)
 	}
-	// The far side runs the alias every image carries, marked so it stays quiet.
-	want := []string{"env", "ATERM_DAEMON_SOCKET=/data/run/daemon.sock", "env", "ATERM_EXEC_HOP=1", "aterm", "passkey", "enroll", "--no-publish"}
+	// The far side runs treehouse, which the seat image carries.
+	want := []string{"env", "ATERM_DAEMON_SOCKET=/data/run/daemon.sock", "treehouse", "passkey", "enroll", "--no-publish"}
 	if !slices.Equal(*got, want) {
 		t.Errorf("argv %q, want %q", *got, want)
 	}

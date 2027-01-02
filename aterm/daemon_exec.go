@@ -55,9 +55,9 @@ func execThroughDaemon(prefix []string) error {
 	if err != nil {
 		return fmt.Errorf("%s names %q, which is not on PATH here: %w", daemonExecEnv, prefix[0], err)
 	}
-	// The far side runs the alias, which old and new images both carry, until the image
-	// carries treehouse. env is on every image, so the marker needs nothing else there.
-	argv := append(append(append([]string{}, prefix...), "env", execHopEnv+"=1", aliasName), os.Args[1:]...)
+	// The far side runs treehouse, which the seat image carries beside treectl.
+	argv := append(append([]string{}, prefix...), "treehouse")
+	argv = append(argv, os.Args[1:]...)
 	if hopDiagnosed() {
 		return hopRunner(bin, argv)
 	}

@@ -2,28 +2,20 @@
 
 The command is `treectl`. The product and service are Treehouse. It was `aterm`, then `treehouse` (COI-3950), and Kai chose `treectl` for the command on 2026-12-11 (COI-3338).
 
-## The aliases
+## The names
 
-`treehouse` and `aterm` keep working until **2027-01-15**. The formula installs the binary and links `bin/treectl` and `bin/aterm` to it. Run as `aterm`, it prints one line on stderr with the new name and the end date. Stdout is unchanged under every name.
-
-Every call under an old name appends one line to `~/.local/state/aterm/alias-calls.log` on that host: time, name, verb, seat, parent command, `argv0` and directory. Arguments are never kept. The end date moves out if the log is not empty the week before it.
-
-The log leaves out calls nobody typed: the binary launching itself (`ATERM_SELF_CALL=1`) and the far side of the `ATERM_DAEMON_EXEC` hop (`ATERM_EXEC_HOP=1`).
+`treectl` is the command. The release binary and the formula's `bin/treehouse` keep the name `treehouse`, and `bin/treectl` links to it. The `aterm` name is gone (COI-4022): the formula no longer links `bin/aterm`, the release has no `aterm-<os>-<arch>` assets, and the binary no longer logs or announces an old name. A host that still runs `aterm` gets command not found.
 
 * **On a Mac**, the executable inside the signed `Treehouse.app` is still named `treehouse`, and `treectl` links to it. The identifier `dev.coilyco.treehouse` and the certificate are unchanged, so privacy grants survive.
-* **The launchd agent** runs the path it recorded at install, usually `/opt/homebrew/bin/aterm`, so its starts are logged until it is rewritten.
-* **Release assets** are `treehouse-<os>-<arch>`, plus a copy of each linux binary as `aterm-<os>-<arch>` for the deploy repo's seat image.
-* **The exec hop** still runs `aterm` on the far side, which every older image has.
+* **The launchd agent** is written with the `treectl` path. A plist installed earlier that still names `/opt/homebrew/bin/aterm` stops starting after the upgrade, so regenerate it with `treectl daemon launchd`.
+* **Release assets** are `treehouse-<os>-<arch>`.
+* **The exec hop** runs `treehouse` on the far side. An image older than the rename carries only `aterm` and cannot be a far side.
 
 ## What keeps the old name
 
-These are wire contracts or on-disk state that clients, images or running daemons read. Each moves with a migration that accepts both names until the end date.
+These are wire contracts or on-disk state that clients, images or running daemons read. Renaming any of them needs its own migration that keeps old clients and running daemons working, and none has been decided (COI-4022).
 
 * The wire format `aterm.daemon.v1`, the `aterm://` scheme, and the `X-Aterm-Refusal` header.
 * The daemon's log and refusal prefix `aterm daemon:`, which the web client parses, and the `[from aterm daemon]` sender line.
 * The `ATERM_*` environment variables, the socket under `/tmp/aterm-<uid>/`, the state under `~/.local/state/aterm/`, `~/.config/aterm/daemon.env`, and the launchd label `dev.coilyco.aterm-daemon`.
 * Repository paths: `aterm/`, `aterm-client/`, `aterm-android/`, the `just aterm-*` verbs, and the docs and skill file names.
-
-## Closing the window
-
-COI-4022 lists what flips before the aliases go: the deploy image, the exec hop's far-side name, the launchd plist path, the `aterm-*` release copies and the formula links.

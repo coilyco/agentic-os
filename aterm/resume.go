@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"os/exec"
 	"strconv"
 	"strings"
 	"time"
@@ -19,7 +20,7 @@ const defaultPermissionMode = "bypassPermissions"
 // resumeRun runs the launch a resume resolves to. A variable so a test reads the
 // arguments without opening a window.
 var resumeRun = func(self string, args []string, stdout, stderr io.Writer) error {
-	command := selfCommand(self, args...)
+	command := exec.Command(self, args...)
 	command.Stdin, command.Stdout, command.Stderr = os.Stdin, stdout, stderr
 	return command.Run()
 }

@@ -121,7 +121,7 @@ func writeShims(dir, executable string) error {
 	if err := ensureSocketDir(dir); err != nil {
 		return err
 	}
-	script := "#!/bin/sh\nexport " + selfCallEnv + "=1\nexec '" + strings.ReplaceAll(executable, "'", `'\''`) + "' open \"$@\"\n"
+	script := "#!/bin/sh\nexec '" + strings.ReplaceAll(executable, "'", `'\''`) + "' open \"$@\"\n"
 	for _, name := range shimNames {
 		temporary := filepath.Join(dir, "."+name+".tmp")
 		if err := os.WriteFile(temporary, []byte(script), 0o700); err != nil {
