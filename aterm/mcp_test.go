@@ -16,7 +16,7 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
-var mcpToolNames = []string{"add_artifact", "ask_choice", "ask_page", "ask_secret", "clear_session", "close_session", "focus_artifact", "focus_media", "host_page", "list_agents", "list_pages", "list_widgets", "notify_kai", "pin_page", "publish_page", "read_messages", "read_page_store", "read_typed_page", "remove_artifact", "remove_page", "remove_widget", "save_widget", "send_message", "send_note", "send_user_question", "session_status", "set_artifact_waiting", "set_effort", "set_widget_data", "show_chart", "show_media", "stage_command", "stash_draft", "typed_page", "unpin_page", "unshare_page", "withdraw_question", "write_page_store"}
+var mcpToolNames = []string{"add_artifact", "ask_choice", "ask_page", "ask_secret", "clear_session", "close_session", "focus_artifact", "focus_media", "host_page", "list_agents", "list_pages", "list_seat_pins", "list_widgets", "notify_kai", "pin_page", "pin_seat", "publish_page", "read_messages", "read_page_store", "read_typed_page", "remove_artifact", "remove_page", "remove_widget", "save_widget", "send_message", "send_note", "send_user_question", "session_status", "set_artifact_waiting", "set_effort", "set_widget_data", "show_chart", "show_media", "stage_command", "stash_draft", "typed_page", "unpin_page", "unpin_seat", "unshare_page", "withdraw_question", "write_page_store"}
 
 func fakeBackend() mcpBackend {
 	return mcpBackend{
@@ -101,6 +101,16 @@ func fakeBackend() mcpBackend {
 				return notifyResult{}, errors.New("not_coordinator: only a coordinator role may notify Kai")
 			}
 			return notifyResult{ID: "n1", Session: "prod-director-griffin-goose", Offered: 2, Broker: brokerSent, Push: pushReport{State: pushSettled, Tried: 1, Accepted: 1}}, nil
+		},
+		seatPins: func(request frame) (frame, error) {
+			if request.Session == "refused" {
+				return frame{}, errors.New("not_coordinator: only a coordinator role may read or change Kai's pins")
+			}
+			set := pinSet{Pinned: []string{"prod-director-griffin-goose"}}
+			if request.Type == "seat_pin" && request.Pinned != nil && !*request.Pinned {
+				set = pinSet{Unpinned: []string{request.Session}}
+			}
+			return frame{Type: "pins", Pins: &set}, nil
 		},
 		note: func(text string) (noteResult, error) {
 			if len(text) > maxNoteUnits {
@@ -232,6 +242,10 @@ func TestMCPCallsEveryTool(t *testing.T) {
 		{"stash_draft", map[string]any{"to": "ox"}, "ox: stashed"},
 		{"notify_kai", map[string]any{"title": "Decision", "body": "Ship it?"}, `"id": "n1"`},
 		{"send_note", map[string]any{"text": "Please rotate the eco password."}, `"cap": 1024`},
+		{"list_seat_pins", map[string]any{}, `"prod-director-griffin-goose"`},
+		{"pin_seat", map[string]any{"session": "scientist-evie"}, `"pinned": [`},
+		{"unpin_seat", map[string]any{"session": " scientist-evie "}, `"unpinned": [
+    "scientist-evie"`},
 		{"add_artifact", map[string]any{"url": "https://claude.ai/artifact/abc", "title": "T", "source": "/x/y.html"}, "added abc, shown to 2 clients"},
 		{"show_media", map[string]any{"path": "/work/frame.png", "title": "T"}, `image "frame.png", 2048 bytes, shown to 2 clients, id m1`},
 		{"show_media", map[string]any{"path": "/work/frame.png", "focus": true}, `shown to 1 clients, id m2`},
@@ -266,6 +280,7 @@ func TestMCPReportsToolFailuresAsOutputNotProtocolErrors(t *testing.T) {
 		want      string
 	}{
 		{"a refusal keeps its reason", "notify_kai", map[string]any{"title": "refused", "body": "x"}, "not_coordinator: only a coordinator"},
+		{"a pin refusal keeps its reason", "pin_seat", map[string]any{"session": "refused"}, "not_coordinator: only a coordinator"},
 		{"a note over the cap names it", "send_note", map[string]any{"text": strings.Repeat("a", 1025)}, "at most 1024 characters"},
 		{"backend error", "send_message", map[string]any{"to": "nobody", "message": "hi"}, "no live session answers to nobody"},
 		{"failed delivery", "send_message", map[string]any{"to": "ox", "message": "fail"}, "failed m1 to ox"},

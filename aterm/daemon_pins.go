@@ -116,6 +116,18 @@ func without(names []string, name string) []string {
 	return slices.DeleteFunc(names, func(each string) bool { return each == name })
 }
 
+// pinChange flips one seat: pinned is a pin, else an unpin against its role's default.
+func pinChange(name string, pinned bool) func(*pinSet) {
+	return func(set *pinSet) {
+		set.Pinned, set.Unpinned = without(set.Pinned, name), without(set.Unpinned, name)
+		if pinned {
+			set.Pinned = append(set.Pinned, name)
+		} else {
+			set.Unpinned = append(set.Unpinned, name)
+		}
+	}
+}
+
 // pinFrame is `pin`, a person flipping one seat, and `pins_merge`, a device's local pins
 // moving over once with the daemon's choices winning. See references/pins.md.
 func (d *daemon) pinFrame(cl *client, message frame) error {
@@ -128,15 +140,7 @@ func (d *daemon) pinFrame(cl *client, message frame) error {
 		if !validSessionName(message.Session) || message.Pinned == nil {
 			return withExit(exitUsage, errors.New("pin needs a seat name in session and pinned true or false"))
 		}
-		name, pinned := message.Session, *message.Pinned
-		change = func(set *pinSet) {
-			set.Pinned, set.Unpinned = without(set.Pinned, name), without(set.Unpinned, name)
-			if pinned {
-				set.Pinned = append(set.Pinned, name)
-			} else {
-				set.Unpinned = append(set.Unpinned, name)
-			}
-		}
+		change = pinChange(message.Session, *message.Pinned)
 	case "pins_merge":
 		if message.Pins == nil {
 			return withExit(exitUsage, errors.New("pins_merge needs pins"))
