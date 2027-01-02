@@ -56,6 +56,8 @@ type daemon struct {
 	previews *previewer
 	// seatLimit caps live seats, 0 for none. seatMu holds a check and its start (COI-4110).
 	seatLimit int
+	// canonicalPinRoles keep one canonical seat pinned (daemon_canonical_pins.go).
+	canonicalPinRoles []string
 	// seatUser is who seats run as, nil to run them as the daemon. See seat_user.go.
 	seatUser  *seatUser
 	seatRoles []string
@@ -402,6 +404,8 @@ type daemonOptions struct {
 	SeatLimit int
 	// SeatRoles names the only roles this host runs, empty for any (COI-4764).
 	SeatRoles []string
+	// CanonicalPinRoles names the roles whose one canonical seat this host keeps pinned.
+	CanonicalPinRoles []string
 	// HostAliases maps a typed `@host` to a daemon host name, none when unset.
 	HostAliases map[string]string
 	// KeepSeats names the roles this host keeps one live seat of, empty for none (COI-5052).
@@ -692,6 +696,7 @@ func runDaemon(options daemonOptions, stderr io.Writer) error {
 	d.placement = options.Placement
 	d.node, d.contained = nodeKey(options.Node), inContainer()
 	d.seatLimit, d.seatRoles = options.SeatLimit, options.SeatRoles
+	d.canonicalPinRoles = options.CanonicalPinRoles
 	d.hostAliases = options.HostAliases
 	d.idleLimit = options.IdleLock
 	d.loopbackUnlock = options.LoopbackUnlock
@@ -836,6 +841,7 @@ func (d *daemon) adoptHolders() {
 	}
 	d.restoreMail()
 	d.pushSessions()
+	d.reconcileCanonicalPins()
 }
 
 // letGoAll detaches from every session and leaves each one running.
@@ -1654,6 +1660,7 @@ func (d *daemon) spawn(message frame) (*ptySession, error) {
 	d.logf("spawned %s as pid %d: %s", name, s.pid, strings.Join(message.Argv, " "))
 	d.recordSession(s, message)
 	s.watch()
+	d.reconcileCanonicalPins()
 	return s, nil
 }
 
@@ -1799,6 +1806,7 @@ func (d *daemon) forget(s *ptySession) {
 		d.finishShadow(s.pid)
 	}
 	d.pushSessions()
+	d.reconcileCanonicalPins(s)
 }
 
 // send resolves the sender from its token and never from anything it says.

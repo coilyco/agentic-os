@@ -41,6 +41,8 @@ func (d *daemon) seatPinFrame(cl *client, message frame) error {
 		return err
 	}
 	d.broadcast(frame{Type: "pins", Pins: &set})
+	d.reconcileCanonicalPins()
+	set = d.pins.snapshot()
 	verb := "unpinned"
 	if *message.Pinned {
 		verb = "pinned"

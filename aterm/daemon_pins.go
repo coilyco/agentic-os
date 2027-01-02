@@ -167,5 +167,7 @@ func (d *daemon) pinFrame(cl *client, message frame) error {
 		return err
 	}
 	d.broadcast(frame{Type: "pins", Pins: &set})
+	d.reconcileCanonicalPins()
+	set = d.pins.snapshot()
 	return cl.c.write(frame{Type: "pins", ID: message.ID, Pins: &set})
 }

@@ -60,6 +60,11 @@ func newDaemonCommand() *cli.Command {
 				Sources: cli.EnvVars(daemonAllowTagsEnv),
 			},
 			&cli.StringSliceFlag{
+				Name:    "canonical-pin-roles",
+				Usage:   "roles whose one canonical seat this host keeps pinned, so the pin follows a relaunch",
+				Sources: cli.EnvVars(daemonCanonicalPinRolesEnv),
+			},
+			&cli.StringSliceFlag{
 				Name:    "allow-owners",
 				Usage:   "tailnet logins whose untagged devices may attach, since a tagged node has no owner of its own",
 				Sources: cli.EnvVars(daemonAllowOwnersEnv),
@@ -391,6 +396,7 @@ func newDaemonCommand() *cli.Command {
 				TailnetCertDir:     cmd.String("tailnet-cert-dir"),
 				AllowTags:          cmd.StringSlice("allow-tags"),
 				AllowOwners:        cmd.StringSlice("allow-owners"),
+				CanonicalPinRoles:  cmd.StringSlice("canonical-pin-roles"),
 				AllowOrigins:       cmd.StringSlice("allow-origins"),
 				ClientDir:          cmd.String("client-dir"),
 				LinksFile:          linksFile(cmd.String("links-config")),
