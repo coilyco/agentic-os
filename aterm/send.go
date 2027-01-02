@@ -461,7 +461,7 @@ func newSendCommand() *cli.Command {
 			&cli.BoolFlag{Name: "launch", Usage: "when no session answers to a role, open one and deliver into it, and exit 1 if it dies first"},
 			&cli.StringFlag{Name: "seat", Usage: "the harness --launch or --new opens, the role's own when absent"},
 			&cli.BoolFlag{Name: "new", Usage: "open a new instance of the role even when one is live, and deliver into it"},
-			&cli.StringFlag{Name: "effort", Usage: "with --launch or --new, open the seat at this effort level (" + strings.Join(effortLevels, ", ") + ") for its session only, claude only. A live seat is set with `treehouse effort`"},
+			&cli.StringFlag{Name: "effort", Usage: "with --launch or --new, open the seat at this effort level (" + strings.Join(effortLevels, ", ") + ") for its session only, claude only. A live seat is set with `treectl effort`"},
 			&cli.BoolFlag{Name: "notify-idle", Usage: "type one line into this session when the target next goes idle after the message lands"},
 			&cli.BoolFlag{Name: "urgent", Usage: "alert the operator if the target is waiting at a card, instead of only queueing"},
 			&cli.BoolFlag{Name: "interrupt", Usage: "stop a busy target's turn with Esc first, so the message is its next prompt. Director only, one live seat on this host"},
@@ -588,7 +588,7 @@ func sendMessage(target, body string, opts sendOptions) (peerMessage, error) {
 	if opts.Effort != "" {
 		if !opts.Launch && !opts.Fresh {
 			return peerMessage{}, withExit(exitUsage, errors.New(
-				"--effort sets the level of a seat a send opens, so it takes --launch or --new. `treehouse effort` sets a live seat's"))
+				"--effort sets the level of a seat a send opens, so it takes --launch or --new. `treectl effort` sets a live seat's"))
 		}
 		if err := checkEffort(opts.Seat, opts.Effort); err != nil {
 			return peerMessage{}, withExit(exitUsage, err)
