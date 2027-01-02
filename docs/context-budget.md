@@ -47,6 +47,11 @@ The report uses a deterministic characters-divided-by-four proxy. It is not an
 exact model tokenizer, but it is hermetic and consistent enough for comparing
 the same surfaces over time.
 
+The proxy describes no model, since composition is uniform and seats run on any
+provider. Against Claude it reads low: prompt-token deltas in one Opus 5.5
+session (COI-1553) gave 2.68 characters per token for markdown, 2.49 for Python
+and 2.34 for YAML, so 1.5x to 1.7x low. Rankings hold, absolute figures do not.
+
 ## Flags
 
 `--mcporter` points at the shared inventory projected into each native harness
