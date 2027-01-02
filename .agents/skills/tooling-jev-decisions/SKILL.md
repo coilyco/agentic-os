@@ -73,6 +73,9 @@ extra round trip.
 1. Call Jev through LiteLLM's `/v1/systemone`. A bulk pass calls that endpoint
    directly. An interactive pass calls one `jev` MCP tool per primitive, which
    already does. The harness overlay names the call surface.
+   The raw body is `{"model": "jev-1.13.0", "state": {...}, "questions": {"<name>": {"type": "noul", "instructions": "..."}}}`
+   and the reply is `{"model", "answers", "usage"}`, with `answers.<name>.noul` for a yes/no.
+   Jev is not a chat model, so `/v1/models` never lists it (COI-1760).
 2. Keep the questions and thresholds in one file per call site, so a reviewer
    reads the decision surface in one place.
 3. Branch on `confidence`, not the winner's probability. Below threshold, fall
