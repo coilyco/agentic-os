@@ -23,7 +23,7 @@ import { heardSeen, noticeRead, noticesHeld, onNoticeSeen, pendingSeen, recordNo
 import { recordLog, recordPush } from "./pushlog.svelte";
 import { nativeProofStore } from "./resume-store";
 import { systemBrowser, type SystemBrowser } from "./system-browser";
-import { DaemonHost, DEFAULT_DAEMON_URL, askForPage, hostLabel, probe, listSeats } from "./daemon-host";
+import { DaemonHost, DEFAULT_DAEMON_URL, askForPage, hostLabel, probe, listSeats, type UnlockAsk } from "./daemon-host";
 import { DIRECT_GRACE_MS, directCandidate, pickPath } from "./direct-path";
 import { discover, foundKinds, listedAddresses, newFoundHosts, staleFoundHosts } from "./discovery";
 import { dropPage, keepPage } from "./page-link";
@@ -2676,6 +2676,15 @@ export function keptPageAddress(page: string): string | null {
   const daemonId = host.brokered?.daemonId ?? host.daemonId;
   const onAccount = daemonId !== undefined && app.accounts.status === "signed-in" && brokeredHostOf(daemonId)?.status.kind === "online";
   return keptAddress({ page, accountDaemonId: onAccount ? daemonId : undefined, hostAddress: host.brokered ? undefined : (host.dial ?? host.address) }, CLIENT_ADDRESS);
+}
+
+/** Where one short socket to a machine goes, and how a brokered one unlocks first.
+ * `byPerson` lets a passkey answer, for a tap that asked. Throws with no account. */
+export async function shortSocketTo(host: Host, byPerson = false): Promise<{ url: string; unlock: UnlockAsk | undefined }> {
+  const via = host.brokered ? brokeredFor(accountsClient!, brokerClient!, host.brokered.daemonId) : null;
+  const url = via ? await via.dial() : (host.dial ?? host.address);
+  const unlock = via ? (byPerson ? via.unlock : (id: string, nonce: string) => accountsClient!.unlockBySession(id, nonce).then((grant) => grant.token)) : undefined;
+  return { url, unlock };
 }
 
 /** The first machine that keeps a page (COI-5509). `silent` could not say, `locked` wants

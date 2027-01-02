@@ -2,21 +2,6 @@
   import SeamVine from "./SeamVine.svelte";
   import { spotSeed } from "../lib/vine";
   import { app, setAlert } from "../lib/app.svelte";
-  import { appPush, appPushBlocked, appPushShown, push, pushBlocked, setAppPush, setPush } from "../lib/push.svelte";
-
-  // In the app the switch registers the phone's push token with the broker. In a browser it
-  // is Web Push through the daemon, which the browser decides: no worker, an insecure page.
-  const inApp = appPushShown();
-  const shown = $derived(inApp || app.webPush);
-  const state = $derived(inApp ? appPush : push);
-  const blocked = $derived(inApp ? appPushBlocked() : pushBlocked());
-
-  async function flip(event: Event & { currentTarget: HTMLInputElement }): Promise<void> {
-    const box = event.currentTarget;
-    await (inApp ? setAppPush(box.checked) : setPush(box.checked));
-    // A refusal leaves the switch where it was, and the box has already moved.
-    box.checked = state.on;
-  }
 </script>
 
 <section class="alerts" aria-labelledby="alerts-label">
@@ -33,22 +18,9 @@
       <span class="track" aria-hidden="true"></span>
       <span class="name">Highlight</span>
     </label>
-    {#if shown}
-      <label class="switch">
-        <input type="checkbox" role="switch" checked={state.on} disabled={(blocked !== null && !(inApp && state.on)) || state.busy} aria-busy={state.busy} aria-describedby="alerts-push-hint alerts-push-note" onchange={flip} />
-        <span class="track" aria-hidden="true"></span>
-        <span class="name">Notify when closed</span>
-      </label>
-    {/if}
   </div>
   <p id="alerts-sound-hint" class="hint">One short tone when the coordinator seat pings you. A seat that is waiting on you stays silent.</p>
   <p id="alerts-visual-hint" class="hint">A soft tint on the seat's tab, until you open it.</p>
-  {#if shown}
-    <p id="alerts-push-hint" class="hint">A notification on this device when a seat starts waiting on you, even with the app closed.</p>
-    <p id="alerts-push-note" class={state.failed || blocked ? "blocked" : "hint"} role={state.failed ? "alert" : "status"}>
-      {#if state.busy}{state.on ? "Turning off" : "Turning on"}...{:else if state.message}{state.message}{:else if blocked}{blocked}{/if}
-    </p>
-  {/if}
   {#if app.alerts.soundBlocked}
     <p class="blocked" role="status">Sound is on, but the browser is holding audio back. Click anywhere on the page, or switch Sound off and on again.</p>
   {/if}
@@ -70,8 +42,4 @@
   .hint, .blocked { margin: 0 10px 4px; font-size: 12px; color: var(--muted); }
   .blocked { color: var(--warn-text); }
   .blocked::before { content: "! "; font-weight: 700; color: var(--warn); }
-  /* A live region is kept in the page so a message is announced when it arrives, and takes no room while empty. */
-  #alerts-push-note:empty { margin: 0; }
-  #alerts-push-note:empty::before { content: none; }
-
 </style>

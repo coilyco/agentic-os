@@ -23,7 +23,7 @@ import { ImageReadRefused, sniffType } from "./sent-images";
 import { decodePreview, type PreviewChannel } from "./link-preview";
 import { decodeListing, decodeMoved, decodePosted, decodeRead, LINEAR_REASONS, LINEAR_RECORDS_FEATURE, LINEAR_WRITE_FEATURE, LinearRefused, refusalWords, type LinearChannel } from "./linear";
 import { CHUNK_BYTES, decodeMedia, mediaRefusal } from "./media";
-import type { ApprovalChannel, Ask, AskOutcome, BrowserChannel, ContextReading, DeadSeat, DeviceKeyChannel, DiscordChannel, FeedbackChannel, FileChannel, HostConnection, HostEvent, HostNode, ImageChannel, LastReplyChannel, LinkedSeat, MachineKindChannel, MediaChannel, MessageState, OperatorLoginChannel, PageDecision, PasskeyChannel, PeerMessage, PushChannel, ReplyReceipt, Session, TerminalChannel, TranscriptChannel, TuiState, ViewChannel } from "./protocol";
+import type { ApprovalChannel, Ask, AskOutcome, BrowserChannel, ContextReading, DeadSeat, DeviceKeyChannel, DiscordChannel, FeedbackChannel, FileChannel, HostConnection, HostEvent, HostNode, ImageChannel, LastReplyChannel, LinkedSeat, MachineKindChannel, MediaChannel, MessageState, OperatorLoginChannel, PageDecision, PasskeyChannel, PeerMessage, PushChannel, PushStatus, PushTestResult, ReplyReceipt, Session, TerminalChannel, TranscriptChannel, TuiState, ViewChannel } from "./protocol";
 import { decodeFile, decodeRepos, isSeatFileRefusal, SEAT_FILES_FEATURE, SeatFileRefused, type SeatFileChannel } from "./seat-files";
 import { decodeEverySeat, decodeReply, decodeSearch, REFUSALS, TranscriptRefused } from "./transcript";
 import { parseRoster } from "./roster";
@@ -391,6 +391,11 @@ interface Frame {
   expires_in?: number;
   /** The VAPID public key on a `push_key` reply. */
   key?: string;
+  /** The reply to `push_status` (COI-6554). */
+  push_status?: { web_push?: boolean; subscriptions?: number; last_ok?: string; broker?: string; question_text?: boolean };
+  /** A `push_tested` reply: the broker leg, and the Web Push leg's state and counts. */
+  broker?: string;
+  push_leg?: { state?: string; tried?: number; accepted?: number };
 }
 
 interface ViewFrame {
@@ -410,6 +415,10 @@ export const BROWSER_CLOSE_FEATURE = "browser-close";
 
 /** `welcome.features` names this when the daemon has a VAPID key and answers `push_*`. */
 export const PUSH_FEATURE = "web-push";
+
+/** `welcome.features` names this when the daemon answers `push_status` and `push_test`,
+ * whether or not it holds a push key (COI-6554). */
+export const PUSH_STATUS_FEATURE = "push-status";
 
 /** `welcome.features` names this when the daemon keeps notes (COI-5213). */
 export const NOTES_FEATURE = "notes";
@@ -2638,6 +2647,59 @@ function askOnce(url: string, request: Record<string, unknown>, reply: string, t
  * A daemon too old to say rejects. */
 export function askForPage(url: string, page: string, timeoutMs = DIAL_TIMEOUT_MS, unlock?: UnlockAsk): Promise<{ held: boolean; removed: boolean }> {
   return askOnce(url, { type: "page_find", id: "probe", page_id: page }, "page_found", timeoutMs, undefined, unlock).then((frame) => ({ held: frame.held === true, removed: frame.gone === true }));
+}
+
+/** A daemon that predates `push_status`, told apart from one that failed. */
+export class PushStatusUnsupported extends Error {
+  constructor() {
+    super("This host is on a build that predates push status. It shows here after its next update.");
+  }
+}
+
+/** One push request on its own socket. A welcome without `push-status` ends it at once,
+ * since that daemon would only answer an error for a frame it does not know. */
+async function askPush(url: string, request: Record<string, unknown>, reply: string, timeoutMs: number, unlock?: UnlockAsk): Promise<Frame> {
+  let listed: boolean | null = null;
+  try {
+    return await askOnce(url, request, reply, timeoutMs, (welcome) => (listed = welcome.features?.includes(PUSH_STATUS_FEATURE) === true), unlock);
+  } catch (error) {
+    // A daemon that lacks the frame answers an error, and only its welcome says why.
+    if (listed === false) throw new PushStatusUnsupported();
+    throw error;
+  }
+}
+
+/** What one host's push legs hold, read on a short socket, so a host this page is not
+ * attached to can be asked. A locked device may read it. */
+export async function askPushStatus(url: string, timeoutMs = DIAL_TIMEOUT_MS, unlock?: UnlockAsk): Promise<PushStatus> {
+  const frame = await askPush(url, { type: "push_status", id: "probe" }, "push_status", timeoutMs, unlock);
+  const status = frame.push_status;
+  if (!status) throw new Error("The host sent no push status.");
+  const at = status.last_ok ? Date.parse(status.last_ok) : Number.NaN;
+  return { webPush: status.web_push === true, subscriptions: status.subscriptions ?? 0, lastOk: Number.isNaN(at) ? null : at, broker: status.broker ?? "off", questionText: status.question_text === true };
+}
+
+/** Sends one real test push through a host and reports each leg. It aims an alert at the
+ * person's devices, so a locked remote device is refused until it unlocks. */
+export async function askPushTest(url: string, unlock?: UnlockAsk): Promise<PushTestResult> {
+  // A test waits for the push services, which the daemon gives three seconds.
+  const frame = await askPush(url, { type: "push_test", id: "probe" }, "push_tested", DIAL_TIMEOUT_MS + 5000, unlock);
+  return { broker: frame.broker ?? "off", push: { state: frame.push_leg?.state ?? "disabled", tried: frame.push_leg?.tried ?? 0, accepted: frame.push_leg?.accepted ?? 0 } };
+}
+
+/** The `push_*` subscribe frames for a host this page is not attached to, each on its own
+ * socket. Through a broker each one opens with the account's unlock. */
+export function oneShotPushChannel(url: string, unlock?: UnlockAsk): PushChannel {
+  const ask = (request: Record<string, unknown>, reply: string) => askOnce(url, { id: "probe", ...request }, reply, DIAL_TIMEOUT_MS, undefined, unlock);
+  return {
+    key: async () => {
+      const { key } = await ask({ type: "push_key" }, "push_key");
+      if (!key) throw new Error("The daemon sent no push key.");
+      return key;
+    },
+    subscribe: async (push) => void (await ask({ type: "push_subscribe", push }, "push_subscribed")),
+    unsubscribe: async (endpoint) => void (await ask({ type: "push_unsubscribe", push: { endpoint } }, "push_unsubscribed")),
+  };
 }
 
 /** One round trip to learn whether a daemon answers and how many sessions it holds. */

@@ -561,6 +561,25 @@ export interface PushChannel {
   unsubscribe(endpoint: string): Promise<void>;
 }
 
+/** What one host says of its push legs, from `push_status` (COI-6554). Counts and times,
+ * never an endpoint. `broker` is what a notify would do at the broker link now. */
+export interface PushStatus {
+  /** This daemon holds a VAPID key, so it can send to a browser. */
+  webPush: boolean;
+  subscriptions: number;
+  /** Epoch milliseconds of the newest message a push service took, else null. */
+  lastOk: number | null;
+  broker: "sent" | "no_link" | "unsupported" | "off" | (string & {});
+  questionText: boolean;
+}
+
+/** What one test push did on a host, per leg. The broker gives no receipt, so `sent`
+ * is handed to the link. `push.state`: settled, disabled, no_subscriptions or pending. */
+export interface PushTestResult {
+  broker: string;
+  push: { state: string; tried: number; accepted: number };
+}
+
 /** The app's phone-held key. Needs a daemon with `device-key` and the plugin. */
 export interface DeviceKeyChannel {
   /** The phone's own state, answered without a prompt. */

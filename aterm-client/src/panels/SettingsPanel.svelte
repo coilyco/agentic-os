@@ -3,6 +3,7 @@
   import { tip } from "../lib/tip";
   import AccountSettings from "../components/AccountSettings.svelte";
   import AttentionSwitches from "../components/AttentionSwitches.svelte";
+  import NotificationSettings from "../components/NotificationSettings.svelte";
   import InstallCard from "../components/InstallCard.svelte";
   import RoleSwitches from "../components/RoleSwitches.svelte";
   import FeatureSwitches from "../components/FeatureSwitches.svelte";
@@ -82,6 +83,8 @@
   </section>
 
   <AttentionSwitches />
+
+  <NotificationSettings />
 
   <RoleSwitches />
 

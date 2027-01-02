@@ -52,6 +52,8 @@ type userManagement interface {
 	NotifyAsk(ask choiceAsk)
 	// NotifyPush wakes subscribed devices with a coordinator's notify.
 	NotifyPush(payload pushPayload) pushOutcome
+	// PushStatus is what the push legs hold now, without sending anything.
+	PushStatus() pushStatus
 	WatchWaiting(done <-chan struct{}, every time.Duration)
 }
 

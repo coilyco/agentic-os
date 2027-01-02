@@ -404,6 +404,9 @@ type frame struct {
 	// Broker and PushLeg are the other two legs of a `notified` reply. See pushReport.
 	Broker  string      `json:"broker,omitempty"`
 	PushLeg *pushReport `json:"push_leg,omitempty"`
+	// PushStatus answers push_status (daemon_push_status.go). A push_tested reply carries
+	// Broker and PushLeg like a notified one.
+	PushStatus *pushStatus `json:"push_status,omitempty"`
 	// Notes is the whole set of notes a `notes` frame carries, newest first, and NoteID the
 	// note a `noted` reply or a `note_dismiss` names. See daemon_notes.go.
 	Notes  *[]noteRecord `json:"notes,omitempty"`

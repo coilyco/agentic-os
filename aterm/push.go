@@ -33,6 +33,9 @@ const (
 	// pushFeature is how a client knows the daemon answers push_key, push_subscribe
 	// and push_unsubscribe. A daemon without a VAPID key does not advertise it.
 	pushFeature = "web-push"
+	// pushStatusFeature says the daemon answers push_status and push_test, key or no key,
+	// so a host with push off can say why.
+	pushStatusFeature = "push-status"
 	// pushSubject is the VAPID contact a push service may reach.
 	pushSubject = "https://coilyco.dev"
 	// pushRecord is the RFC 8188 record size, and the most a push service takes.
@@ -131,6 +134,9 @@ type pushSubscription struct {
 	Endpoint string    `json:"endpoint"`
 	Keys     pushKeys  `json:"keys"`
 	Added    time.Time `json:"added,omitempty"`
+	// LastOK is when a push service last took a message for it, kept across a restart so a
+	// host can say how long ago its phone last heard from it.
+	LastOK time.Time `json:"last_ok,omitempty"`
 }
 
 // validate refuses a subscription the daemon would not send to.
