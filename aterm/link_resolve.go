@@ -346,14 +346,12 @@ func (r *linkResolver) fetch(source *linkSource, due []linkDue) {
 			close(one.flight)
 		}
 	}()
+	// The queue for a slot is not under linkWait: one deadline over both left later batches
+	// no time to be asked (COI-6364). A slot is held at most linkWait, so the queue drains.
+	r.slots <- struct{}{}
+	defer func() { <-r.slots }()
 	ctx, cancel := context.WithTimeout(context.Background(), linkWait)
 	defer cancel()
-	select {
-	case r.slots <- struct{}{}:
-		defer func() { <-r.slots }()
-	case <-ctx.Done():
-		return
-	}
 	r.mu.Lock()
 	// A call queued ahead of this one may have been turned away since.
 	held := linkNow().Before(source.pausedUntil) || source.probing

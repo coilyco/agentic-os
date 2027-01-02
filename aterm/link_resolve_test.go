@@ -315,6 +315,40 @@ func TestLinkResolveGivesUpOnASilentConnector(t *testing.T) {
 	}
 }
 
+// A batch's time to answer starts when it holds a slot, not when it is queued for one
+// (COI-6364): behind a burst it may wait longer than linkWait and must still be asked.
+func TestLinkResolveTimesACallFromItsSlotNotItsQueue(t *testing.T) {
+	t.Setenv("TEST_LINK_KEY", "Bearer yes")
+	wait := linkWait
+	t.Cleanup(func() { linkWait = wait })
+	linkWait = 300 * time.Millisecond
+	var calls atomic.Int32
+	links := testLinks(t, linksConfig(t, fakeIssues(t, &calls, "Bearer yes").URL, nil))
+	for range linkParallel {
+		links.slots <- struct{}{}
+	}
+	if got := links.resolve([]string{"ABC-1"})[0]; got.State != linkUnavailable {
+		t.Fatalf("a ref whose call has no slot is unavailable at the wait: %+v", got)
+	}
+	// Held past the wait the queued call began with, more than a shared deadline lasts.
+	time.Sleep(2 * linkWait)
+	for range linkParallel {
+		<-links.slots
+	}
+	// No second request is made, so only the call already queued can ask.
+	deadline := time.Now().Add(2 * time.Second)
+	for calls.Load() == 0 && time.Now().Before(deadline) {
+		time.Sleep(5 * time.Millisecond)
+	}
+	if calls.Load() != 1 {
+		t.Fatalf("the call queued past the wait is asked once a slot frees, not dropped: %d calls", calls.Load())
+	}
+	settleLinks(t, links)
+	if got := links.resolve([]string{"ABC-1"})[0]; got.State != linkOK || calls.Load() != 1 {
+		t.Fatalf("the answer is held: %+v after %d calls", got, calls.Load())
+	}
+}
+
 func TestLinkPatternsReadTheSameInGoAndJavaScript(t *testing.T) {
 	for _, pattern := range []string{testBare, testURL, `(?:ABC|XY)-\d+`} {
 		if _, err := wholePattern(pattern); err != nil {
