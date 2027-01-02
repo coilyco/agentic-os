@@ -21,6 +21,9 @@ func TestMain(m *testing.M) {
 	// the gate set their own.
 	touchIDGate = func(string) error { return nil }
 	touchIDProbe = func() error { return nil }
+	// A host that scopes its seats would start a test's holders in its real user manager.
+	_ = os.Unsetenv(seatSliceEnv)
+	_ = os.Unsetenv(seatCPUWeightEnv)
 	if home := os.Getenv(testHomeEnv); home != "" {
 		useTestHome(home)
 	}

@@ -94,3 +94,11 @@ func TestAHolderStartedUnderTheSeatSliceLivesInItsOwnScope(t *testing.T) {
 		t.Fatalf("seat process %d is in %q, want a treehouse-seat scope under %s", pid, line, slice)
 	}
 }
+
+func TestTheTestsNeverInheritTheHostsSeatSlice(t *testing.T) {
+	for _, name := range []string{seatSliceEnv, seatCPUWeightEnv} {
+		if value := os.Getenv(name); value != "" {
+			t.Fatalf("%s=%q reached a test, so its holders would start in the host's user manager", name, value)
+		}
+	}
+}
