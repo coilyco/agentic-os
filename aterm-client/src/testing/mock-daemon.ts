@@ -296,7 +296,10 @@ export interface MockRepo {
   files: Record<string, string>;
 }
 
-export type MockOptions = { pageFindRefusal?: string; noticeLog?: boolean; passkey?: boolean; autoResume?: boolean; dismissals?: boolean; notes?: boolean; secrets?: boolean; sessions?: SessionSpec[]; port?: number; lock?: boolean; images?: boolean; files?: number; fileBudget?: number; thumbs?: boolean; feedback?: boolean; version?: string; transcript?: boolean; seatFiles?: boolean; transcriptSearch?: boolean; transcriptSearchAll?: boolean; media?: boolean; artifacts?: boolean; pageStore?: boolean; publishedReply?: boolean; noPublisher?: boolean; offsets?: boolean; webPush?: boolean; launchDelayMs?: number; pinnedRoles?: string[]; pins?: boolean; deadSeats?: number; approvals?: boolean; noBrowser?: boolean; browserClose?: boolean; compose?: boolean; inputId?: boolean; links?: MockLinks; linear?: MockLinear; linked?: { name: string; host: string; role: string; identity: string; seat: string; state?: string }[]; daemonId?: string; node?: string; contained?: boolean; previews?: MockPreviews; channels?: { id: string; name: string; server: string; url: string }[]; hints?: { commands: { name: string; arg?: "mcp-server"; summary?: string }[]; servers: string[] } };
+/** What a test bed host says of its push legs. `test` is what push_test answers. */
+export type MockPushStatus = { webPush?: boolean; subscriptions?: number; lastOk?: string; broker?: string; questionText?: boolean; test?: { broker: string; state: string; tried?: number; accepted?: number }; refuseTest?: string };
+
+export type MockOptions = { pageFindRefusal?: string; noticeLog?: boolean; passkey?: boolean; autoResume?: boolean; dismissals?: boolean; notes?: boolean; secrets?: boolean; sessions?: SessionSpec[]; port?: number; lock?: boolean; images?: boolean; files?: number; fileBudget?: number; thumbs?: boolean; feedback?: boolean; version?: string; transcript?: boolean; seatFiles?: boolean; transcriptSearch?: boolean; transcriptSearchAll?: boolean; media?: boolean; artifacts?: boolean; pageStore?: boolean; publishedReply?: boolean; noPublisher?: boolean; offsets?: boolean; webPush?: boolean; pushStatus?: MockPushStatus; launchDelayMs?: number; pinnedRoles?: string[]; pins?: boolean; deadSeats?: number; approvals?: boolean; noBrowser?: boolean; browserClose?: boolean; compose?: boolean; inputId?: boolean; links?: MockLinks; linear?: MockLinear; linked?: { name: string; host: string; role: string; identity: string; seat: string; state?: string }[]; daemonId?: string; node?: string; contained?: boolean; previews?: MockPreviews; channels?: { id: string; name: string; server: string; url: string }[]; hints?: { commands: { name: string; arg?: "mcp-server"; summary?: string }[]; servers: string[] } };
 export async function startMock(options: MockOptions = {}): Promise<Mock> {
   const roster = JSON.parse(readFileSync(ROSTER, "utf8")) as { roles: { slug: string; pinned_by_default?: boolean }[] };
   // Roles the roster marks pinned by default, as a daemon with the attribute would.
@@ -386,7 +389,7 @@ export async function startMock(options: MockOptions = {}): Promise<Mock> {
     return proof;
   };
   const unlockedFeatures = ["device-key", "resume"];
-  const pushFeature = options.webPush ? ["web-push"] : [];
+  const pushFeature = [...(options.webPush ? ["web-push"] : []), ...(options.pushStatus ? ["push-status"] : [])];
 
   const add = (spec: SessionSpec): void => {
     live.set(spec.name, { spec, scene: sceneFor(spec.scene, spec), boxes: new Map(), sent: new Map() });
@@ -568,6 +571,18 @@ export async function startMock(options: MockOptions = {}): Promise<Mock> {
           const replay = lastFrames.get(String(frame.session));
           if (replay) send(socket, replay);
           return;
+        case "push_status":
+        case "push_test": {
+          const model = options.pushStatus;
+          if (!model) return void send(socket, { type: "error", id: frame.id, error: `the test bed daemon does not model ${frame.type}` });
+          mock.pushCalls.push({ type: frame.type });
+          if (frame.type === "push_status") {
+            return void send(socket, { type: "push_status", id: frame.id, push_status: { web_push: model.webPush ?? false, subscriptions: model.subscriptions ?? 0, ...(model.lastOk ? { last_ok: model.lastOk } : {}), broker: model.broker ?? "off", question_text: model.questionText ?? false } });
+          }
+          if (model.refuseTest) return void send(socket, { type: "error", id: frame.id, error: model.refuseTest, reason: "passkey_required" });
+          const test = model.test ?? { broker: "off", state: "disabled" };
+          return void send(socket, { type: "push_tested", id: frame.id, broker: test.broker, push_leg: { state: test.state, tried: test.tried ?? 0, accepted: test.accepted ?? 0 } });
+        }
         case "push_key":
         case "push_subscribe":
         case "push_unsubscribe": {

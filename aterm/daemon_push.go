@@ -127,6 +127,20 @@ func (s *pushStore) remove(endpoint string) error {
 	return s.save()
 }
 
+// markOK records that a push service took a message for endpoint. A failed save is not
+// worth failing a send over, the next accepted one writes it again.
+func (s *pushStore) markOK(endpoint string, at time.Time) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for index := range s.subs {
+		if s.subs[index].Endpoint == endpoint {
+			s.subs[index].LastOK = at.UTC()
+			_ = s.save()
+			return
+		}
+	}
+}
+
 func (s *pushStore) list() []pushSubscription {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -365,6 +379,7 @@ func (u *localUsers) pushFanOut(payload pushPayload, done func(accepted, tried i
 				case status < 200 || status > 299:
 					u.host.logf("a push service answered %d", status)
 				default:
+					u.push.store.markOK(sub.Endpoint, time.Now())
 					mu.Lock()
 					accepted++
 					mu.Unlock()

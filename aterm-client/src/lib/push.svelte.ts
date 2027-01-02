@@ -65,6 +65,17 @@ export async function setPush(want: boolean): Promise<void> {
   }
 }
 
+/** The daemon addresses this browser subscribed through. */
+export const pushHostAddresses = (): readonly string[] => hosts;
+
+/** Records that this browser now is, or no longer is, subscribed through a host's address
+ * (COI-6554), then reads the switch again since the attached host may be the one. */
+export function rememberPushHost(address: string, on: boolean): void {
+  hosts = on ? [...new Set([...hosts, address])] : hosts.filter((each) => each !== address);
+  storePushHosts(hosts);
+  void syncPush();
+}
+
 /** The seat is on a host this browser subscribed through, so reach it. */
 function reachPushHost(): void {
   const current = attachedAddress();
