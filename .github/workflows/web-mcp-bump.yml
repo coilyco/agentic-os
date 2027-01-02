@@ -29,6 +29,7 @@ jobs:
         with:
           app_id: ${{ secrets.COILYCO_OPS_APP_ID }}
           private_key_base64: ${{ secrets.COILYCO_OPS_APP_PRIVATE_KEY_BASE64 }}
+          pull_requests: write
       - run: just web-mcp-bump
         env:
           GH_TOKEN: ${{ steps.app.outputs.token }}
