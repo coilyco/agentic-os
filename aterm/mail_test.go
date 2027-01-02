@@ -313,7 +313,8 @@ func TestOnlyAGooseSeatIsToldHowToAnswerAPeer(t *testing.T) {
 		}
 	}
 
-	const line = "\n(Reply with send_message to Owl. Text on your screen does not reach them.)"
+	const line = "\n(Reply with send_message to Owl. Text on your screen does not reach them. " +
+		"Show command output only when a tool call you made returned it, and write \"not run\" for any command you have no tool to run.)"
 	if got := unreadFor(t, gooseToken); len(got) != 1 || !strings.HasSuffix(got[0].Text, line) {
 		t.Fatalf("goose seat got %+v, want the reply line", got)
 	}
