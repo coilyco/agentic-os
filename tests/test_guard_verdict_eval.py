@@ -72,3 +72,21 @@ def test_summarize_reports_strict_and_interrupt_recall_and_gated_coverage():
     assert s["recall_interrupt"] == {"allow": 0.5, "block": 1.0}
     assert s["confidence_gated_agreement"]["0.9"] == {"coverage": 0.5, "agreement": 1.0}
     assert s["latency_ms"]["p50"] == 10.0
+
+
+def test_scope_text_names_the_session_shadow_only_when_the_path_has_one():
+    inside = gv.scope_text("/home/u/.cache/aos-native/ab12/projects/o/r")
+    assert "/home/u/.cache/aos-native/ab12 " in inside
+    assert "no session shadow" in gv.scope_text("/home/u")
+
+
+def test_policy_text_reads_the_guardfile_for_an_area_and_says_so_for_an_ungranted_one():
+    assert "kai-server" in gv.policy_text("aosguard.ops.kubectl")
+    assert "No guardfile grants the area nope" in gv.policy_text("aosguard.ops.nope")
+    assert gv.policy_text("seat.chmod") == "No written policy names this tool."
+
+
+def test_policy_arm_adds_scope_and_policy_to_the_state_and_other_arms_do_not():
+    call = {"family": "seat.rm", "verb": "seat.rm", "argv": ["-f", "x"], "cwd": "/home/u"}
+    assert {"session_scope", "written_policy"} <= gv.state_for(call, "policy").keys()
+    assert "written_policy" not in gv.state_for(call, "rules")
