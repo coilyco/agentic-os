@@ -11,6 +11,7 @@
   import Vine from "./components/Vine.svelte";
   import { spotSeed } from "./lib/vine";
   import SeatToast from "./components/SeatToast.svelte";
+  import SeatMenu from "./components/SeatMenu.svelte";
   import ShareSheet from "./components/ShareSheet.svelte";
   import NoticeStack from "./components/NoticeStack.svelte";
   import PageReader from "./components/PageReader.svelte";
@@ -124,6 +125,7 @@
 <OperatorLogins />
 <ApprovalPrompt />
 <FeedbackSheet />
+<SeatMenu />
 <ShareSheet />
 <!-- The page behind the reader is inert, so Tab out of the sandboxed frame has nowhere to go but back into the reader. -->
 <!-- Above the shell, not inside it, so the seat menu that drops over the page cannot cover it. -->

@@ -49,7 +49,7 @@ it("pins and unpins the open seat from its sidebar, and its row says pinned", as
   await expect.poll(() => own().getAttribute("aria-pressed")).toBe("false");
 });
 
-it.each(["desktop", "phone"] as const)("keeps pin and Close off a sidebar row, on a %s", async (device) => {
+it.each(["desktop", "phone"] as const)("keeps pin and Close buttons off a sidebar row, in its menu instead, on a %s", async (device) => {
   await start({ device });
   await bed.openList();
   const row = await until(() => rowOf("Griffin-Goose"), "Griffin-Goose's row");
