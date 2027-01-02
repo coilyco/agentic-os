@@ -98,7 +98,10 @@ func TestOnlyAPersonsTypingAtTheAnchorMakesThemPresent(t *testing.T) {
 		t.Fatal(err)
 	}
 	_ = inside.write(frame{Type: "input", Session: "scientist-evie", Data: []byte("x")})
-	time.Sleep(200 * time.Millisecond)
+	// Frames on one connection are handled in order, so the pong says the input was.
+	if _, err := inside.request(frame{Type: "ping"}); err != nil {
+		t.Fatal(err)
+	}
 	if d.budget.hereAt(time.Now()) {
 		t.Fatal("a process inside a seat is not a person")
 	}
