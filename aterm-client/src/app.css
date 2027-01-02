@@ -29,8 +29,9 @@
   --muted: #b4a99e;
   /* The one mark every seat shares (COI-3621). The creature says which seat. */
   --seat-mark: var(--text-soft);
-  /* Treehouse green, the app's one accent. Retune its hue here and the accent follows. */
-  --treehouse: #66dd8a;
+  /* The app's one accent, the COILYCO kit's brand violet (COI-1104). The kit ramp is
+     vendored in brand/controls.css. Retune the step here and the accent follows. */
+  --treehouse: var(--k-b-400);
   --brand: var(--treehouse);
   /* The vine (COI-4140): greens from a pothos and a star jasmine, apart from the accent,
      so a leaf never reads as a control. Lime is new growth, cream the pothos marbling. */
@@ -41,8 +42,9 @@
   --vine-marble: #efe6a2;
   --vine-rib: #e3f8d4;
   --vine-bud: #e4f0b0;
-  --brand-ink: #0b1a10;
-  --ok: var(--brand);
+  --brand-ink: var(--k-p-900);
+  /* Healthy and live keep their green. The accent is violet, so ok is its own step. */
+  --ok: #66dd8a;
   --warn: #ffb454;
   --warn-text: #ffc98a;
   --warn-fill: #1a1712;
@@ -54,9 +56,9 @@
   --danger-line: #5a3a41;
   /* The controls' steps (COI-5276): button hover and press, ink on danger, field wells.
      --field-line is the 3:1 edge a field needs to be found. */
-  --brand-hover: #7ee79c;
-  --brand-press: #4fc473;
-  --brand-text: #8ff0ad;
+  --brand-hover: var(--k-b-300);
+  --brand-press: var(--k-b-200);
+  --brand-text: var(--k-b-300);
   --danger-ink: #2a0a10;
   --danger-press: #e8566a;
   --field: #140c04;
@@ -121,7 +123,8 @@
   --text: #2a1d10;
   --text-soft: #4d3d2c;
   --muted: #625139;
-  --treehouse: #16682f;
+  --treehouse: var(--k-b-600);
+  --ok: #16682f;
   --vine-stem: #5f7d34;
   --vine-leaf: #2e8a44;
   --vine-leaf-deep: #175f2c;
@@ -139,9 +142,9 @@
   --danger-detail: #b02a3f;
   --danger-fill: #f9e3e5;
   --danger-line: #e6b8be;
-  --brand-hover: #1d7a3a;
-  --brand-press: #0f5424;
-  --brand-text: #0f5424;
+  --brand-hover: var(--k-b-500);
+  --brand-press: var(--k-b-700);
+  --brand-text: var(--k-b-700);
   --danger-ink: #fbf7f1;
   --danger-press: #9b1c2f;
   --field: #fffdf9;

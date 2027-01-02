@@ -7,9 +7,11 @@ import { tokenMaps } from "./brand-sheet";
 // of either is checked and nothing here restates a colour (COI-5276).
 const controls = readFileSync(new URL("../brand/controls.css", import.meta.url), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
 const maps = tokenMaps(readFileSync(new URL("../app.css", import.meta.url), "utf8"));
+// An app.css token may name a kit colour step, which controls.css holds (COI-1104).
+const kit = Object.fromEntries([...controls.matchAll(/(--k-[\w-]+)\s*:\s*(#[0-9a-fA-F]{6})\s*;/g)].map(([, name, hex]) => [name!, hex!]));
 const themes = [
-  { name: "dark", tokens: maps.dark },
-  { name: "light", tokens: maps.light },
+  { name: "dark", tokens: { ...kit, ...maps.dark } },
+  { name: "light", tokens: { ...kit, ...maps.light } },
 ];
 
 const channel = (c: number) => (c / 255 <= 0.03928 ? c / 255 / 12.92 : ((c / 255 + 0.055) / 1.055) ** 2.4);
