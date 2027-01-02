@@ -1,0 +1,156 @@
+{
+  "name": "voice mode hears a phrase and sends it to the seat with the screen off, turn one of three (COI-6048)",
+  "start": "seat",
+  "steps": [
+    {
+      "op": "adb",
+      "args": [
+        "shell",
+        "pm",
+        "grant",
+        "dev.coilyco.treehouse",
+        "android.permission.RECORD_AUDIO"
+      ]
+    },
+    {
+      "op": "adb",
+      "args": [
+        "shell",
+        "pm",
+        "grant",
+        "dev.coilyco.treehouse",
+        "android.permission.POST_NOTIFICATIONS"
+      ]
+    },
+    {
+      "op": "eval",
+      "js": "localStorage.setItem('aterm.features.v1', JSON.stringify({'voice-mode': true})), localStorage.getItem('aterm.features.v1')",
+      "expect": "voice-mode"
+    },
+    {
+      "op": "sleep",
+      "seconds": 3
+    },
+    {
+      "op": "kill-app"
+    },
+    {
+      "op": "reopen"
+    },
+    {
+      "op": "recognizer",
+      "service": "vosk",
+      "input": "file",
+      "variant": 3
+    },
+    {
+      "op": "wait",
+      "pattern": "Voice mode",
+      "timeout": 30
+    },
+    {
+      "op": "shot",
+      "name": "voice-button"
+    },
+    {
+      "op": "tap-text",
+      "text": "Voice mode",
+      "within": ".voice button"
+    },
+    {
+      "op": "sleep",
+      "seconds": 4
+    },
+    {
+      "op": "shot",
+      "name": "after-tap"
+    },
+    {
+      "op": "eval",
+      "js": "(document.querySelector('.voice')||{innerText:'no .voice element'}).innerText"
+    },
+    {
+      "op": "wait",
+      "pattern": "Stop voice",
+      "timeout": 30
+    },
+    {
+      "op": "shot",
+      "name": "listening"
+    },
+    {
+      "op": "adb",
+      "args": [
+        "shell",
+        "input",
+        "keyevent",
+        "26"
+      ]
+    },
+    {
+      "op": "sleep",
+      "seconds": 3
+    },
+    {
+      "op": "adb",
+      "args": [
+        "shell",
+        "dumpsys power | grep -m1 mWakefulness="
+      ],
+      "expect": "mWakefulness=Asleep"
+    },
+    {
+      "op": "seat-typed",
+      "pattern": "this is a",
+      "timeout": 90,
+      "save": "typed"
+    },
+    {
+      "op": "adb",
+      "args": [
+        "shell",
+        "dumpsys power | grep -m1 mWakefulness="
+      ],
+      "expect": "mWakefulness=Asleep"
+    },
+    {
+      "op": "adb",
+      "args": [
+        "shell",
+        "dumpsys activity services dev.coilyco.treehouse | grep -E 'isForeground'"
+      ],
+      "expect": "isForeground=true"
+    },
+    {
+      "op": "adb",
+      "args": [
+        "shell",
+        "input",
+        "keyevent",
+        "224"
+      ]
+    },
+    {
+      "op": "sleep",
+      "seconds": 3
+    },
+    {
+      "op": "shot",
+      "name": "after-wake"
+    },
+    {
+      "op": "assert",
+      "js": "document.body.innerText.includes('Stop voice')",
+      "message": "the loop is still running after the screen came back, waiting for the reply"
+    },
+    {
+      "op": "recognizer",
+      "service": "system"
+    },
+    {
+      "op": "logcat",
+      "name": "voice",
+      "pattern": "ListenService|TreehouseSpeak|FATAL|AndroidRuntime"
+    }
+  ]
+}
