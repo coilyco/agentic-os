@@ -2,6 +2,8 @@ package main
 
 import (
 	"slices"
+	"strings"
+	"syscall"
 	"testing"
 	"time"
 )
@@ -82,4 +84,18 @@ func TestAHostWithNoCanonicalRoleLeavesThePinsAlone(t *testing.T) {
 	if set := pinsNow(t, token); len(set.Pinned) != 0 || len(set.Unpinned) != 0 {
 		t.Fatalf("no configured role, no pins: %+v", set)
 	}
+}
+
+// COI-6528: a restart that adopts live seats pins one of them with no launch, since the
+// roles and the pin set are both in place before the daemon reconciles.
+func TestARestartPinsTheCanonicalSeatItAdopts(t *testing.T) {
+	rig := newHoldRig(t)
+	rig.startDaemon()
+	dialTest(t).spawn("scientist-a", "scientist", "A", "sleep 60")
+	rig.killDaemon(syscall.SIGTERM)
+	t.Setenv(daemonCanonicalPinRolesEnv, "scientist")
+	rig.startDaemon()
+	waitFor(t, "the canonical pin at start", 10*time.Second, func() bool {
+		return strings.Contains(rig.log.String(), "canonical pins are now [scientist-a]")
+	})
 }
