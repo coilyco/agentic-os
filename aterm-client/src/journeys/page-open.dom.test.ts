@@ -89,7 +89,7 @@ it("walks the menu by keyboard, and Escape closes only the menu", async () => {
   await onAHost(artifact);
   const reader = await reading("desk-1", "Desk");
   const items = await menu(reader);
-  const first = within(items).getByRole("menuitem", { name: "Open in browser" });
+  const first = within(items).getByRole("menuitem", { name: "Open seat" });
   await until(() => document.activeElement === first, "focus on the first item");
   fireEvent.keyDown(first, { key: "Escape" });
   await until(() => !within(reader).queryByRole("menu"), "the menu to close");
@@ -104,4 +104,14 @@ it("opens the page a daemon's own address names, with nothing to tap", async () 
   await bed.load();
   await until(() => screen.queryByRole("dialog", { name: "Balance calls" }), "the reader to open by itself");
   expect(window.location.search, "the address no longer names it").toBe("");
+});
+
+it("opens the seat that published the page from the reader menu (COI-6385, COI-6450)", async () => {
+  await onAHost(kept);
+  const reader = await reading(PAGE, "Balance calls");
+  fireEvent.click(within(reader).getByRole("button", { name: "More" }));
+  fireEvent.click(await within(reader).findByRole("menuitem", { name: "Open seat" }));
+  await until(() => !screen.queryByRole("dialog", { name: "Balance calls" }), "the reader to close");
+  const { app } = await import("../lib/app.svelte");
+  await until(() => app.selectedSession === SEATS.imp.id, "the publishing seat on screen");
 });

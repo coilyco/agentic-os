@@ -1,7 +1,7 @@
 // COI-6042: the Android app reads each new reply aloud, with a toggle and a stop.
 // The app is faked at `window.__TAURI__`, as in android-app-pick.dom.test.ts.
 import { afterEach, expect, it } from "vitest";
-import { fireEvent, screen, SEATS, startBed, until, type Bed } from "./bed.ts";
+import { enableFeatures, fireEvent, screen, SEATS, startBed, until, type Bed } from "./bed.ts";
 
 let bed: Bed;
 const scope = globalThis as unknown as { __TAURI__?: unknown };
@@ -38,6 +38,7 @@ const toggle = () => screen.queryByRole("button", { name: "Read replies aloud" }
 it("reads a new reply once the toggle is on, stops at once on Stop, and reads nothing once it is off", async () => {
   bed = await startBed({ device: "phone" });
   const heard = fakeApp();
+  await enableFeatures(bed, "read-aloud");
   bed.mock.setLastReply(SEATS.imp.id, { text: "An older reply that is already on screen.", ageSeconds: 600 });
   await bed.openSeat(SEATS.imp);
   const button = await until(toggle, "the speaker toggle on the Android app");
@@ -68,6 +69,7 @@ it.each([
 ] as const)("shows no speaker toggle in %s", async (_name, inApp) => {
   bed = await startBed({ device: "phone" });
   if (inApp) fakeApp(false);
+  await enableFeatures(bed, "read-aloud");
   await bed.openSeat(SEATS.imp);
   await until(() => document.querySelector(".xterm"), "the seat");
   expect(toggle()).toBeNull();

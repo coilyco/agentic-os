@@ -12,16 +12,17 @@ import { mediaRefusal } from "./media";
 import type { PreviewChannel } from "./link-preview";
 import { demoLinear, mockLinearChannel } from "../testing/mock-linear";
 import type { LinearChannel } from "./linear";
-import type { Ask, ContextReading, DeadSeat, DiscordChannel, HostConnection, FeedbackChannel, HostEvent, FileChannel, ImageChannel, LinkedSeat, MachineKindChannel, MediaChannel, PeerMessage, Session, TerminalChannel, TranscriptChannel } from "./protocol";
+import type { Ask, ContextReading, DeadSeat, DiscordChannel, HostConnection, FeedbackChannel, HostEvent, FileChannel, ImageChannel, LinkedSeat, MachineKindChannel, MediaChannel, PasskeyChannel, PeerMessage, Session, TerminalChannel, TranscriptChannel } from "./protocol";
 import type { TranscriptItem } from "./transcript";
 import type { MachineKind } from "./machine-kind";
 import { Refusal, typingNotice } from "./typing";
 import { parseRoster } from "./roster";
-import { CLAUDE_BOX, CLAUDE_DIALOG, drawHarness, loginFrame, type Frame, type LoginStage } from "./mock-harness";
+import { CLAUDE_BOX, CLAUDE_DIALOG, CLAUDE_MCP_FORM, CLAUDE_UNCHECKED_SCRIPT, drawHarness, loginFrame, type Frame, type LoginStage } from "./mock-harness";
 import { mockLogins } from "./mock-logins";
 import { mockNotes } from "./mock-notes";
 import { mockDrafts } from "./mock-drafts";
 import { runShellLine, SHELL_PROMPT, type ShellStep } from "./mock-shell";
+import { terminalRefusal } from "./daemon-host";
 import type { ListedTerminal } from "./terminals";
 import type { SeatHints } from "./slash";
 
@@ -42,6 +43,8 @@ const TURN_TOKENS = 3000;
 // The one code the signed-out mock seat accepts. Any other draws the refusal.
 const MOCK_CODE = "demo-code#demo-state";
 const LOGIN_SEAT = "scientist-heron-ox-lg01";
+// A Claude seat held on a shell script the harness could not check (COI-6482).
+const UNCHECKED_SEAT = "sysadmin-senior-turtle-ox-pm55";
 
 // The warnings Kai saw a terminal print on 2026-11-30, on the mock's first claude seat.
 const NOTICE_SEAT = "frontend-eng-imp-dragonfly-dj99";
@@ -56,9 +59,9 @@ const said = (text: string, age: number) => ({ activity: { text, at: Date.now() 
 
 // Each mode reaches one pane state without a daemon. They script COI-2498's frame, with
 // the list ahead of the `spawned` reply and the exit, the order hardest on the pane.
-export type TerminalMode = "ok" | "early" | "off" | "refuse" | "silent" | "mute" | "locked";
+export type TerminalMode = "ok" | "early" | "off" | "refuse" | "remote" | "silent" | "mute" | "locked";
 
-const TERMINAL_MODES: readonly TerminalMode[] = ["ok", "early", "off", "refuse", "silent", "mute", "locked"];
+const TERMINAL_MODES: readonly TerminalMode[] = ["ok", "early", "off", "refuse", "remote", "silent", "mute", "locked"];
 
 /** `?terminals=refuse` on the page picks a mode. Anything else is the working one. */
 export function terminalModeFrom(search: string): TerminalMode {
@@ -195,6 +198,9 @@ export class MockHost implements HostConnection {
     : undefined;
   readonly publishedReply = this.pageReply;
   readonly terminals?: TerminalChannel;
+  // The remote mode has a passkey that, once asserted, lets the next shell open.
+  private proven = false;
+  readonly passkey?: PasskeyChannel;
   readonly transcripts?: TranscriptChannel = mockTranscriptOn()
     ? {
         read: async (sessionId, options) => {
@@ -273,6 +279,7 @@ export class MockHost implements HostConnection {
     { ...session("eng-platform-beetle-ox-eb64", "eng-platform", "claude", "Beetle-Ox", "idle", 0, { tokens: 535_004, source: "claude" }), ...said("Waiting for the daemon to come back after its restart", 3 * 3600) },
     { ...session("sysadmin-senior-turtle-ox-gj84", "sysadmin-senior", "goose", "Turtle-Ox", "idle", 0, { tokens: 4_260, window: 1_000_000, source: "proxy" }), degraded: ["host-converge", "telemetry"] },
     session("scientist-frog-ox-va67", "scientist", "claude", "Frog-Ox", "working", 1),
+    { ...session(UNCHECKED_SEAT, "sysadmin-senior", "claude", "Turtle-Ox", "idle"), tui: "permission", stateSince: Date.now() - 47_000 },
     // A Claude seat with no login, so its sign-in screens can be driven (COI-3678).
     session(LOGIN_SEAT, "scientist", "claude", "Heron-Ox", "idle"),
     { ...session("sysadmin-access-turtle-ox-kt21", "sysadmin-access", "goose", "Turtle-Ox", "failed"), failure: "goose did not start. Exit 4, goose is not on this host's PATH." },
@@ -296,17 +303,20 @@ export class MockHost implements HostConnection {
     this.canReopen = withDead;
     this.canDismiss = withDead;
     if (withDead) this.dead = [{ name: "eng-platform-sturdy-imp-ox", ref: "5e1f0a2b", role: "eng-platform", identity: "Sturdy-Imp", seat: "claude", endedAt: Date.now() - 3 * 3600_000 - 300_000 }];
+    if (terminalMode === "remote") this.passkey = { enroll: async () => {}, assert: async () => void (this.proven = true) };
     if (terminalMode !== "off") this.terminals = { open: (label) => this.openShell(label), close: (id) => this.endShell(id, null) };
     for (const each of this.sessions) this.buffers.set(each.id, this.drawn(each.id) ?? (scripts[each.role] ?? []).join("\r\n") + PROMPT);
     this.timers.push(setTimeout(() => this.deliverScriptedMessage(), delayMs));
     this.timers.push(setTimeout(() => this.scriptedAsks(), delayMs * 2));
   }
 
-  /** Two Claude seats draw as Claude Code does: one at rest, one on a permission menu. */
+  /** Three seats draw as Claude Code does: at rest, on a permission menu, on a form. */
   private frameFor(each: Pick<Session, "id" | "role">): { transcript: readonly string[]; frame: Frame } | null {
     const transcript = scripts[each.role] ?? [];
     if (each.id === "frontend-eng-imp-dragonfly-dj99") return { transcript, frame: CLAUDE_BOX };
     if (each.id === "eng-platform-beetle-ox-eb64") return { transcript, frame: CLAUDE_DIALOG };
+    if (each.id === "sysadmin-senior-turtle-ox-gj84") return { transcript, frame: CLAUDE_MCP_FORM };
+    if (each.id === UNCHECKED_SEAT) return { transcript, frame: CLAUDE_UNCHECKED_SCRIPT };
     if (each.id === LOGIN_SEAT) return { transcript: [], frame: this.login.stage === "done" ? CLAUDE_BOX : loginFrame(this.login.stage, this.login.typed) };
     return null;
   }
@@ -514,7 +524,27 @@ export class MockHost implements HostConnection {
     if (this.attached.has(sessionId)) this.emit({ type: "output", sessionId, data: redraw });
   }
 
+  // A role whose scripted launch failed fails once more on its first retry, then starts.
+  private readonly retried = new Set<string>();
+
   launch(role: string, seat: string): void {
+    const failed = this.sessions.find((each) => each.role === role && each.state === "failed");
+    if (failed) {
+      this.emit({ type: "launch", role, state: "starting", text: `Opening ${role} on ${seat}. Its window opens on the host.` });
+      setTimeout(() => {
+        if (this.retried.has(role)) return this.start(role, seat);
+        this.retried.add(role);
+        const why = `${seat} did not start again. Exit 4, ${seat} is not on this host's PATH.`;
+        this.sessions = this.sessions.map((each) => (each === failed ? { ...each, failure: why } : each));
+        this.emit({ type: "launch", role, state: "failed", text: why });
+        this.emit({ type: "sessions", sessions: this.sessions });
+      }, 900);
+      return;
+    }
+    this.start(role, seat);
+  }
+
+  private start(role: string, seat: string): void {
     const identity = this.roles.find((candidate) => candidate.slug === role)?.identity ?? role;
     const code = `${seat.slice(0, 2)}${String(this.sessions.length).padStart(2, "0")}`;
     const id = `${role}-${identity.toLowerCase()}-${code}`;
@@ -584,6 +614,11 @@ export class MockHost implements HostConnection {
       setTimeout(() => {
         if (this.terminalMode === "refuse") {
           this.emit({ type: "terminal_refused", label, text: "The mock host has no login shell to start." });
+          return;
+        }
+        // The real daemon wants a fresh passkey assertion from a remote one (COI-6224).
+        if (this.terminalMode === "remote" && !this.proven) {
+          this.emit({ type: "terminal_refused", label, text: terminalRefusal("remote_terminal", undefined), unlock: true });
           return;
         }
         const id = `terminal-${++this.nextShell}`;

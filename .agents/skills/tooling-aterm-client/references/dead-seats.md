@@ -17,9 +17,15 @@ A seat ended by `treectl close` left its kitty window open, and a seat whose hol
 ## The daemon still lists them
 
 * **The `dead` list.** `list`, `subscribe` to `sessions`, and every roster push carry `dead` beside `sessions`: `name`, `ref`, `role`, `identity`, `seat`, `started`, `ended`. Newest first, at most 12, started in the last 7 days, and only seats whose conversation the harness can resume. Absent means none.
-* **Leaving the list.** A reopen through the daemon stamps the record `reopened`. A later launch of the same conversation, such as `treectl resume`, counts as reopened too. A live seat with the same `name@ref` is never listed.
+* **Leaving the list.** A reopen through the daemon stamps the record `reopened` and keeps it beside the new one. A later launch of the same conversation, such as `treectl resume`, counts as reopened too. A live seat with the same `name@ref` is never listed.
 * **Dismissing.** `dismiss` with `target` as `name` or `name@ref` stamps the record `dismissed` and answers `dismissed {session}`, behind the `dismiss` feature and a typing connection like `reopen` (COI-4018). The seat stays off the list across a daemon restart. Its record stays, so `treectl resume` still resumes it and `--list` still shows it. A seat not on the list is an error.
-* **The client shows no list** (COI-4473): Kai never used it. The client still parses `dead`, and Reopen remains on the note that follows a close. `treectl resume` brings a dead seat back.
+* **The client shows no list** (COI-4473): Kai never used it. The client still parses `dead`, and Reopen stays on the note after a close. `treectl resume` brings a dead seat back.
+
+## Auto-reopen
+
+* **Which.** At start, after adopting holders and the dead sweep, each record marked `lost` in the last 10 minutes (`ATERM_AUTO_REOPEN_WINDOW`) and neither `reopened` nor `dismissed`. A close or reload writes an exit code and no `lost`, so a seat closed on purpose stays gone (COI-6291).
+* **How.** The `reopen` path: headless, same role and identity, `--resume`. At most 3 a minute (`ATERM_AUTO_REOPEN_PER_MINUTE`). A failed reopen is logged, left on the dead list, and not retried until the next start. A reopened seat starts a fresh turn.
+* **Off.** `ATERM_AUTO_REOPEN=0` in `daemon.env`.
 
 ## A restart keeps uncommitted work
 

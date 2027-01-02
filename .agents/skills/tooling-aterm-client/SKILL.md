@@ -59,14 +59,15 @@ than editing it by hand.
 * [colour-meaning.md](references/colour-meaning.md) - the one-meaning-per-colour rule, the terminal palette, and the busy-seat before and after.
 * [app-tests.md](references/app-tests.md) - whole-app tests in jsdom against the mock daemon.
 * [android-emulator.md](references/android-emulator.md) - `just aterm-android-emulator`: drive one live emulator running the real Treehouse app, its lock, and the debug APK.
-* [android-emulator-rig.md](references/android-emulator-rig.md) - starting and stopping the whole emulator rig, and the one-tap check for a choice card in the real app.
+* [android-emulator-rig.md](references/android-emulator-rig.md) - starting and stopping the emulator rig, and the one-tap choice card check.
 * [tap-trace.md](references/tap-trace.md) - the `?taptrace` flag: an on-device record of a tap or submit, no seat content.
 * [context-meter.md](references/context-meter.md) - the per-seat context-token count, where each harness's reading comes from, and Kai's freeze exception.
 * [architecture.md](references/architecture.md) - the host seam, envelopes, activity, the composer.
 * [discovery.md](references/discovery.md) - the `hosts` frame and how the host list merges the daemons it finds.
-* [feedback.md](references/feedback.md) - the Feedback sheet, and the `feedback` frames that keep its note and screenshots as a record for a frontend-eng seat.
+* [feedback.md](references/feedback.md) - the Feedback sheet, and the `feedback` frames that keep its note and screenshots.
 * [choices.md](references/choices.md) - native choice cards, `ask_choice` and `send_user_question`.
 * [seat-state.md](references/seat-state.md) - how long a seat has been in its state, and its last reply.
+* [program-status.md](references/program-status.md) - OSC 7501, the status a seat's program reports.
 * [transcript.md](references/transcript.md) - the `transcript` read: a seat's prompts, replies and tool steps, the frame, and peer messages.
 * [session-names.md](references/session-names.md) - session refs, name@ref, and why a close by stale name is refused.
 * [dead-seats.md](references/dead-seats.md) - dead seats, Reopen, and the window a close ends.
@@ -79,8 +80,8 @@ than editing it by hand.
 * [media.md](references/media.md) - the viewer for images, video and files a seat shares, the sequence, the file fallback, and trying it with no daemon that shares files.
 * [sizing.md](references/sizing.md) - sizing a PTY for clients of different sizes, the `size` frame, and `pty-size`.
 * [seat-limit.md](references/seat-limit.md) - a host's seat limit, role list and size mark.
-* [desktop.md](references/desktop.md) - the windowed Treehouse app for the Mac: its identity, what it does at launch, and the verbs that build and install it.
-* [android-opener.md](references/android-opener.md) - why a window does nothing for window.open, and how an artifact or link opens in the device's own browser.
+* [desktop.md](references/desktop.md) - the windowed Treehouse app for the Mac: identity, launch behavior, build and install verbs.
+* [android-opener.md](references/android-opener.md) - why window.open does nothing, and how an artifact or link opens in the device's browser.
 * [android-emulator-lane.md](references/android-emulator-lane.md) - the CI emulator lane: dispatch a ref and a step file, get named screenshots back, no rig lock.
 * [native-notify.md](references/native-notify.md) - the Mac and Android apps' system notification for a coordinator's notify, and what a tap does.
 * [android-speak.md](references/android-speak.md) - Android read-aloud, and [android-listen.md](references/android-listen.md) listening.

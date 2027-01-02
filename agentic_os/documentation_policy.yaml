@@ -84,7 +84,7 @@ repos:
     band: large
     excludes: # eval/<record>/ holds Sirens Deep evaluation records
     - eval/**
-    - agent/compose/person/** # agent-compose roster data, which agent-compose loads from exactly this path (COI-3215)
+    - agent/bundles/** # committed baked bundles the community agent loads from exactly this path (COI-4978)
   ssm-app:
     band: micro # one small Swift app
   steam-ops:

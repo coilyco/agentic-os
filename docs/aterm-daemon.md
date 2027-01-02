@@ -16,7 +16,7 @@
 
 **Closing a window leaves its session, and `treectl close` ends both.** It types the harness's exit at an idle prompt, then SIGTERM at 10s, SIGKILL 3s on. A queued message holds it until `redirect` or `drop` clears it.
 
-**A holder owns each session's terminal**, so a daemon crash leaves sessions running ([holders](aterm-bundles.md#daemon-internals-launch-holders-and-sentry)).
+**A holder owns each session's terminal**, so a daemon crash leaves sessions running ([holders](aterm-bundles.md#daemon-internals-launch-holders-and-sentry)). A start reopens seats lost in the last 10 minutes, 3 a minute, off with `ATERM_AUTO_REOPEN=0` ([rule](../.agents/skills/tooling-aterm-client/references/dead-seats.md#auto-reopen)).
 
 **The socket is `/tmp/aterm-<uid>/daemon.sock`**. `ATERM_DAEMON_SOCKET` overrides it, in a directory only the user enters, the sole local auth. `ATERM_DAEMON_EXEC` is a prefix reaching one in a container.
 
@@ -30,7 +30,7 @@
 
 **Keys never wait** ([how](../.agents/skills/tooling-aterm-client/references/kai-draft.md)). A message is `queued`, `held` (typing, card, unsent draft), `delivered` or `failed`.
 
-**A bracketed-paste program gets one paste, then Enter 300ms later**. codex and goose turn it on at their prompt, so **ready means paste is on**. claude and opencode drop a paste before it, so **ready means `Try "`, `Ask anything` or claude's drawn box**, else 20s on (claude: from paste on). **`delivered` means opencode took Enter and claude's transcript shows the message**. Unseen 90s is `failed`, and a mid-turn seat that took no Enter is [parked](../.agents/skills/tooling-aterm-client/references/parked.md).
+**A bracketed-paste program gets one paste, then Enter 300ms later.** What ready and `delivered` mean per harness, the 90s `failed` and a parked seat are in [message text](../.agents/skills/tooling-aterm-client/references/message-text.md#paste-and-ready).
 
 **A process inside a session cannot type into one.** It walks the connecting pid's parents. It may send, stamped, but type only into a session it spawned.
 

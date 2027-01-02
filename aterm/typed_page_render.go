@@ -22,6 +22,8 @@ func (p typedPage) render(title string) string {
 	b.WriteString("<p class=\"th-muted\">COILYCO</p>")
 	b.WriteString("<h1 class=\"th-heading th-heading--lg\">" + esc(title) + "</h1>")
 	p.Spec.writeSections(&b, 0)
+	// The wrapper takes no class, since a kit display rule would beat `hidden`.
+	b.WriteString("<div id=\"th-loading\" role=\"status\"><p class=\"th-muted\">Loading your saved answers.</p></div>")
 	b.WriteString("<form id=\"th-typed\" class=\"th-stack\" autocomplete=\"off\" novalidate>")
 	switch p.Kind {
 	case pageKindChecklist:

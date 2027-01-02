@@ -199,6 +199,9 @@ func (d *daemon) sweepImages() {
 	for _, s := range d.sessions {
 		keep[imageDirName(s)] = true
 	}
+	for _, s := range d.terminals {
+		keep[imageDirName(s)] = true
+	}
 	d.mu.Unlock()
 	for _, entry := range entries {
 		if !keep[entry.Name()] {

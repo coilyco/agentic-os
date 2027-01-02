@@ -6,18 +6,38 @@ import (
 	"os"
 	"slices"
 	"strings"
+	"time"
 )
 
-// notifyResult is what a notify answered: the id, and how many clients were offered it.
+// notifyResult is what a notify answered: the id, and what each leg did. Offered counts
+// attached clients, not display, and a daemon that predates the legs is unknown.
 type notifyResult struct {
-	ID        string `json:"id"`
-	Session   string `json:"session"`
-	Delivered int    `json:"delivered"`
+	ID      string     `json:"id"`
+	Session string     `json:"session"`
+	Offered int        `json:"offered"`
+	Broker  string     `json:"broker"`
+	Push    pushReport `json:"push"`
+}
+
+const legUnknown = "unknown"
+
+// notifyArgs is what a seat says in a notify. Deadline is RFC 3339, with NeedsYou.
+type notifyArgs struct {
+	Title, Body, Page, Link, Deadline string
+	NeedsYou, Quiet                   bool
 }
 
 // notifyKai is the one path the MCP tool uses. A refusal returns as an error, with the
 // daemon's reason in front, so the seat reads why it was refused.
-func notifyKai(title, body, page string) (notifyResult, error) {
+func notifyKai(args notifyArgs) (notifyResult, error) {
+	message := frame{Type: "notify", Title: args.Title, Body: args.Body, PageID: args.Page, Link: args.Link, NeedsYou: args.NeedsYou, Quiet: args.Quiet}
+	if args.Deadline != "" {
+		at, err := time.Parse(time.RFC3339, args.Deadline)
+		if err != nil {
+			return notifyResult{}, withExit(exitUsage, errors.New("deadline is an RFC 3339 time such as 2026-12-31T17:00:00Z"))
+		}
+		message.Deadline = &at
+	}
 	token := strings.TrimSpace(os.Getenv(sessionTokenEnv))
 	if token == "" {
 		return notifyResult{}, withExit(exitUsage, fmt.Errorf("notify speaks for a session treehouse launched, "+
@@ -32,12 +52,21 @@ func notifyKai(title, body, page string) (notifyResult, error) {
 		return notifyResult{}, errors.New("the running treehouse daemon predates notify. " +
 			"It restarts on the upgraded binary after five idle minutes")
 	}
-	reply, err := c.request(frame{Type: "notify", Token: token, Title: title, Body: body, PageID: page})
+	message.Token = token
+	reply, err := c.request(message)
 	if err != nil {
 		if reply.Reason != "" {
 			return notifyResult{}, withExit(reply.Code, fmt.Errorf("%s: %w", reply.Reason, err))
 		}
 		return notifyResult{}, err
 	}
-	return notifyResult{ID: reply.NotifyID, Session: reply.Session, Delivered: reply.Delivered}, nil
+	result := notifyResult{ID: reply.NotifyID, Session: reply.Session, Offered: reply.Delivered,
+		Broker: legUnknown, Push: pushReport{State: legUnknown}}
+	if reply.Broker != "" {
+		result.Broker = reply.Broker
+	}
+	if reply.PushLeg != nil {
+		result.Push = *reply.PushLeg
+	}
+	return result, nil
 }

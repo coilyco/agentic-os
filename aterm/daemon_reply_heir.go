@@ -12,11 +12,12 @@ import (
 // host has no seat up to take it.
 const meshPageDirector = "mesh_page_director"
 
-// replyOpen bounds the wait for a seat opened for a reply.
-var replyOpen = launchWait
+// replyOpenWait bounds the wait for a seat opened for a reply. It is a field, not a
+// package variable, so a test sets its own daemon's and no leftover goroutine races it.
+func (d *daemon) replyOpenWait() time.Duration { return cmp.Or(d.replyOpen, launchWait) }
 
 // replyRelayed bounds a reply relayed to its publisher, which may be opening a seat.
-func replyRelayed() time.Duration { return replyOpen + 30*time.Second }
+func (d *daemon) replyRelayed() time.Duration { return d.replyOpenWait() + 30*time.Second }
 
 var errSeatClosed = errors.New("the seat has closed")
 
@@ -59,7 +60,7 @@ func (d *daemon) handOn(entry publishedPage, body string, mayOpen bool) (frame, 
 
 // typeReply queues line for seat and waits a moment for the prompt to take it.
 func (d *daemon) typeReply(seat *ptySession, entry publishedPage, line, body string, mayOpen bool) (frame, error) {
-	pending := d.ownerPending(seat.name, line, body)
+	pending := d.pageSend("the owner", seat.name, line, body)
 	seat.enqueue(pending)
 	select {
 	case <-pending.done:
@@ -96,17 +97,6 @@ func (d *daemon) watchReply(seat *ptySession, pending *pendingSend, entry publis
 	}
 }
 
-// ownerPending is the owner's stamped words, waiting for target.
-func (d *daemon) ownerPending(target, line, body string) *pendingSend {
-	pending := &pendingSend{
-		msg:  peerMessage{ID: randomID(6), From: "the owner", Target: target, Accepted: time.Now().UTC()},
-		text: line,
-		done: make(chan struct{}), d: d,
-	}
-	pending.shown, pending.cut = bodyHead(body)
-	return pending
-}
-
 // openForReply opens a seat of the publisher's role and answers once it holds the reply.
 func (d *daemon) openForReply(entry publishedPage, line, body string) (frame, error) {
 	role := cmp.Or(entry.Role, directorRole)
@@ -116,9 +106,10 @@ func (d *daemon) openForReply(entry publishedPage, line, body string) (frame, er
 	if err := d.seatRoom(role); err != nil {
 		return fail(err)
 	}
-	pending := d.ownerPending(role, line, body)
-	d.launchFor(pending, role, "", false)
-	deadline := time.After(replyOpen)
+	pending := d.pageSend("the owner", role, line, body)
+	d.launchFor(pending, role, "", "", false)
+	wait := d.replyOpenWait()
+	deadline := time.After(wait)
 	for pending.snapshot().State == "launching" {
 		select {
 		case <-pending.done:
@@ -127,7 +118,7 @@ func (d *daemon) openForReply(entry publishedPage, line, body string) (frame, er
 			// Taken back, so no later seat gets words the owner was told were not sent.
 			if d.dropOrphan(pending) {
 				pending.setState("failed", "no seat opened in time")
-				return fail(fmt.Errorf("none opened within %s", replyOpen))
+				return fail(fmt.Errorf("none opened within %s", wait))
 			}
 		}
 	}

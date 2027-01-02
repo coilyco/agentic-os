@@ -37,7 +37,6 @@ def test_base_settings_disable_memory_and_chrome_without_losing_local_denies() -
         "tui",
         "deniedMcpServers",
         "enabledPlugins",
-        "permissions.deny",
         "permissions.allow",
         "autoMode.allow",
         "hooks.PreToolUse",
@@ -86,7 +85,6 @@ def test_permission_rules_append_without_touching_sibling_permission_keys() -> N
     assert permissions["defaultMode"] == "auto"
     assert permissions["deny"][0] == "Bash(rm -rf /*)"
     assert permissions["deny"][1:] == MODULE.BASE_DENIED_PERMISSIONS
-    assert "Edit(**/.claude/projects/**/memory/**)" in permissions["deny"]
 
 
 def test_an_old_lockdown_stops_blocking_the_pr_lane_and_ssh() -> None:
@@ -121,7 +119,6 @@ def test_permission_rules_are_created_when_the_key_is_absent() -> None:
 
     assert settings["permissions"]["deny"] == MODULE.BASE_DENIED_PERMISSIONS
     assert settings["permissions"]["allow"] == MODULE.BASE_ALLOWED_PERMISSIONS
-    assert "permissions.deny" in changed
     assert "permissions.allow" in changed
     assert MODULE.merge_base_settings(settings) == []
 
@@ -141,7 +138,7 @@ def test_retired_permission_rules_are_pruned_from_an_already_converged_host() ->
 
     deny = settings["permissions"]["deny"]
     assert "Write(**/.claude/projects/**/memory/**)" not in deny
-    assert "Edit(**/.claude/projects/**/memory/**)" in deny
+    assert "Edit(**/.claude/projects/**/memory/**)" not in deny
     assert "Bash(rm -rf /*)" in deny
     assert "permissions.deny" in changed
     assert MODULE.merge_base_settings(settings) == []

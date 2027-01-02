@@ -2,8 +2,8 @@
   import UtcText from "./UtcText.svelte";
   import Icon from "./Icon.svelte";
   import { tip } from "../lib/tip";
-  import { onMount } from "svelte";
-  import { app, layout, openByPerson, openPage, openSeat, waitingSeats } from "../lib/app.svelte";
+  import { onMount, untrack } from "svelte";
+  import { app, layout, openByPerson, openNotifications, openPage, openSeat, waitingSeats } from "../lib/app.svelte";
   import { detectCue, SETTLE_MS } from "../lib/attention";
   import { SWIPE_PX, TOAST_MS, toastFor, type Toast } from "../lib/toast";
 
@@ -74,6 +74,17 @@
     }
   });
 
+  // A coordinator's notify that no system notice showed. It is not a waiting seat, so it skips the cue.
+  $effect(() => {
+    const note = app.noticeToast;
+    if (!note) return;
+    untrack(() => {
+      app.noticeToast = null;
+      toast = { sessionId: note.session, count: 1, text: `${note.title}: ${note.body}`, noteId: note.id, ...(note.page ? { pageId: note.page } : {}) };
+      arm();
+    });
+  });
+
   // The seat on screen needs no toast: opening it by any route ends the toast.
   $effect(() => {
     if (toast && openSeat() === toast.sessionId) hide();
@@ -83,8 +94,11 @@
     // Read before hiding: hiding empties the toast.
     const id = toast?.sessionId;
     const pageId = toast?.pageId;
+    const noteId = toast?.noteId;
     if (!id) return;
     hide();
+    // A ping opens its row, never a bare seat (COI-6416).
+    if (noteId) return openNotifications(noteId);
     // A page is what Kai came for, so a tap opens it, not the seat that left it.
     if (pageId) openPage(pageId);
     else openByPerson(id);
@@ -121,7 +135,7 @@
 
 <!-- Present from the first frame, since a status inserted with its text is not always announced. -->
 <div class="region" role="status" aria-live="polite" data-reading={layout.reading}>
-  {#if toast && touch}
+  {#if toast}
     <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
     <!-- The swipe is a pointer gesture only, and Dismiss is its keyboard and screen reader route. -->
     <div

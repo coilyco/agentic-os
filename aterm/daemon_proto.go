@@ -203,6 +203,9 @@ type frame struct {
 	Launch bool   `json:"launch,omitempty"`
 	// New opens a fresh instance of the role even when one is live.
 	New bool `json:"new,omitempty"`
+	// Effort is the level a launching send opens its seat at, or the level an effort
+	// frame sets on a live one. Empty on a send is the role's own. See effort.go.
+	Effort string `json:"effort,omitempty"`
 	// compose: SendID is the client's id for one send, repeated by a retry. Paths are
 	// uploaded images, Duplicate says the send was already held. See references/compose.md.
 	SendID string `json:"send_id,omitempty"`
@@ -311,9 +314,11 @@ type frame struct {
 	Picks []int       `json:"picks,omitempty"`
 	// Menu is a seat's select menu on the menus channel, MenuID its id for one session,
 	// and Note the note that goes with a previewed pick (COI-5892).
-	Menu   *menu         `json:"menu,omitempty"`
-	MenuID string        `json:"menu_id,omitempty"`
-	Note   string        `json:"note,omitempty"`
+	Menu   *menu  `json:"menu,omitempty"`
+	MenuID string `json:"menu_id,omitempty"`
+	Note   string `json:"note,omitempty"`
+	// Chart is what chart_show asks a view of, and chart_shown answers with its ViewID.
+	Chart  *chartSpec    `json:"chart,omitempty"`
 	Text   string        `json:"text,omitempty"`
 	State  string        `json:"state,omitempty"`
 	Answer *choiceAnswer `json:"answer,omitempty"`
@@ -384,6 +389,18 @@ type frame struct {
 	// Notify is a `notify` event for clients, and NotifyID the id a `notified` reply names.
 	Notify   *notifyEvent `json:"notify,omitempty"`
 	NotifyID string       `json:"notify_id,omitempty"`
+	// Unseen is every notice a person has not opened, answering a notice_seen.
+	Unseen []notifyEvent `json:"unseen,omitempty"`
+	// NeedsYou and Link ride a notify, and Deadline (above) with them. Pings and SeenIDs
+	// answer a notify_log. See daemon_notify_log.go.
+	NeedsYou bool           `json:"needs_you,omitempty"`
+	Quiet    bool           `json:"quiet,omitempty"`
+	Link     string         `json:"link,omitempty"`
+	Pings    *[]notifyEvent `json:"pings,omitempty"`
+	SeenIDs  *[]string      `json:"seen,omitempty"`
+	// Broker and PushLeg are the other two legs of a `notified` reply. See pushReport.
+	Broker  string      `json:"broker,omitempty"`
+	PushLeg *pushReport `json:"push_leg,omitempty"`
 	// Notes is the whole set of notes a `notes` frame carries, newest first, and NoteID the
 	// note a `noted` reply or a `note_dismiss` names. See daemon_notes.go.
 	Notes  *[]noteRecord `json:"notes,omitempty"`
@@ -479,7 +496,7 @@ type sessionView struct {
 	// how a message is typed into it.
 	Paste   bool `json:"bracketed_paste"`
 	Ready   bool `json:"ready"`
-	Drafted bool `json:"kai_drafting"`
+	Drafted bool `json:"operator_drafting"`
 	Pending int  `json:"pending"`
 	// PendingFrom names who sent the queued messages, once each, oldest first.
 	PendingFrom []string `json:"pending_from,omitempty"`
@@ -528,6 +545,9 @@ type sessionView struct {
 	// both absent when unread. See references/seat-state.md.
 	Notices []noticeView `json:"notices,omitempty"`
 	Harness *harnessView `json:"harness,omitempty"`
+	// Reported is what the seat's program said it is doing over OSC 7501, absent until it
+	// does. State above already reads it. See references/seat-state.md.
+	Reported *reportedView `json:"reported,omitempty"`
 	// Timers are the seat's pending daemon timers, soonest first (COI-4886).
 	Timers []timerView `json:"timers,omitempty"`
 }
@@ -629,6 +649,10 @@ const (
 	originHeadless = "headless"
 )
 
+// launchGateFeature is how a client knows the daemon answers a launch_check frame, the
+// cross-role launch decision (COI-6487).
+const launchGateFeature = "launch-gate"
+
 // originFeature is how a client knows a view may carry `origin`.
 const originFeature = "origin"
 
@@ -651,6 +675,10 @@ const statusFeature = "status"
 
 // clearFeature is how a client knows the daemon answers a clear frame.
 const clearFeature = "clear"
+
+// effortFeature is how a client knows the daemon answers an effort frame and reads
+// Effort on a send. A daemon without it would open the seat at the role's own level.
+const effortFeature = "effort"
 
 // claimFeature is how a client knows the daemon grants pool names atomically. A
 // client facing one without it picks from a list, which two launches at once can race.

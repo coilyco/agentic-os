@@ -5,5 +5,5 @@ claude
 --name
 Beetle-Ox-ab12
 --settings
-<HOME>/.aos/mcp/eng-platform-0919ae3ff4f2-settings.json
+<HOME>/.aos/mcp/eng-platform-b4c65c821411-settings.json
 --disallowedTools=One,mcp__two

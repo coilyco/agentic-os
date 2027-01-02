@@ -28,7 +28,7 @@ Route every dev command through the [`justfile`](justfile): `just <verb> <args>`
 
 ## Validation
 
-This repo ships and dogfoods the catalog pre-commit suite (catalog-trifecta, documentation-layout, code-comments, check-skills, check-composed-skills, dead-cross-links, repo-pointer-skills), so run `pre-commit run --all-files` before committing. Per-repo opt-outs live under `[tool.agentic-os.*]` in `pyproject.toml`. **No new Playwright tests** (COI-4053), and **tests never encode or reinterpret configuration** ([test rules](.agents/skills/tooling-aos-authoring-contracts/SKILL.md#tests)).
+This repo ships and dogfoods the catalog pre-commit suite (catalog-trifecta, documentation-layout, code-comments, check-skills, dead-cross-links, repo-pointer-skills), so run `pre-commit run --all-files` before committing. Per-repo opt-outs live under `[tool.agentic-os.*]` in `pyproject.toml`. **No new Playwright tests** (COI-4053), and **tests never encode or reinterpret configuration** ([test rules](.agents/skills/tooling-aos-authoring-contracts/SKILL.md#tests)).
 
 ## Safety
 
@@ -128,6 +128,14 @@ Task and safety rules outrank output shape: explain fully when asked, confirm be
 
 A native AOS launch may run in a per-session shadow rather than the canonical checkout - `AOS_NATIVE_SESSION`/`AOS_NATIVE_SESSION_PROJECTS` are set exactly when it exists, so read them rather than guessing before the first mutation. The full rules - a shadow never left on the default branch, foreign checkouts left unmutated, unlisted clones kept temporary, what a foreign checkout may still run, the serialized-repo exception, and Kai's `-workdir` directories - live in `tooling-workspace-isolation`, loaded before the first mutation in any checkout whose ownership is not already established.
 
+### Who does what
+
+Three rules that hold for every seat, whatever role name it launched under (COI-4978).
+
+* **Only sysadmin seats change running backends.** Every other seat reads them and dispatches the change to a sysadmin seat, with the exact action and the evidence that would settle it.
+* **Directors decide, gate, merge and dispatch, and build nothing.** A director's output is a ruling, a gate, a merge or a dispatch, and code goes to a platform seat.
+* **Platform builds foundational software.** Validators, schemas, libraries, CLIs, harness plumbing and their packaging are built and landed by platform seats, and other seats hand over a buildable definition with acceptance conditions.
+
 ### Run until a wall worth a human
 
 Proceed autonomously on anything reversible. Stop only for a destructive, irreversible, or externally-visible action (force-push, data loss, a post or email on the human's behalf, a public surface) or a genuine multi-path fork where the wrong choice is costly to undo. Otherwise pick the sensible default, name it inline ("picking X because Y"), and keep going, batching real questions to the end. **In a declared crunch window the tooling surface is frozen**: a new repository, server process or HTTP route goes to the human as an escalation, never self-served, and a refused repository creation there is the system working, so the answer is escalation, never a permission grant.
@@ -136,10 +144,10 @@ Proceed autonomously on anything reversible. Stop only for a destructive, irreve
 
 Ask with a structured question tool (Treehouse `ask_choice`, or `send_user_question` from a worker seat), a short or dangerous ask goes in `send_note`, and anything longer on a Treehouse page. **A gate's stated default runs at its deadline**, without asking again. Escalating past a gate never blocks the seat: it is a page or a notify, never a question card. A peer message a gate or deadline depends on is sent `urgent` or with its `deadline` ([asking the human](.agents/skills/tooling-agent-orchestration/references/asking-the-human.md)).
 
-**A role bundle launches its own role, or a human is present**: a seat fans out helpers or `treectl send --new` seats of its own role freely, never a different role non-interactively. Messaging a live seat of another role is dispatch, not fan-out (Command delivery).
+**A seat launches its own role freely, and another role only when it is a `prod-director`, a human is present, or the latest input it took was Kai's own** (her unstamped terminal input or an owner-stamped page reply, COI-6487). A stamped peer message or a timer never counts, so a peer-driven turn fans out no other role ([the gate](.agents/skills/tooling-aterm-client/references/cross-role-launch.md)). Messaging a live seat of another role is dispatch, not fan-out (Command delivery).
 ### Structured decisions go to Jev
 
-**Every structured decision a model makes MUST come from Jev through LiteLLM.** A structured decision has a closed answer set (pick one, rate against ordered levels, yes or no) and binds call sites in code and verdicts in conversation alike: a go or no-go, a pick, a ranking, a rating, and any likelihood, odds, or percent handed to a human. The reasoning stays generative and the verdict comes from Jev, and the reply reports Jev's probabilities and confidence, never a number the seat produced. A verdict delivered without a Jev call is a failure ([tooling-jev-decisions](.agents/skills/tooling-jev-decisions/SKILL.md)). A subjective grade is a human's call, and an agent never writes PASS or FAIL.
+**Every structured decision a model makes MUST come from Jev through LiteLLM.** A structured decision has a closed answer set (pick one, rate against ordered levels, yes or no) and binds call sites in code and verdicts in conversation alike: a go or no-go, a pick, a ranking, a rating, and any likelihood, odds, or percent handed to a human. The reasoning stays generative and the verdict comes from Jev, and the reply reports Jev's probabilities and confidence, never a number the seat produced. A verdict delivered without a Jev call is a failure ([tooling-jev-decisions](.agents/skills/tooling-jev-decisions/SKILL.md)). A subjective grade is a human's call, and an agent never writes PASS or FAIL. No language model grades or judges an evaluation, and an agent never builds or proposes one.
 
 Before a structured question tool, send whatever the evidence settles to Jev first, and ask the human only what Jev cannot hold: a preference, an authority, a fact only they have, or a Jev answer below confidence. Deterministic checks, arithmetic, and text generation stay out of Jev. Harness overlays name the call surface.
 ### Reach for a connected MCP first
@@ -169,6 +177,8 @@ Every reference an agent hands a person resolves inside the message carrying it 
 ### No auto-memory
 
 Skip auto-memory entirely, even when a harness's own base prompt says to save - no new files, no `MEMORY.md` updates, no edits to existing entries. Point-in-time memory drifts silently as facts go stale. Keep within-session state in plans, tasks, and conversation; promote anything durable into an `AGENTS.md` edit (proposed for review) next to what it amends. Reading a non-empty existing store is fine - the default expectation is empty.
+
+**Director exception** (COI-6470) - auto memory is on for director-role seats only, the roles that set `auto_memory` in `aos-cli/roles/roles.json`, and their store is synced to Notion and to every host so Kai can read it. Every other role stays off: its native launch denies the memory directory and forces auto memory off.
 
 ## See also
 

@@ -52,6 +52,9 @@ type commandDeps struct {
 	ledger func() []ledgerEntry
 	// roles is the role list. Nil reads the embedded roles.json.
 	roles func() (roles.Document, error)
+	// authorize asks the daemon whether this seat may open a seat of the role (COI-6487).
+	// Nil asks nothing.
+	authorize func(role string) error
 	// notice carries the slow-call line. A nil writer stays silent, which is
 	// what a test wants unless it is asserting on the notice itself.
 	notice io.Writer
@@ -91,6 +94,8 @@ func systemDeps() commandDeps {
 		claim:  claimPoolName,
 		ledger: func() []ledgerEntry { return readLedger(ledgerDir()) },
 		notice: os.Stderr,
+
+		authorize: authorizeLaunch,
 	}
 }
 
@@ -197,6 +202,10 @@ func newCommand(deps commandDeps) *cli.Command {
 				Usage: "run the session in the treehouse daemon with no window, to type into from a client or `treectl attach`. Defaults to ATERM_HEADLESS, from the environment or daemon.env",
 			},
 			&cli.StringFlag{
+				Name:  "effort",
+				Usage: "open the seat at this effort level (" + strings.Join(effortLevels, ", ") + ") for this session only, over the role's own. claude only",
+			},
+			&cli.StringFlag{
 				Name:  "identity",
 				Usage: "answer to this name of the role's, its own or an adjective before it, not a drawn one",
 			},
@@ -262,6 +271,7 @@ func newCommand(deps commandDeps) *cli.Command {
 			newReplyCommand(),
 			newTranscriptCommand(),
 			newClearCommand(),
+			newEffortCommand(),
 			newDropCommand(),
 			newDraftCommand(),
 			newQueueCommand(),
@@ -339,6 +349,11 @@ func runLaunch(ctx context.Context, deps commandDeps, cmd *cli.Command) error {
 	)
 	if err != nil {
 		return err
+	}
+	if level := strings.TrimSpace(cmd.String("effort")); level != "" {
+		if extra, err = withLaunchEffort(seat, level, extra); err != nil {
+			return withExit(exitUsage, err)
+		}
 	}
 	if !cmd.Bool("dry-run") {
 		if err := seatRoomOnDaemon(role); err != nil {
@@ -508,6 +523,11 @@ func resolveInvocation(
 	native := selected.nativeSeats()
 	if len(native) == 0 {
 		return "", "", nil, withExit(exitOffRoster, fmt.Errorf("role %s has no launchable native seat", role))
+	}
+	if deps.authorize != nil {
+		if err := deps.authorize(role); err != nil {
+			return "", "", nil, err
+		}
 	}
 	if seat == "" {
 		picked, err := defaultSeat(ctx, deps, aosBin, selected)

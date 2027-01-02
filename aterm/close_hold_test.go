@@ -26,7 +26,7 @@ func typeInto(t *testing.T, tc *testClient, session, text string) {
 
 func draftedEventually(t *testing.T, tc *testClient, session string, want bool) {
 	t.Helper()
-	waitFor(t, "kai_drafting to settle", 5*time.Second, func() bool {
+	waitFor(t, "operator_drafting to settle", 5*time.Second, func() bool {
 		reply, _ := tc.c.request(frame{Type: "list"})
 		for _, view := range reply.Sessions {
 			if view.Name == session {

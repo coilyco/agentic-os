@@ -16,7 +16,7 @@
 
 ## What is stored, and what is refused
 
-* **Keys** are `c.<id>` for a checklist item, `d.<id>` for a decision and `f.<id>` for a field, written as each answer is given, so a half-finished page survives a reload. Then `submitted`.
+* **Keys** are `c.<id>` for a checklist item, `d.<id>` for a decision and `f.<id>` for a field, written as each answer is given, so a half-finished page survives a reload. On open the page holds every control and Submit until it has read the saved answers back, says "Loading your saved answers", and asks again while the host is slow, so a tick never saves over an answer it was not shown. Then `submitted`.
 * **`bad_value`** - an id the page does not hold, a value that does not fit its item or field, or a `submitted` while a required field is empty. A required `bool` must be ticked.
 * **`bad_key`** - a key outside the page's own prefix, and `receipt`, which only the daemon writes.
 * **`by: default`** is the daemon's to write. A note added to a defaulted decision keeps it, and changing the choice makes it `person`.\n* The same checks bind `write_page_store`. A `null` deletes a key and always passes.

@@ -89,10 +89,10 @@ The live-infrastructure CLI denies (`gcloud`, `kubectl`, `helm`, `terraform`,
 `gsutil`, `mongosh`, `mongo`) are **retired**, Kai's call 2026-09-14: a deny
 matched the command string, missing `just <verb>` while blocking the direct call. A per-role deny on bare `kubectl` and `helm` went the same way. COI-2006 binds the credential instead: a role that does not own `modify-live-backend` gets a read-only `KUBECONFIG` (`aos-cli/claude_ui_kube.go`), so the old lockdown's `kubectl:*` is retired with them. So are bare `gh:*` and `ssh:*` (COI-4774): a deny holds in bypass mode, and they stopped a seat host opening its own pull request.
 
-* **Harness memory directory** - `Edit` against
-  `**/.claude/projects/**/memory/**`, one rule that binds Write, Edit,
-  MultiEdit, and NotebookEdit. `autoMemoryEnabled: false` stops the harness
-  writing memory files, and the deny stops an agent authoring one by hand.
+* **Harness memory directory** - per role (COI-6470), not host-global. The
+  native launch denies `Edit(**/.claude/projects/**/memory/**)` for a claude
+  role whose `auto_memory` is false and sets its auto memory by env var. The
+  base keeps `autoMemoryEnabled: false`. See [aterm-roles.md](aterm-roles.md).
 
 `BASE_ALLOWED_PERMISSIONS` carries three ssh host rules, the first two Kai's call 2026-09-20 and `kai@kai-server` added under COI-2723, that each miss a flagged `ssh -o ...`: `teable:coilyco-flight-deck/agentic-os#7992`. A `sudo -n` on kserv matches its sudoers entry by absolute path and exact arguments, so `autoMode.allow` names those forms.
 Its `aosguard` rules (COI-2659, COI-2662) are exact `describe` for `aws`, then `*`, `ops *`, `update *`, and `ops <area> *` per area in `aosguard ops --help`.

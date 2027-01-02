@@ -1071,7 +1071,8 @@ func TestAnAskReachesTheBrokerWithoutItsQuestion(t *testing.T) {
 	}
 }
 
-func TestWaitingSeatsBecomeBrokerEventsOnTheTrackersTerms(t *testing.T) {
+// COI-6371: a finished turn is progress, so the broker is never told of it.
+func TestAFinishedTurnIsNotABrokerEvent(t *testing.T) {
 	notifyRoster(t, "scientist")
 	var mu sync.Mutex
 	state := stateBusy
@@ -1091,11 +1092,8 @@ func TestWaitingSeatsBecomeBrokerEventsOnTheTrackersTerms(t *testing.T) {
 	mu.Unlock()
 	select {
 	case m := <-events:
-		if m.Kind != "done" || m.SessionName != "scientist-evie" || m.Role != "scientist" || m.Identity != "Evie" {
-			t.Fatalf("a finished turn is a done event: %+v", m)
-		}
-	case <-time.After(5 * time.Second):
-		t.Fatal("no event for a seat that finished")
+		t.Fatalf("a finished turn is not an event: %+v", m)
+	case <-time.After(500 * time.Millisecond):
 	}
 }
 

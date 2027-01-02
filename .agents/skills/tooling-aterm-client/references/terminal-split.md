@@ -21,7 +21,7 @@ The worst state is checked first (`paneState`). Each has words in `paneText`.
 
 ## The frame
 
-Terminals arrive in the `sessions` frame's own `terminals` list, never in `sessions`. With `terminal-label` in the welcome, spawn sends the seat as `label` and `applyList` reads it back, so any device finds the shell. Without it the client keeps terminal id to seat in `aterm.terminal-seats.v1` from the `spawned` reply, and a second device sees the shells without that association. A remote device is refused with `remote_terminal` until COI-2488.
+Terminals arrive in the `sessions` frame's own `terminals` list, never in `sessions`. With `terminal-label` in the welcome, spawn sends the seat as `label` and `applyList` reads it back, so any device finds the shell. Without it the client keeps terminal id to seat in `aterm.terminal-seats.v1` from the `spawned` reply, and a second device sees the shells without that association. A remote device is refused with `remote_terminal` unless a user-verified passkey assertion finished on its connection within 5 minutes (COI-6224, [resume](resume.md)). The refused pane then offers Unlock with passkey, which asserts and asks again (COI-6219). The Android app page is `https://tauri.localhost`, so it cannot assert and keeps Try again.
 
 ## Split and keyboard
 
@@ -29,7 +29,7 @@ The split handle is a window splitter. Drag, Left and Right (Shift for larger st
 
 ## Mock host modes
 
-`?terminals=` picks one: `ok`, `early` (reply before the list), `off` (no channel), `refuse`, `silent` (never answers), `mute` (no first list), `locked` (typing refused). They script COI-2498's frame, with the list ahead of the `spawned` reply and the exit.
+`?terminals=` picks one: `ok`, `early` (reply before the list), `off` (no channel), `refuse`, `remote` (the daemon's `remote_terminal` refusal, which every phone gets), `silent` (never answers), `mute` (no first list), `locked` (typing refused). They script COI-2498's frame, with the list ahead of the `spawned` reply and the exit.
 
 ## One button, one sidebar (COI-4088)
 
@@ -58,6 +58,15 @@ Kai, 2026-11-28: "I dont see an option to close the sidebar browser." Beside the
 * **Escape** - closes the panel beside the seat as it puts the sheet away, from the settings, the tabs and the Views and Files tabs. The shell and a driven page keep Escape (`escapeAnswered` in `sheet.ts`).
 * **Kept per seat** - `aterm.side-open.v2` holds each seat's choice, the newest 100. A seat with none falls back to the device-wide `aterm.side-open.v1`. A sheet starts put away on every load, as before.
 * **Close page** - on a host whose welcome lists `browser-close`, the Browser tab's bar offers Close page. It sends `browser_close` with the seat, and the host ends that page and answers `browser_state` `none`, which reads "You closed the page." A page the seat is driving asks first, with focus on Keep it so a second Enter ends nothing. A page this screen holds closes at once. The daemon half is COI-3828 ([browser.md](browser.md)), and the mock's `browserClose` option models it.
+
+## A file dropped on the shell (COI-6292)
+
+Dropping a file on a live shell uploads it to the host the shell runs on, with the [`file_upload`](file-upload.md) frames, then types its path single-quoted at the cursor in one `input`. It never sends Enter, so the line is read before it runs. Several files go on one line. Source: `src/lib/terminal-drop.ts`, `TerminalPane.svelte`.
+
+* **Where it lands** - the connection that holds the shell is the one that uploads, so a shell on a linked host gets a path valid on that host. The file stays in that terminal's `images/` directory until the shell ends.
+* **The cue** - a dashed outline while a file is over the pane. The pane takes the drop, so the composer attaches nothing.
+* **Refusals** - the host's reason shows under the shell, and nothing is typed. A read-only browser says it can only watch. A path with a control byte is not typed.
+* **Checked by** `src/journeys/terminal-drop.dom.test.ts`, and the daemon half in `aterm/daemon_terminal_upload_test.go`.
 
 ## Left-sidebar terminal
 

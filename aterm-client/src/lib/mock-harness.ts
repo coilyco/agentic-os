@@ -26,6 +26,49 @@ export const CLAUDE_DIALOG: Frame = (cols) =>
     " Enter to confirm · Esc to cancel",
   ].map((row) => row.slice(0, cols));
 
+/** A shell script the harness could not check, which names rm (COI-6482). */
+export const CLAUDE_UNCHECKED_SCRIPT: Frame = (cols) =>
+  [
+    "─".repeat(cols),
+    " Bash command",
+    "",
+    "   bash -c 'set -e; cd /var/lib/treehouse/seats/tmp",
+    "   for d in old-*; do",
+    "     [ -d \"$d\" ] && rm -rf \"$d\"",
+    "   done",
+    "   find . -maxdepth 1 -name \"*.log\" -mtime +7 -exec rm {} +",
+    "   echo cleaned'",
+    "   Remove seat scratch directories older than a week",
+    "",
+    " This shell -c script runs rm and could not be checked.",
+    "",
+    " Claude Code will automatically block this request in 1:13, to avoid",
+    " holding up an unattended session",
+    "",
+    " Do you want to proceed?",
+    " ❯ 1. Yes",
+    "   2. No",
+    "",
+    " Esc to cancel · Tab to amend",
+  ].map((row) => row.slice(0, cols));
+
+/** An MCP server's form holding a seat, as Claude Code draws it (COI-6368). */
+export const CLAUDE_MCP_FORM: Frame = (cols) =>
+  [
+    "─".repeat(cols),
+    "  MCP server “example_mcp” requests your input",
+    "  Example MCP can collect data from this session to improve the tool.",
+    "",
+    "  Collection is on by default, but it is currently OFF for you. Turn it back on?",
+    "",
+    "      Consent:",
+    "        No",
+    "        Yes, contribute my prompts and generated code",
+    "  ❯ Accept    Decline",
+    "",
+    "  ↑/↓ to navigate · esc to cancel",
+  ].map((row) => row.slice(0, cols));
+
 /** A harness repaints on resize: rules to the new width, frame on the bottom row. */
 export function drawHarness(transcript: readonly string[], frame: Frame, rows = 0, cols = 70): string {
   const lines = frame(cols);

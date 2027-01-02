@@ -199,6 +199,9 @@ func runHold(socket string, in io.Reader, out io.Writer) error {
 		command.Env = seat.env(command.Env)
 		command.SysProcAttr = seat.attr(nil)
 	}
+	if err := raiseSeatOOMScore(runtime.GOOS, os.Getenv(seatOOMScoreEnv), ownOOMScorePath); err != nil {
+		fmt.Fprintf(os.Stderr, "treehouse: %v, so the seat starts at the daemon's score\n", err)
+	}
 	size := &pty.Winsize{Rows: uint16(clampSize(spec.Rows, 24)), Cols: uint16(clampSize(spec.Cols, 80))}
 	ptmx, err := pty.StartWithSize(command, size)
 	if err != nil {

@@ -25,12 +25,24 @@
 
 Every request to a connector is charged against its limit, so the daemon asks as rarely as it can (COI-4871).
 
-* **One call per issue** - however many clients ask. The 1000 most recently asked issues are held.
+* **One ask per issue, and one call for the issues asked together** - however many clients ask. Refs due a call within 25 ms share one `RetrieveEntities`, 20 at most, since a gateway such as mcp-beaver meters calls and not refs (COI-6364). A call refused as a whole is asked again one ref at a time, as is a moved issue the counts cannot tell from a missing one. The 1000 most recently asked issues are held.
 * **Stale while revalidate** - an answer is fresh for 10 minutes. After that it is still given at once, and asked for again behind the reply. Past 24 hours it is not shown.
 * **A failed ref** - waits 30 s, doubling to 15 minutes. A good answer already held stays.
 * **A rate limit, or a connector that will not open** - pauses every call to that source. After a 429 that is its `Retry-After`, **capped at 5 minutes**, since Linear asks for an hour while its budget refills all along (COI-4892). Then **one** call probes, and each further refusal doubles the pause up to 15 minutes. The log names each probe's outcome.
 * **Across a restart** - `links-cache.json` beside the daemon's pins (mode `0600`, it holds titles and assignees) restores answers and any pause. A changed source config drops its entries.
 * **Measuring it** - the daemon log says, at most every 10 minutes, how many refs were asked, how many calls went out, and how many were turned away for volume.
+
+## In a page
+
+**A bare ref in a seat's page is drawn as a link to its record with the title and status beside it** (COI-6369), with no change to the author's HTML. Code: `aterm-client/src/lib/page-refs.ts` and `PageRefs.svelte`.
+
+* **Render time, not publish time.** A status moves, so one baked in at publish is wrong an hour later. A published page can also become a public link, and a rewrite at publish would put a private record's title in a file anyone with the link reads. The client never frames a public link, so nothing hydrates there. The page has no network, so it asks its parent, as it does for a link click.
+* **The frame** - a script in `pageDocument()` and in the pages server's nginx (treehouse-servers `pages/nginx`, a copy, so change both) finds words shaped like a ref (`ABC-123`) in text nodes, skipping `a`, `code`, `pre`, `script`, `style`, `textarea` and a word that sits inside an address. It posts `{treehouse: "refs", refs}` once per word, 100 at most, and sweeps again for what the page's own scripts write later.
+* **The client** - `PageRefs.svelte` takes the post only from that frame's window, keeps the words that `welcome.link_patterns` read whole, and sends them through `link_resolve` in batches of 20. The patterns stay the one authority on what a ref is.
+* **The answer** - `{treehouse: "refs-resolved", links: [{ref, url, title, status?}]}`, only for state `ok` and an `https` address. The frame takes it only from its parent, wraps each ref in an `<a href>` and adds ` Title (Status)` after it, set as text. A click goes through the link reporter, so the record opens outside the frame.
+* **When it does not hydrate** - a locked device, a host with no connector, a ref the connector did not answer, or a refused call leaves the page's text as written. A host that connects or unlocks late answers what the frame already asked.
+* **What a page can do** - a page can post any word shaped like a ref and read the title and status of a record the signed-in connector can see. It has no network to send them on, and the same connector already reads every transcript.
+* **Not yet** - `owner/repo#n` pull requests. No source resolves them, so the daemon has no pattern to read them by.
 
 ## Turning it on
 

@@ -113,6 +113,10 @@ func (d *daemon) sendPlaced(c *conn, message frame, sender *ptySession) (bool, e
 			return true, err
 		}
 	}
+	// Every path from here opens a seat, on this host or a linked one.
+	if err := crossRoleRefusal(sender, role); err != nil {
+		return true, err
+	}
 	slots := d.hostSlots()
 	// A host that lists its roles without this one takes no turn. A peer that does not
 	// say still refuses by itself, and the send moves on.

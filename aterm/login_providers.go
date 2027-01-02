@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/url"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -30,12 +31,26 @@ var loginProviders = map[string]loginProvider{
 		name: "gcloud", title: "Google Cloud", binary: "gcloud", needsCode: true,
 		hosts: []string{"accounts.google.com"},
 	},
+	"claude": {
+		name: "claude", title: "Claude Code", binary: "claude", needsCode: true,
+		hosts: []string{"claude.ai", "claude.com"},
+	},
 }
+
+// claudeSeatsDirName is the config dir every native Claude seat shares, under the home.
+// Its Keychain item is keyed by that path, so the renewal must run in the same one.
+const claudeSeatsDirName = ".claude-seats"
+
+// claudeCodePrompt ends the line Claude Code asks for the code on.
+const claudeCodePrompt = "if prompted > "
 
 // args is the whole command line. ssoSession is the one name the AWS login takes.
 func (p loginProvider) args(ssoSession string) []string {
-	if p.name == "aws" {
+	switch p.name {
+	case "aws":
 		return []string{"sso", "login", "--use-device-code", "--no-browser", "--sso-session", ssoSession}
+	case "claude":
+		return []string{"auth", "login"}
 	}
 	// One sign-in renews both the CLI's credential and the application default one.
 	return []string{"auth", "login", "--no-launch-browser", "--update-adc"}
@@ -46,8 +61,10 @@ var (
 	awsFilledLink = regexp.MustCompile(`autofill the code upon loading:\s*\n(https://\S+)\r?\n`)
 	awsUserCode   = regexp.MustCompile(`Then enter the code:\s*\n([A-Z0-9]{4}-[A-Z0-9]{4})\r?\n`)
 	googleLink    = regexp.MustCompile(`(https://accounts\.google\.com/\S+)\r?\n`)
+	claudeLink    = regexp.MustCompile(`visit:\s*\n(https://\S+)\r?\n`)
 	// loginCodePattern is what a pasted code may hold, so nothing else reaches stdin.
-	loginCodePattern = regexp.MustCompile(`^[A-Za-z0-9._~/-]{8,1000}$`)
+	// Claude's page shows code#state, so the hash is one of them.
+	loginCodePattern = regexp.MustCompile(`^[A-Za-z0-9._~/#-]{8,1000}$`)
 )
 
 // read returns the sign-in link and the code to confirm, once the output holds both.
@@ -59,11 +76,44 @@ func (p loginProvider) read(output string) (link, userCode string, ready bool) {
 		}
 		return found[1], code[1], true
 	}
-	found := googleLink.FindStringSubmatch(output)
+	pattern := googleLink
+	if p.name == "claude" {
+		pattern = claudeLink
+	}
+	found := pattern.FindStringSubmatch(output)
 	if found == nil || !p.allows(found[1]) {
 		return "", "", false
 	}
 	return found[1], "", true
+}
+
+// env is the environment the CLI runs in. Claude renews the seats' shared login, whatever
+// config dir the daemon itself was started with.
+func (p loginProvider) env(environ []string) ([]string, error) {
+	kept := loginEnv(environ)
+	if p.name != "claude" {
+		return kept, nil
+	}
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return nil, fmt.Errorf("find the home the seats' Claude login lives under: %w", err)
+	}
+	kept = slices.DeleteFunc(kept, func(entry string) bool { return strings.HasPrefix(entry, "CLAUDE_CONFIG_DIR=") })
+	return append(kept, "CLAUDE_CONFIG_DIR="+filepath.Join(home, claudeSeatsDirName)), nil
+}
+
+// find is the CLI's path. A daemon started by the service manager has a short PATH, and
+// Claude Code installs under the home's .local/bin, so that is looked at second.
+func (p loginProvider) find() (string, error) {
+	found, err := exec.LookPath(p.binary)
+	if err == nil || p.name != "claude" {
+		return found, err
+	}
+	home, homeErr := os.UserHomeDir()
+	if homeErr != nil {
+		return "", err
+	}
+	return exec.LookPath(filepath.Join(home, ".local", "bin", p.binary))
 }
 
 // allows is whether a link is one this provider signs in on, since a device opens it.
@@ -123,6 +173,10 @@ func loginFailure(output string) string {
 	// gcloud's code prompt ends with no newline, so its error lands on the same line.
 	if at := strings.LastIndex(line, "ERROR:"); at > 0 {
 		line = line[at:]
+	}
+	// claude's code prompt has no newline either, so its error follows the prompt.
+	if at := strings.LastIndex(line, claudeCodePrompt); at >= 0 {
+		line = line[at+len(claudeCodePrompt):]
 	}
 	last := cleanLine(linkInLine.ReplaceAllString(line, "(link)"), 200)
 	if last == "" {

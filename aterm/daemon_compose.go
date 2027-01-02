@@ -89,12 +89,13 @@ func (d *daemon) compose(cl *client, message frame) error {
 		return d.reportComposed(cl.c, message, s.name, kept.p, true)
 	}
 	pending := &pendingSend{
-		msg:   peerMessage{ID: message.SendID, From: "composer", Target: s.name, Accepted: time.Now().UTC()},
-		text:  body,
-		done:  make(chan struct{}),
-		d:     d,
-		human: true,
-		paths: slices.Clone(message.Paths),
+		msg:    peerMessage{ID: message.SendID, From: "composer", Target: s.name, Accepted: time.Now().UTC()},
+		text:   body,
+		done:   make(chan struct{}),
+		d:      d,
+		human:  true,
+		direct: true,
+		paths:  slices.Clone(message.Paths),
 	}
 	pending.shown, pending.cut = bodyHead(body)
 	s.enqueue(pending)

@@ -4,9 +4,12 @@
   import { backCloses } from "../lib/back.svelte";
   import type { CardMemo } from "../lib/card-memo.svelte";
   import { progressText, type TabReading } from "../lib/dialog-tabs";
+  import { clock } from "../lib/permission";
   import { advanceIndex, isChatRow, nextRowIndex, takesNote, type Choice, echoIndex } from "../lib/choices";
 
-  let { choice, identity, memo, tabs = null, ontab, onmove, onpreview, onanswer, oncancel, focusToken = 0, onfocused, locked = false, cancelLocked = locked, lockedLabel = "Read only", sheet = false, also }: {
+  let { since, choice, identity, memo, tabs = null, ontab, onmove, onpreview, onanswer, oncancel, focusToken = 0, onfocused, locked = false, cancelLocked = locked, lockedLabel = "Read only", sheet = false, also }: {
+    /** When the seat began holding this prompt, in epoch milliseconds, for a permission's waiting time. */
+    since?: number;
     choice: Choice;
     identity: string;
     /** The card's working state, held by its parent so a rebuilt card keeps its text box and draft. */
@@ -39,6 +42,16 @@
   } = $props();
 
   let card: HTMLElement;
+  const permission = $derived(choice.permission);
+  // A permission prompt counts seconds, so the card redraws once a second while one is up.
+  let now = $state(Date.now());
+  $effect(() => {
+    if (!permission) return;
+    const timer = setInterval(() => (now = Date.now()), 1000);
+    return () => clearInterval(timer);
+  });
+  const blockIn = $derived(permission?.secondsLeft == null ? null : Math.max(0, Math.round(permission.secondsLeft - (now - permission.readAt) / 1000)));
+  const waited = $derived(permission && since ? Math.max(0, Math.floor((now - since) / 1000)) : null);
   // On a phone the card can be minimized to a bar, so what is behind it can be read.
   let narrow = $state(typeof matchMedia === "function" && matchMedia("(max-width: 720px)").matches);
   onMount(() => {
@@ -190,7 +203,22 @@
       {#if foldable}<button type="button" class="button fold" aria-expanded={!folded} onclick={() => (memo.collapsed = !memo.collapsed)}>{folded ? "Show question" : "Minimize"}</button>{/if}
     </p>
   {@render also?.()}
-  <h2 id="choice-question" class="th-heading th-heading--sm" class:peek={folded}><UtcText text={choice.question || (hidden ? "The question is off the top of this screen" : "Pick one")} /></h2>
+  {#if permission && !folded}
+    <div class="permission">
+      {#if permission.title}<p class="ptitle">{permission.title}</p>{/if}
+      <!-- A scrolling box must take the keyboard, or a long script cannot be read without a pointer. -->
+      <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+      {#if permission.script.length}<pre class="script" tabindex="0" aria-label={`${permission.title || "Command"}, in full`}>{permission.script.join("\n")}</pre>{/if}
+      {#if permission.reason}<p class="reason">{permission.reason}</p>{/if}
+      {#if waited !== null || blockIn !== null}
+        <p class="clock" class:soon={blockIn !== null && blockIn <= 15}>
+          {#if waited !== null}<span>Waiting {clock(waited)}</span>{/if}
+          {#if blockIn !== null}<span>{blockIn === 0 ? "Blocking now" : `Blocks itself in ${clock(blockIn)}`}</span>{/if}
+        </p>
+      {/if}
+    </div>
+  {/if}
+  <h2 id="choice-question" class="th-heading th-heading--sm" class:peek={folded}><UtcText text={(permission ? permission.ask : "") || choice.question || (hidden ? "The question is off the top of this screen" : "Pick one")} /></h2>
   {#if !folded}
   {#if hidden}<p class="notice" role="note">{notice}{stuck ? " The highlight is up there too." : ""}</p>{/if}
   {#if tabs}
@@ -311,6 +339,14 @@
   .peek { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 14px; font-weight: 400; }
   .chip { margin-left: 10px; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--chip-line); color: var(--text-soft); text-transform: none; letter-spacing: 0; }
   h2 { white-space: pre-line; overflow-wrap: anywhere; }
+  .permission { display: flex; flex-direction: column; gap: 8px; }
+  .ptitle { margin: 0; font-size: 13px; font-weight: 600; letter-spacing: 0.04em; color: var(--text-soft); }
+  /* Drawn as the harness drew it: line breaks kept, scrolling sideways instead of rewrapping, so a flag or quote is never cut by the card. */
+  .script { margin: 0; padding: 10px 12px; max-height: 40vh; overflow: auto; border-radius: 8px; border: 1px solid var(--chip-line); background: var(--terminal); color: var(--text); font: 13px/1.45 var(--font-mono); white-space: pre; }
+  .script:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+  .reason { margin: 0; font-size: 15px; font-weight: 600; color: var(--text); }
+  .clock { margin: 0; display: flex; flex-wrap: wrap; gap: 4px 16px; font: 13px var(--font-mono); color: var(--muted); }
+  .clock.soon span:last-child { color: var(--brand); font-weight: 600; }
   .hint { margin: 0; font-size: 13px; color: var(--muted); }
   .notice { margin: 0; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--chip-line); font-size: 13px; color: var(--text-soft); }
   ol[hidden], .keys[hidden] { display: none; }

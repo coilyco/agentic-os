@@ -8,6 +8,19 @@ export interface PageEntry {
   bytes: number;
   created: string;
   updated: string;
+  /** Who last published the page, absent on an older one (COI-6390). */
+  seat?: string;
+  daemon?: string;
+  /** Reading text at publish, and the host guess that script writes it (COI-6407). */
+  text_chars?: number;
+  script_written?: boolean;
+}
+
+/** A page's reading text, empty with no words, and `truncated` when more was left out. */
+export interface PageText {
+  page: string;
+  text: string;
+  truncated: boolean;
 }
 
 export interface PageView {
@@ -119,6 +132,11 @@ export class PagesClient {
     const view = await this.#request<PageView>("POST", `/v1/pages/${encodeURIComponent(page)}/view`);
     this.#views.set(page, view);
     return view;
+  }
+
+  /** The words in the page's index.html, for reading aloud (treehouse.pages.text.v1). */
+  async text(page: string): Promise<PageText> {
+    return this.#request<PageText>("GET", `/v1/pages/${encodeURIComponent(page)}/text`);
   }
 
   /** The page's live public links. A 403 `forbidden` means they are off here. */

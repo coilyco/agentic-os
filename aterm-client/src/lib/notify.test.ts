@@ -33,6 +33,6 @@ describe("noticeFor", () => {
   it("uses the seat's words, one tag per seat, and no sound of its own", () => {
     const notice = noticeFor(note);
     expect(notice.title).toBe("Decision needed");
-    expect(notice.options).toEqual({ body: "Pick the order", tag: "aterm-prod-director-griffin-goose", silent: true, data: { session: note.session } });
+    expect(notice.options).toEqual({ body: "Pick the order", tag: "aterm-prod-director-griffin-goose", silent: true, data: { session: note.session, note: note.id } });
   });
 });

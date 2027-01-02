@@ -29,3 +29,12 @@ for each scope's `CPUWeight`. The daemon then starts every holder under
 cgroup of their own, and `systemctl --user status` lists them. A seat that was running
 before the setting stays in the daemon's cgroup until it is relaunched. Unset, or a host
 that cannot start a scope, spawns as before (COI-4388).
+
+## Seat OOM score
+
+A host sets `TREEHOUSE_SEAT_OOM_SCORE_ADJ` to a whole number from -1000 to 1000, and each
+holder writes it into its own `oom_score_adj` before it starts the seat. The seat and its
+children inherit it, the daemon keeps its own, so a kernel OOM kill in a shared container
+ranks seat processes above the daemon. A non-root process can raise a score but not lower
+one below the runtime's floor. A value the kernel refuses is logged in the holder log and
+the seat starts at the daemon's score. Unset, nothing changes (COI-5932).

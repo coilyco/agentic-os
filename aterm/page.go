@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/urfave/cli/v3"
 )
@@ -37,7 +38,7 @@ func newPageCommand() *cli.Command {
 					if err != nil {
 						return err
 					}
-					reply, err := publishPage(cmd.String("title"), cmd.String("path"), "", cmd.String("page"), ask)
+					reply, err := publishPage(cmd.String("title"), cmd.String("path"), "", cmd.String("page"), ask, pageNeeds{})
 					if err != nil {
 						return err
 					}
@@ -280,11 +281,25 @@ func readPageJSON(cmd *cli.Command, path string, into any) error {
 	return nil
 }
 
+// pageNeeds is whether a new page asks something of Kai, and by when (RFC 3339).
+type pageNeeds struct {
+	NeedsYou bool
+	Deadline string
+}
+
 // publishPage is the one path the CLI and the MCP tool share. A page on disk travels as
 // an absolute path the daemon reads. Only the MCP tool sends html inline.
-func publishPage(title, path, html, page string, public *publicAsk) (frame, error) {
+func publishPage(title, path, html, page string, public *publicAsk, needs pageNeeds) (frame, error) {
 	if err := public.validate(); err != nil {
 		return frame{}, err
+	}
+	message := frame{Type: "page_publish", Title: title, HTML: html, PageID: page, PublicAsk: public, NeedsYou: needs.NeedsYou}
+	if needs.Deadline != "" {
+		at, err := time.Parse(time.RFC3339, needs.Deadline)
+		if err != nil {
+			return frame{}, withExit(exitUsage, errors.New("deadline is an RFC 3339 time such as 2026-12-31T17:00:00Z"))
+		}
+		message.Deadline = &at
 	}
 	if path != "" {
 		abs, err := filepath.Abs(path)
@@ -293,7 +308,8 @@ func publishPage(title, path, html, page string, public *publicAsk) (frame, erro
 		}
 		path = abs
 	}
-	return pageCall(frame{Type: "page_publish", Title: title, Path: path, HTML: html, PageID: page, PublicAsk: public})
+	message.Path = path
+	return pageCall(message)
 }
 
 // hostPage is the path the CLI and host_page share. The daemon reads a named file.

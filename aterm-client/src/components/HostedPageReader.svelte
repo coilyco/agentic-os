@@ -6,10 +6,13 @@
   import PageMenu from "./PageMenu.svelte";
   import PageFormNotice from "./PageFormNotice.svelte";
   import PageLinks from "./PageLinks.svelte";
+  import PageRefs from "./PageRefs.svelte";
   import HostedPageShare from "./HostedPageShare.svelte";
   import PageReply from "./PageReply.svelte";
+  import Unlock from "./Unlock.svelte";
   import QuoteButton from "./QuoteButton.svelte";
-  import { app, attachForReply, closeHostedPage, publishedPageAddress, replyMachineNear, sendPublishedReply } from "../lib/app.svelte";
+  import { app, attachForReply, closeHostedPage, connectForReply, openSeatOn, publishedPageAddress, replyMachineNear, sendPublishedReply } from "../lib/app.svelte";
+  import { publisherOf } from "../lib/page-seat";
   import { IN_APP } from "../lib/build";
   import { reloadHere } from "../lib/reload";
   import { focusComposer } from "../lib/page-ref.svelte";
@@ -22,6 +25,14 @@
   // Published over while it was open, as the page list now says.
   const stale = $derived(open?.updated !== undefined && app.hostedPages.list.some((each) => each.page === open.page && each.updated !== open.updated));
   const address = $derived(open ? publishedPageAddress(open.page) : null);
+  // The page list names the publishing seat and machine, which a page opened by link may lack.
+  const publisher = $derived(publisherOf(open ? app.hostedPages.list.find((each) => each.page === open.page) : undefined, app.hosts));
+  function openPublisher(): void {
+    const target = publisher;
+    if (!target) return;
+    closeHostedPage();
+    openSeatOn(target.host, target.seat);
+  }
   let failed = $state({ message: "", address: "" });
   // The public link panel, opened from the menu. It is the owner's, since the share token is.
   let sharing = $state(false);
@@ -41,6 +52,18 @@
     for (const host of app.hosts) void host.status.kind;
     untrack(() => attachForReply());
   });
+  // The Connect button under a reply that has no machine to go through (COI-6366).
+  let connecting = $state(false);
+  let unanswered = $state(false);
+  async function connect(): Promise<void> {
+    connecting = true;
+    unanswered = false;
+    try {
+      unanswered = !(await connectForReply());
+    } finally {
+      connecting = false;
+    }
+  }
   let refusedLocked = $state(false);
   const locked = $derived(refusedLocked || !app.typing.allowed);
   let frame = $state<HTMLIFrameElement>();
@@ -104,15 +127,16 @@
       <button type="button" class="button square" bind:this={back} aria-label="Back" use:tip={"Back"} onclick={closeHostedPage}><Icon name="back" /></button>
       <h2 id="hosted-title" class="th-heading th-heading--sm">{open.title}</h2>
       <span role="status">
-        {#if stale}<button type="button" class="updated" onclick={reload} disabled={reloading}>{reloading ? "Reloading" : "Updated, reload"}</button>{/if}
+        {#if stale}<button type="button" class="updated" aria-label="Updated, reload" onclick={reload} disabled={reloading}>{reloading ? "Reloading" : "Updated"}</button>{/if}
       </span>
-      <PageMenu {address} title={open.title} reload={IN_APP ? reload : undefined} onshare={app.hostedPages.share.available && !open.removed ? () => (sharing = !sharing) : undefined} onfail={(message, address) => (failed = { message, address })} />
+      <PageMenu {address} title={open.title} onseat={publisher ? openPublisher : undefined} reload={IN_APP ? reload : undefined} onshare={app.hostedPages.share.available && !open.removed ? () => (sharing = !sharing) : undefined} onfail={(message, address) => (failed = { message, address })} />
     </header>
     {#if open.removed}
       <p class="note" role="status">{PAGE_REMOVED} Go Back to the list.</p>
     {:else}
       {#if sharing}<HostedPageShare />{/if}
       <PageLinks {frame} onfail={(message, address) => (failed = { message, address })} />
+      <PageRefs {frame} />
       <PageFormNotice {frame} replyBelow={!!reply} />
       {#if app.hostedPages.openError}
         <p class="failure" role="alert">{app.hostedPages.openError}</p>
@@ -124,14 +148,21 @@
         <iframe bind:this={frame} title={open.title} src={open.url} sandbox={PAGE_SANDBOX} referrerpolicy="no-referrer"></iframe>
       {/key}
       <QuoteButton {frame} within={dialog} active={!!reply} onquote={(text) => void replyBox?.quote(text)} />
+      {#snippet connectButton(label: string)}
+        <div class="connect">
+          <button type="button" class="button primary" disabled={connecting} onclick={() => void connect()}>{connecting ? "Connecting" : label}</button>
+          {#if unanswered && !connecting}<p class="note" role="alert">No machine answered. Check that one is on, then try again.</p>{/if}
+        </div>
+      {/snippet}
       {#if !reply}
         <p class="note" role="status">{app.connection ? "This machine cannot pass a reply to the seat that published this page. Update it, or answer in that seat's chat. Your draft stays here." : replyMachineNear() ? "Connecting to a machine so the reply can go. Your draft stays here." : "No machine is answering, so a reply cannot be sent. Your draft stays here until one does."}</p>
+        {@render connectButton(app.connection ? "Try another machine" : "Connect to a machine")}
       {:else if offline}
         <p class="note" role="status">The machine is offline. Your draft stays here, and sending is back once it reconnects.</p>
+        {@render connectButton("Reconnect")}
       {:else if locked}
-        <p class="note" role="status">This device is locked, so a reply cannot be sent. Unlock it on the host page.</p>
-      {:else}
-        <p class="note">This page cannot send answers itself. Reply here.</p>
+        <p class="note" role="status">This device is locked, so a reply cannot be sent. Unlock it here, and your draft stays.</p>
+        <Unlock />
       {/if}
       {#key open.page}
         <PageReply bind:this={replyBox} page={open.page} from="the seat that published it" kept={false} disabled={!reply || offline || locked} send={(text) => sendPublishedReply(open.page, text)} onlocked={() => (refusedLocked = true)} />
@@ -141,24 +172,23 @@
 {/if}
 
 <style>
+  /* The reader scrolls, so the header leaves with the top of the page and is back on scroll-up,
+     and the frame keeps 85% of the height whatever the header and the reply field add (COI-6450). */
   .reader {
-    position: fixed; inset: 0; z-index: 70; display: flex; flex-direction: column; gap: 10px; background: var(--ground); color: var(--text);
-    padding: max(var(--top-clear), calc(var(--safe-top) + var(--stamp-row) + 8px)) calc(var(--safe-right) + 12px) calc(var(--bottom-clear) + 8px) calc(var(--safe-left) + 12px);
+    position: fixed; inset: 0; z-index: 70; display: flex; flex-direction: column; gap: 6px; background: var(--ground); color: var(--text); overflow-y: auto;
+    padding: calc(var(--safe-top) + 6px) calc(var(--safe-right) + 12px) calc(var(--bottom-clear) + 6px) calc(var(--safe-left) + 12px);
   }
-  header { display: flex; align-items: center; gap: 10px; }
-  h2 { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .connect { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+  .connect .note { margin: 0; }
+  header { flex: none; display: flex; align-items: center; gap: 8px; }
+  h2 { flex: 1; min-width: 0; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .note { margin: 0; font-size: 13px; color: var(--muted); }
   .failure { margin: 0; padding: 10px 12px; border-radius: 8px; color: var(--danger-text); background: var(--danger-fill); }
   /* No fill of our own: a page on the dark scheme draws light text, and the engine paints
      white behind a light page itself (COI-4859). */
-  iframe { flex: 1; min-height: 0; width: 100%; border: 0; border-radius: 8px; background: transparent; }
+  iframe { flex: 1 0 85vh; flex-basis: 85dvh; width: 100%; border: 0; border-radius: 8px; background: transparent; }
   iframe:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
   button:disabled { opacity: 0.6; cursor: progress; }
-  /* The chip would squeeze the title to a few letters, so on a narrow screen it drops a row. */
-  @media (max-width: 480px) {
-    header { flex-wrap: wrap; }
-    header [role="status"]:has(button) { order: 1; flex-basis: 100%; display: flex; justify-content: flex-end; }
-  }
   .updated { min-height: 36px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--control-line); background: transparent; color: var(--text-soft); font: 13px var(--font-body); white-space: nowrap; }
   .updated:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
   code { font-family: var(--font-mono); font-size: 13px; overflow-wrap: anywhere; user-select: all; }

@@ -7,12 +7,13 @@
   // width. Role and harness are in the row's tooltip and the seat's own sidebar.
   // The caller draws the creature and its own rings. The "?" is here, so every list marks
   // a seat waiting on the person the same way.
-  let { name, code = "", summary, creature, waiting = false }: { name: string; code?: string; summary: Summary; creature: Snippet; waiting?: boolean } = $props();
+  let { name, code = "", machine = "", summary, creature, waiting = false }: { name: string; code?: string; machine?: string; summary: Summary; creature: Snippet; waiting?: boolean } = $props();
 </script>
 
 <span class="card">
   <span class="mark">{@render creature()}{#if waiting}<span class="ask-badge" aria-hidden="true">?</span>{/if}</span>
   <span class="title"><span class="name">{name}</span>{#if code}<span class="code mono">{code}</span>{/if}</span>
+  {#if machine}<span class="machine mono" data-seat-machine>{machine}</span>{/if}
   <span class="summary" data-tone={summary.tone} data-stale={summary.old !== ""}>
     <span class="words"><UtcText text={summary.text} /></span>{#if summary.old}<span class="age">{summary.old}</span>{/if}
   </span>
@@ -29,6 +30,8 @@
   }
   .title { display: flex; align-items: baseline; gap: 6px; min-width: 0; }
   .name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; font-size: 17px; line-height: 1.2; }
+  /* One line under the name, so a narrow sheet keeps the name. */
+  .machine { grid-column: 2; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; line-height: 1; color: var(--muted); margin-top: -3px; }
   .code { flex: none; font-size: 11px; color: var(--muted); }
   .summary { grid-column: 1 / -1; display: flex; align-items: flex-end; gap: 6px; min-width: 0; font-size: 13px; line-height: 1.3; color: var(--text-soft); }
   /* Two lines, then an ellipsis. A long unbroken word wraps before it is cut. */

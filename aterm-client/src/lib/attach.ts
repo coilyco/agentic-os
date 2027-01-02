@@ -1,7 +1,7 @@
 // The one upload path for a message's attachments, shared by the composer and the share
 // sheet. A picture goes as `image_upload` so a harness can attach it, and everything else
 // goes in pieces as `file_upload`. Design: references/attachments.md.
-import { fitImage, formatSize, IMAGE_TYPES, MAX_IMAGES } from "./images";
+import { fitImage, formatSize, IMAGE_TYPES, isImagePath, MAX_IMAGES } from "./images";
 import type { FileChannel, ImageChannel } from "./protocol";
 
 /** What can be attached: a browser `File`, or a phone share read in pieces. */
@@ -24,9 +24,27 @@ export const MAX_ATTACHMENTS = MAX_IMAGES;
 
 export const isImageType = (type: string): boolean => (IMAGE_TYPES as readonly string[]).includes(type);
 
-/** True when this goes as a picture: the host takes images and this one fits as it is. */
-function asImage(source: Source, images: Channels["images"]): images is NonNullable<Channels["images"]> {
-  return images !== undefined && typeof Blob !== "undefined" && source instanceof Blob && isImageType(source.type) && source.size <= images.maxBytes;
+/** Most raw bytes one `image_upload` frame carries. The broker drops a socket over 1 MiB
+ * and base64 is 4/3 the size (COI-6423). */
+export const SINGLE_FRAME_BYTES = 700_000;
+
+/** True when this goes as a picture: the host takes images and this one fits as it is.
+ * A bigger one goes in pieces where the host takes files, beside the pictures. */
+function asImage(source: Source, channels: Channels): channels is Channels & { images: NonNullable<Channels["images"]> } {
+  const { images, files } = channels;
+  if (images === undefined || typeof Blob === "undefined" || !(source instanceof Blob) || !isImageType(source.type)) return false;
+  return source.size <= images.maxBytes && (source.size <= SINGLE_FRAME_BYTES || files === undefined);
+}
+
+const TYPE_EXTENSION: Record<string, string> = { "image/png": "png", "image/jpeg": "jpg", "image/gif": "gif", "image/webp": "webp" };
+
+/** A picture sent in pieces keeps an extension the seat reads as an image, since a camera
+ * or a paste may name it nothing. */
+function pictureNamed(source: Source): Source {
+  const extension = TYPE_EXTENSION[source.type];
+  if (!extension || isImagePath(source.name.toLowerCase())) return source;
+  const name = `${source.name.replace(/\.[^./]*$/, "") || "image"}.${extension}`;
+  return { name, type: source.type, size: source.size, slice: (start, end) => source.slice(start, end), release: () => source.release?.() };
 }
 
 const nameOf = (source: Source): string => source.name || "That file";
@@ -35,7 +53,7 @@ const nameOf = (source: Source): string => source.name || "That file";
 export function refusalFor(source: Source, channels: Channels): string | null {
   const { images, files } = channels;
   if (!images && !files) return "This host cannot take attachments, so nothing was added. It needs a newer Treehouse.";
-  if (asImage(source, images)) return null;
+  if (asImage(source, channels)) return null;
   // A still picture over the limit is shrunk on the way in, so it is not refused here.
   if (images && source instanceof Blob && isImageType(source.type) && source.type !== "image/gif") return null;
   if (!files) {
@@ -135,13 +153,13 @@ export async function uploadAll(
     const at = { done: index, total: sources.length, name: source.name, bytes: source.size };
     progress({ ...at, sent: 0 });
     let path: string;
-    if (asImage(source, channels.images)) {
+    if (asImage(source, channels)) {
       path = await channels.images.upload(sessionId, source as unknown as Blob);
       if (signal?.aborted) throw new Error(CANCELLED);
     } else {
       const refused = refusalFor(source, channels);
       if (refused || !channels.files) throw new Error(refused ?? `${nameOf(source)} could not be sent to this host.`);
-      path = await channels.files.upload(sessionId, source, (sent) => progress({ ...at, sent }), signal);
+      path = await channels.files.upload(sessionId, pictureNamed(source), (sent) => progress({ ...at, sent }), signal);
     }
     uploaded(path, source);
     paths.push(path);

@@ -1,7 +1,8 @@
-import { app, appRegistrar, beforeSignOut, brokeredHostOf, findPageHost, openByPerson, openHostedPage, openPage, openSeat, placeNow, refreshHostedPages, selectHost, signIn, signInThroughBrowser } from "./app.svelte";
+import { app, appRegistrar, applyRoute, beforeSignOut, brokeredHostOf, findPageHost, openByPerson, openHostedPage, openNotifications, openPage, openSeat, placeNow, refreshHostedPages, selectHost, signIn, signInThroughBrowser } from "./app.svelte";
+import { pushlog } from "./pushlog.svelte";
 import { restoreUnderway } from "./web-session";
 import { IN_APP } from "./build";
-import { disableAppPush, enableAppPush, listenForPushTaps, listenForTokenRefresh, loadAppPushOn, reRegister, reRegisterRefusal, refusal, SIGNED_OUT, storeAppPushOn, takeTap, type PushTap } from "./app-push";
+import { disableAppPush, dueForRegistration, enableAppPush, listenForPushTaps, listenForTokenRefresh, loadAppPushOn, reRegister, reRegisterRefusal, refusal, SIGNED_OUT, storeAppPushOn, takeTap, type PushTap } from "./app-push";
 import { approvalIdOfTag } from "./approvals";
 import { focusApproval } from "./approvals.svelte";
 import { chime } from "./chime";
@@ -10,6 +11,7 @@ import { noticeFor, SeenIds, wantsDesktopNotice } from "./notify";
 import { dropPage, hostFromLocation, keepPage, keptHost, keptPage, pageFromLocation, pagePath } from "./page-link";
 import type { Notify } from "./protocol";
 import { disablePush, enablePush, liveBrowser, loadPushHosts, lockedMessage, PushError, pushIsOn, pushUnavailable, resolveSeat, seatFromLocation, storePushHosts, type PendingSeat } from "./push";
+import { parseHash, type Route } from "./route";
 import { needsPasskey } from "./typing";
 
 /** The Web Push switch: reads on, a call in flight, and why the last one failed. */
@@ -81,9 +83,9 @@ export function openSeatFromNotification(session: string): void {
   settleSeat();
 }
 
-/** A page a link named, not on screen yet. `found` is the machine that said it keeps it,
- * and `missing` means nothing opened, naming who could not say (COI-5509). */
-export const pageWait = $state({ page: null as string | null, host: null as string | null, found: null as string | null, missing: null as string[] | null, removed: false });
+/** A page a link named, not on screen yet (COI-5509). `found` keeps it, `missing` could
+ * not say, `locked` wants a passkey, `answered` said no (COI-6420). */
+export const pageWait = $state({ page: null as string | null, host: null as string | null, found: null as string | null, missing: null as string[] | null, locked: [] as string[], answered: 0, removed: false, quiet: false });
 // The page and machines last searched, so one change of roster searches once.
 let sought = "";
 // Each waiting page picks its machine once, so a person can still go elsewhere.
@@ -112,7 +114,7 @@ export function stopPageWait(): void {
 
 /** The wait is over and the kept page stays, so a reload comes back to it. */
 function endPageWait(): void {
-  Object.assign(pageWait, { page: null, host: null, found: null, missing: null, removed: false });
+  Object.assign(pageWait, { page: null, host: null, found: null, missing: null, locked: [], answered: 0, removed: false, quiet: false });
   sought = "";
 }
 
@@ -153,7 +155,7 @@ export function settlePage(): void {
 
 /** A page whose address names no machine is a published one, or one a machine says it
  * keeps (COI-5509). */
-async function seekPage(page: string): Promise<void> {
+async function seekPage(page: string, byPerson = false): Promise<void> {
   // The machines must be listed and past their first check before one can be ruled out.
   if (!app.accounts.listed || app.hosts.some((each) => each.status.kind === "checking")) return;
   const online = app.hosts.filter((each) => each.status.kind === "online").map((each) => each.id);
@@ -166,11 +168,15 @@ async function seekPage(page: string): Promise<void> {
   await refreshHostedPages();
   if (moved()) return;
   let silent: string[] = [];
+  let locked: string[] = [];
+  let answered = 0;
   let removed = false;
   if (!app.hostedPages.list.some((each) => each.page === page)) {
-    const answer = await findPageHost(page);
+    const answer = await findPageHost(page, byPerson);
     if (moved()) return;
     silent = answer.silent;
+    locked = answer.locked;
+    answered = answer.answered;
     removed = answer.removed === true;
     if (answer.found) {
       pageWait.found = answer.found;
@@ -181,13 +187,37 @@ async function seekPage(page: string): Promise<void> {
   if (moved()) return;
   if (app.hostedPages.open?.page === page) return endPageWait();
   pageWait.removed = removed || gone === true;
+  pageWait.locked = locked;
+  pageWait.answered = answered;
   pageWait.missing = silent;
 }
 
-const openTapped = (tapped: Tapped) => (tapped.page ? openPageFromNotification(tapped.page) : openSeatFromNotification(tapped.session));
+/** The Unlock under a page link no machine could answer for: a passkey, or a fresh
+ * sign-in where it was kept. The search runs again after. */
+export function unlockPageSearch(): void {
+  const page = pageWait.page;
+  if (!page) return;
+  if (app.accounts.restored) return void signInThroughBrowser(true);
+  sought = "";
+  void seekPage(page, true);
+}
+
+/** A tap opens the Notifications page on that ping's row (COI-6416). A tap naming no
+ * ping, as the Mac's, takes the newest one its seat and page sent. */
+const openTapped = (tapped: Tapped): void => {
+  const named = tapped.note ?? pushlog.list.find((each) => each.session === tapped.session && each.page === tapped.page)?.id;
+  openNotifications(named ?? null);
+};
+
+// A panel route waits for the machine to attach, which resets the panels as it does.
+let pendingRoute: Route | null = null;
 
 /** Run when the attached host or its sessions change. */
 export function settleSeat(): void {
+  if (pendingRoute && app.attachedHostId !== null) {
+    applyRoute(pendingRoute);
+    pendingRoute = null;
+  }
   const result = resolveSeat(
     pending,
     app.attachedHostId !== null,
@@ -200,7 +230,7 @@ export function settleSeat(): void {
 }
 
 /** Takes the seat a tapped notification launched with out of the address. */
-export function takeLaunchSeat(): void {
+export function takeLaunchSeat(): boolean {
   const seat = seatFromLocation(location.search);
   const page = pageFromLocation(location.search, location.pathname);
   const host = page ? hostFromLocation(location.search) : null;
@@ -208,9 +238,24 @@ export function takeLaunchSeat(): void {
   if (seat || page) history.replaceState(null, "", (page ? pagePath(import.meta.env.BASE_URL, page) : location.pathname) + location.hash);
   if (!page) {
     if (seat) openSeatFromNotification(seat);
-    return;
+    return seat !== null;
   }
   openPageFromNotification(page, host);
+  return true;
+}
+
+/** Shows the screen a linked address names, such as `#/settings`, and clears it. */
+export function takeLaunchRoute(): boolean {
+  const route = parseHash(location.hash);
+  if (!route) return false;
+  // Off the address first, so the screen's own entry is the one that writes it back.
+  history.replaceState(history.state, "", location.pathname + location.search);
+  if (route.kind === "seat") openSeatFromNotification(route.id);
+  else {
+    pendingRoute = route;
+    applyRoute(route);
+  }
+  return true;
 }
 
 const seenNotes = new SeenIds();
@@ -240,15 +285,22 @@ export async function listenForNativeTaps(): Promise<() => void> {
 export async function handleNotify(note: Notify): Promise<void> {
   if (!seenNotes.first(note.id)) return;
   if (app.alerts.sound) chime();
+  const seen = { focused: typeof document !== "undefined" && document.hasFocus(), openSeat: openSeat() };
+  if (!wantsDesktopNotice(seen, note)) return;
+  // No system notice, whether it was refused or never allowed, leaves the page to say it.
+  const sayHere = () => void (app.noticeToast = note);
   const core = nativeCore();
   if (core) {
     // The app shows it through the system, only while the person is not on that seat.
-    const seen = { focused: typeof document !== "undefined" && document.hasFocus(), openSeat: openSeat() };
-    if (wantsDesktopNotice(seen, note) && (await permissionOf(core)) === "granted") await showNative(core, note);
+    try {
+      if ((await permissionOf(core)) === "granted") await showNative(core, note);
+      else sayHere();
+    } catch {
+      sayHere();
+    }
     return;
   }
-  if (typeof Notification === "undefined" || Notification.permission !== "granted") return;
-  if (!wantsDesktopNotice({ focused: typeof document !== "undefined" && document.hasFocus(), openSeat: openSeat() }, note)) return;
+  if (typeof Notification === "undefined" || Notification.permission !== "granted") return sayHere();
   const { title, options } = noticeFor(note);
   try {
     const registration = await navigator.serviceWorker?.getRegistration();
@@ -259,10 +311,10 @@ export async function handleNotify(note: Notify): Promise<void> {
     const shown = new Notification(title, options);
     shown.onclick = () => {
       window.focus();
-      openTapped(note);
+      openTapped({ session: note.session, ...(note.page ? { page: note.page } : {}), note: note.id });
     };
   } catch {
-    // A refused notice leaves the chime, which already played.
+    sayHere();
   }
 }
 
@@ -303,6 +355,7 @@ export async function setAppPush(want: boolean): Promise<void> {
 
 let registering: Promise<void> | null = null;
 let registerFailed = false;
+let registeredAt: number | null = null;
 
 /** On each sign-in with the switch on, the broker gets this launch's token. A failure
  * past the retries shows beside the switch, which alone reads on (COI-5280). */
@@ -319,6 +372,7 @@ export function registerOnSignIn(): Promise<void> {
           appPush.message = "";
         }
         registerFailed = false;
+        registeredAt = Date.now();
       } else if (appPush.on && app.accounts.status === "signed-in") {
         registerFailed = true;
         appPush.failed = true;
@@ -331,9 +385,10 @@ export function registerOnSignIn(): Promise<void> {
   return registering;
 }
 
-/** The app is on screen again: a registration that gave up tries once more. */
+/** The app is on screen again or its link came back: a registration that gave up tries
+ * once more, and an old one is sent again so a dropped token is put back. */
 export function retryRegistration(): void {
-  if (registerFailed) void registerOnSignIn();
+  if (registerFailed || dueForRegistration(registeredAt, Date.now())) void registerOnSignIn();
 }
 
 let pendingTap: PushTap | null = null;

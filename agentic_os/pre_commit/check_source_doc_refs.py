@@ -66,8 +66,7 @@ BLOCK_COMMENT_EXTS = {
 
 ROOT_DOCS = {"AGENTS.md", "CODE-REVIEW.md", "README.md", "SSM.md"}
 SKILL_DOC = (
-    r"\.agents/(?:skills/[A-Za-z0-9_.-]+/(?:SKILL|references/[A-Za-z0-9_.-]+)"
-    r"|composed/[A-Za-z0-9_.-]+/(?:COMPOSED|references/[A-Za-z0-9_.-]+))\.md"
+    r"\.agents/skills/[A-Za-z0-9_.-]+/(?:SKILL|references/[A-Za-z0-9_.-]+)\.md"
 )
 # Both narrative shelves, so a comment pointing at a moved or deleted guide
 # fails the way a docs/ pointer does instead of going unread.
@@ -191,9 +190,7 @@ def _candidate_paths(source: Path, ref: str) -> list[Path]:
     target = ref.split("#", 1)[0]
     if target.startswith("/"):
         return [REPO_ROOT / target.lstrip("/")]
-    if target.startswith(("docs/", "guides/")) or target.startswith(
-        (".agents/skills/", ".agents/composed/")
-    ):
+    if target.startswith(("docs/", "guides/", ".agents/skills/")):
         return [REPO_ROOT / target]
     if target in ROOT_DOCS:
         return [REPO_ROOT / target]

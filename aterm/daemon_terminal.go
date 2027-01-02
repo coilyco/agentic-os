@@ -185,10 +185,12 @@ func (d *daemon) forgetTerminal(s *ptySession) {
 	d.lastActive = time.Now()
 	d.ended[s.name] = endedSession{code: s.exitCode, by: by, at: time.Now()}
 	d.mu.Unlock()
+	s.dropImages(d.imageRoot)
 	d.pushSessions()
 }
 
-// everySession is each seat and terminal, for what treats them alike: stopping.
+// everySession is each seat and terminal, for what treats them alike: stopping and
+// the files either takes.
 func (d *daemon) everySession() []*ptySession {
 	d.mu.Lock()
 	defer d.mu.Unlock()

@@ -3,7 +3,7 @@
 // repeats neither the host chip nor Roles and Settings. Font size, where a mark sits and
 // whether it decoded are the engine's, so not here.
 import { afterEach, expect, it, vi } from "vitest";
-import { fireEvent, screen, SEATS, startBed, until, within, type Bed } from "./bed.ts";
+import { fireEvent, seatRows, screen, SEATS, startBed, until, within, type Bed } from "./bed.ts";
 
 let bed: Bed;
 afterEach(async () => {
@@ -37,9 +37,9 @@ it("shows the seats by what they want of you, and a seat opens from there", asyn
 
 async function toOrder(): Promise<HTMLElement> {
   const home = await toOverview();
-  const order = ["Needs you", "Working", "Done"];
+  const order = ["Waiting", "Working", "Done"];
   await until(() => within(home).queryAllByRole("heading", { level: 2 }).length > 0, "the groups");
-  const headings = within(home).getAllByRole("heading", { level: 2 }).map((h) => h.textContent ?? "");
+  const headings = within(home).getAllByRole("heading", { level: 2 }).map((h) => h.textContent ?? "").filter((text) => !/^Waiting on you/.test(text));
   const seen = headings.map((text) => order.findIndex((title) => text.startsWith(title)));
   expect(seen.every((index) => index >= 0), `headings ${headings.join(" | ")}`).toBe(true);
   expect(seen, "in the order needs you, working, done").toEqual([...seen].sort((a, b) => a - b));
@@ -78,9 +78,9 @@ const MIXED = [
   seat("calm0001", "Calm-Ox", { activity: "Pushed the branch", activity_age_seconds: 30, state_seconds: 600 }),
 ] as never;
 
-it("moves a seat that asks to needs you, with Answer, above the one working and the one done", async () => {
+it("moves a seat that asks to Waiting, with Answer, above the one working and the one done", async () => {
   const home = await toOverview({ sessions: MIXED });
-  const titles = () => within(home).queryAllByRole("heading", { level: 2 }).map((h) => h.textContent ?? "");
+  const titles = () => within(home).queryAllByRole("heading", { level: 2 }).map((h) => h.textContent ?? "").filter((text) => !/^Waiting on you/.test(text));
   await until(() => titles().length === 2, "the two groups");
   expect(titles().map((t) => t.split(/\s/)[0])).toEqual(["Working", "Done"]);
   bed.mock.push({
@@ -88,8 +88,8 @@ it("moves a seat that asks to needs you, with Answer, above the one working and 
     ask: { id: "ask-1", session: "eng-platform-asks0001", header: "Merge", question: "Merge the fix?", options: [{ label: "Yes", description: "" }, { label: "No", description: "" }], allow_other: false, multi: false },
   });
   await until(() => titles().length === 3, "three groups");
-  expect(titles().map((t) => t.split(/\s/)[0])).toEqual(["Needs", "Working", "Done"]);
-  const rows = within(home).getAllByRole("listitem");
+  expect(titles().map((t) => t.split(/\s/)[0])).toEqual(["Waiting", "Working", "Done"]);
+  const rows = seatRows(home);
   expect(rows[0]!.textContent).toContain("Asks-Ox");
   expect(within(rows[0]!).getAllByRole("button")[0]!.getAttribute("aria-label")).toContain("Answer");
   expect(rows.map((row) => !!row.querySelector(".ask-badge"))).toEqual([true, false, false]);

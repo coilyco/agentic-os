@@ -142,20 +142,6 @@ def test_top_level_skill_md_is_clean(tmp_path: Path) -> None:
     assert check_skill_flatness(tmp_path) == []
 
 
-def test_top_level_composed_md_is_clean(tmp_path: Path) -> None:
-    write(tmp_path / ".agents" / "composed" / "my-skill" / "COMPOSED.md")
-    assert check_skill_flatness(tmp_path) == []
-
-
-def test_nested_composed_md_is_flagged(tmp_path: Path) -> None:
-    skill = tmp_path / ".agents" / "composed" / "my-skill"
-    write(skill / "COMPOSED.md")
-    write(skill / "sub-skill" / "COMPOSED.md")
-    problems = check_skill_flatness(tmp_path)
-    assert len(problems) == 1
-    assert "nested COMPOSED.md" in problems[0]
-
-
 def test_nested_skill_md_can_be_excluded(tmp_path: Path) -> None:
     skill = tmp_path / ".agents" / "skills" / "my-skill"
     write(skill / "SKILL.md")
@@ -486,7 +472,7 @@ def test_a_vendored_tree_still_takes_the_placement_rules(
 def test_skill_entrypoints_take_no_size_cap_from_this_hook(
     tmp_path: Path, monkeypatch
 ) -> None:
-    """check-skills owns SKILL.md and COMPOSED.md, and allows far more than a band.
+    """check-skills owns SKILL.md, and allows far more than a band.
 
     Both hooks ship in the same suite, so a shared cap here made a skill pass the
     validator that owns skills and fail the one that owns layout, with an error
@@ -497,7 +483,6 @@ def test_skill_entrypoints_take_no_size_cap_from_this_hook(
           '[tool.agentic-os.documentation-layout]\nband = "small"\n')
     long_body = "# Skill\n\n" + "line\n" * 400
     write(tmp_path / ".agents" / "skills" / "a-skill" / "SKILL.md", long_body)
-    write(tmp_path / ".agents" / "composed" / "b-source" / "COMPOSED.md", long_body)
     # An ordinary doc of the same size is still capped, so the exemption is
     # scoped to the entrypoints rather than disabling the check.
     write(tmp_path / "docs" / "ordinary.md", long_body)
@@ -506,7 +491,7 @@ def test_skill_entrypoints_take_no_size_cap_from_this_hook(
     violations = docs_layout.check_markdown_sizes()
     offenders = {v.split(":")[0] for v in violations}
     assert "docs/ordinary.md" in offenders
-    assert not [v for v in offenders if v.endswith(("SKILL.md", "COMPOSED.md"))]
+    assert not [v for v in offenders if v.endswith("SKILL.md")]
 
 
 # `size_excludes`: the honest key for docs a repo owns but sizes differently,

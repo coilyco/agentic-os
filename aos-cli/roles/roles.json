@@ -73,6 +73,8 @@
       "identity": {"name": "Griffin"},
       "opens_on": "messages",
       "pinned_by_default": true,
+      "denied_tools": ["AskUserQuestion"],
+      "auto_memory": true,
       "seats": [
         {"key": "claude", "harness": "claude", "name": "Griffin", "tier": "frontier"}
       ]
@@ -96,6 +98,7 @@
       "purpose": "Keep intake and the tracker true, and carry each decision to the Portfolio Director and each outward action to the human's own hands.",
       "identity": {"name": "Heron"},
       "seats": [
+        {"key": "claude", "harness": "claude", "name": "Heron", "tier": "frontier"},
         {"key": "goose", "harness": "goose", "name": "Heron"}
       ]
     },
@@ -107,6 +110,7 @@
       "identity": {"name": "Badger"},
       "opens_on": "terminal",
       "seats": [
+        {"key": "claude", "harness": "claude", "name": "Badger", "tier": "frontier"},
         {"key": "codex", "harness": "codex", "name": "Badger", "tier": "frontier"},
         {"key": "goose", "harness": "goose", "name": "Badger"}
       ]
@@ -128,7 +132,8 @@
       "purpose": "Run pre-registered measurements at volume and return the raw results, leaving the done-condition and the recommendation to the Applied Scientist.",
       "identity": {"name": "Tadpole"},
       "seats": [
-        {"key": "hermes", "harness": "hermes", "name": "Tadpole"}
+        {"key": "hermes", "harness": "hermes", "name": "Tadpole"},
+        {"key": "claude", "harness": "claude", "name": "Tadpole"}
       ]
     },
     {
@@ -138,7 +143,8 @@
       "purpose": "Play the running build and judge its design, then hand the Game Developer findings concrete enough to change.",
       "identity": {"name": "Porpoise"},
       "seats": [
-        {"key": "crush", "harness": "crush", "name": "Porpoise"}
+        {"key": "crush", "harness": "crush", "name": "Porpoise"},
+        {"key": "claude", "harness": "claude", "name": "Porpoise"}
       ]
     },
     {
@@ -149,7 +155,8 @@
       "identity": {"name": "Brownie"},
       "opens_on": "browser",
       "seats": [
-        {"key": "gptme", "harness": "gptme", "name": "Brownie"}
+        {"key": "gptme", "harness": "gptme", "name": "Brownie"},
+        {"key": "claude", "harness": "claude", "name": "Brownie"}
       ]
     }
   ]

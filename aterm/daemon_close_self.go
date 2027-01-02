@@ -13,8 +13,8 @@ var selfCloseDelay = 500 * time.Millisecond
 // draft reads zero after Ctrl+U or Esc Esc mid-thought. See references/kai-draft.md.
 var closeTypingHold = 30 * time.Second
 
-// kaiHold names Kai's hold on s, or "" when she has none.
-func (s *ptySession) kaiHold(now time.Time) string {
+// operatorHold names the operator's hold on s, or "" when there is none.
+func (s *ptySession) operatorHold(now time.Time) string {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	switch {
@@ -26,10 +26,10 @@ func (s *ptySession) kaiHold(now time.Time) string {
 	return ""
 }
 
-// closeHeld refuses a close or reload while Kai's draft, her recent typing or undelivered
+// closeHeld refuses a close or reload while the operator's draft, typing or undelivered
 // messages hold the session. No --force lifts it, as a seat passes that flag (COI-3856).
 func closeHeld(s *ptySession) error {
-	held, way := s.kaiHold(time.Now()), ""
+	held, way := s.operatorHold(time.Now()), ""
 	if held == "" {
 		if pending := s.view().Pending; pending > 0 {
 			held = fmt.Sprintf("%d undelivered message(s)", pending)

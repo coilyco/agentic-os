@@ -206,7 +206,7 @@ type sessionStatus struct {
 	// time since anyone typed into it, or -1 when no one has.
 	QuietSeconds int  `json:"quiet_seconds"`
 	InputSeconds int  `json:"input_seconds"`
-	Drafted      bool `json:"kai_drafting"`
+	Drafted      bool `json:"operator_drafting"`
 	Pending      int  `json:"pending"`
 	Clients      int  `json:"clients"`
 	Rows         int  `json:"rows"`
@@ -214,6 +214,8 @@ type sessionStatus struct {
 	// Prompt is the screen around a permission or choice card, when one is up.
 	Prompt []string `json:"prompt,omitempty"`
 	Screen []string `json:"screen"`
+	// Reported is the program's own OSC 7501 report, when it has made one.
+	Reported *reportedView `json:"reported,omitempty"`
 	// Awake is the host's keep-awake, not this session's.
 	Awake *awakeState `json:"host_awake,omitempty"`
 }

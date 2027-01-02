@@ -1,6 +1,6 @@
 <script lang="ts">
   import { app, brokeredHostOf, signIn, signInThroughBrowser } from "../lib/app.svelte";
-  import { pageWait, stopPageWait } from "../lib/push.svelte";
+  import { pageWait, stopPageWait, unlockPageSearch } from "../lib/push.svelte";
   import { PAGE_REMOVED } from "../lib/treehouse-pages";
 
   // What a page link shows until its page can: never a blank app.
@@ -14,6 +14,8 @@
           : undefined,
   );
   const needsSignIn = $derived(app.hostedPages.configured && app.accounts.status === "signed-out" && !app.accounts.checking);
+  // The wait is over with every machine asked, and one refused for want of a passkey (COI-6420).
+  const lockedOut = $derived(!host && pageWait.missing !== null && !pageWait.removed && pageWait.locked.length > 0);
   const attached = $derived(host !== undefined && app.attachedHostId === host.id);
 
   // A machine sends its pages at once, so one still missing after this was removed.
@@ -38,12 +40,21 @@
       if (pageWait.missing === null) return "Looking for this page.";
       // A machine or the pages server saw it go, so a silent machine changes nothing.
       if (pageWait.removed) return PAGE_REMOVED;
-      if (pageWait.missing.length) return `This page did not open. ${pageWait.missing.join(", ")} could not say whether it keeps it.`;
+      // A machine behind a passkey is not a silent one: unlocking this device lets it answer.
+      if (pageWait.locked.length) return `${pageWait.locked.join(", ")} will only say whether it keeps this page once this device is unlocked with a passkey.`;
+      const lead = pageWait.answered ? "No machine that answered keeps this page." : "This page did not open.";
+      if (pageWait.missing.length) return `${lead} ${pageWait.missing.join(", ")} could not say whether it keeps it.`;
+      if (pageWait.answered) return lead;
       return app.hostedPages.openError || PAGE_REMOVED;
     }
     if (host.status.kind === "unreachable") return `${host.label} is not answering, so the page cannot open yet.`;
     if (missing) return PAGE_REMOVED;
     return `Opening the page from ${host.label}.`;
+  });
+
+  // A page a restart reopens that has since gone leaves the app home, with nothing said.
+  $effect(() => {
+    if (pageWait.page && pageWait.quiet && words === PAGE_REMOVED) stopPageWait();
   });
 </script>
 
@@ -55,17 +66,24 @@
       {#if needsSignIn}
         <button type="button" class="button primary" onclick={() => (app.accounts.hop ? signInThroughBrowser() : signIn())}>Sign in with a passkey</button>
       {/if}
+      {#if lockedOut}
+        <button type="button" class="button primary" onclick={unlockPageSearch}>{app.accounts.restored ? "Sign in to unlock" : "Unlock with a passkey"}</button>
+      {/if}
       <button type="button" class="button" onclick={stopPageWait}>Not now</button>
     </div>
   </div>
 {/if}
 
 <style>
+  /* The whole window, so none of the Treehouse around it shows while the page is on its way (COI-6366). */
   .wait {
-    position: fixed; z-index: 60; left: 50%; bottom: calc(var(--bottom-clear) + 16px); transform: translateX(-50%); box-sizing: border-box; width: min(420px, calc(100vw - 24px));
-    display: flex; flex-direction: column; gap: 10px; padding: 16px; border-radius: 12px; background: var(--surface); border: 1px solid var(--control-line); color: var(--text);
+    position: fixed; inset: 0; z-index: 60; box-sizing: border-box; background: var(--ground); color: var(--text);
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 24px calc(var(--safe-right) + 24px) calc(var(--bottom-clear) + 24px) calc(var(--safe-left) + 24px);
+    text-align: center;
   }
-  p { margin: 0; font-size: 15px; }
+  .wait p, .wait .row { max-width: 420px; }
+  .row { justify-content: center; }
+  p { margin: 0; font-size: 17px; }
   .failure { color: var(--danger-text); font-size: 13px; }
   .row { display: flex; flex-wrap: wrap; gap: 8px; }
 </style>

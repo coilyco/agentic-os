@@ -45,3 +45,7 @@ A deployment may put its own gate in front of the hosted client. That gate has t
 ## Android
 
 `share` is a command on the [Share target plugin](android-sharetarget.md). It takes only an `http` or `https` address, and the [emulator lane](android-emulator-lane.md) proves the sheet opens with `scripts/ci/lane-steps/share-page.json`. An app built before it says the sheet did not open and shows the address.
+
+## Reopening where the app was left (COI-6279)
+
+The Android app saves its place on every view change under `aterm.spot.v1` (`lib/spot.ts`, `lib/spot.svelte.ts`): the open page with its machine and the frame's scroll, else the open seat with its sidebar tab and sheet. After the system discards the app, a cold start reopens it through the same wait a page link uses, once the machine and sign-in are back. A launch address wins, a place older than 7 days is ignored, and a page that is gone leaves the app home without a word. A page frame reports its scroll through the [bridge](page-store.md) script, so a published page, which has no bridge, returns to its page but not its scroll. A seat's own scroll is not kept. Browsers restore nothing, since an address already names a page.

@@ -43,6 +43,23 @@ type overlayPersonality struct {
 	Geometry  string        `json:"geometry"`
 	Emblem    overlayEmblem `json:"emblem"`
 	Body      overlayBody   `json:"body"`
+	// Drawing prose for the creature. Nothing here draws it, and the contract
+	// is that nothing shipped is dropped.
+	Graft   string `json:"graft,omitempty"`
+	Surface string `json:"surface,omitempty"`
+}
+
+// A creature's render notes, shipped only for the roles that carry some.
+type overlayRender struct {
+	Lineage   string        `json:"lineage,omitempty"`
+	Negatives []string      `json:"negatives,omitempty"`
+	Words     []overlayWord `json:"words,omitempty"`
+}
+
+// One phrase the render swaps for another.
+type overlayWord struct {
+	From string `json:"from"`
+	To   string `json:"to"`
 }
 
 // What a session says as it closes, so a hold banner is not invented.
@@ -73,6 +90,7 @@ type overlayDocument struct {
 	// Solved across the whole roster upstream, which one overlay cannot do.
 	Background    string               `json:"background"`
 	Personalities []overlayPersonality `json:"personalities"`
+	Render        *overlayRender       `json:"render,omitempty"`
 }
 
 type overlayCarried struct {

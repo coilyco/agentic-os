@@ -17,7 +17,7 @@
   import SeatPreview from "./SeatPreview.svelte";
   import Vine from "./Vine.svelte";
   import { spotSeed } from "../lib/vine";
-  import { app, startRoles, askLineFor, asksOf, colorOf, glowSeats, layout, needsKaiIds, overviewShown, pinnedNow, showAllRoles, openByPerson, openSettings, reconnecting, openSeatOn, selectHost, selectRole, sessionById, showHost, waitingSeats } from "../lib/app.svelte";
+  import { app, startRoles, askLineFor, asksOf, colorOf, glowSeats, layout, needsKaiIds, overviewShown, pinnedNow, showAllRoles, openByPerson, openSettings, reconnecting, openSeatOn, retryHost, selectHost, selectRole, sessionById, showHost, waitingSeats } from "../lib/app.svelte";
   import { previewFor } from "../lib/preview";
   import { tip } from "../lib/tip";
   import type { Host, Session } from "../lib/protocol";
@@ -27,6 +27,8 @@
   import { activityFlag, activityWords } from "../lib/seat-activity";
   import { seatSummary, type Summary } from "../lib/seat-summary";
   import SeatCard from "./SeatCard.svelte";
+  import NeedsYou from "./NeedsYou.svelte";
+  import RetryLaunch from "./RetryLaunch.svelte";
   import { splitHidden } from "../lib/hidden-roles";
   import { hostRunning, orderSessions, roleFor, seatsText, sessionCode, sessionLabel, splitSessions } from "../lib/sessions";
   import { tablistKeys } from "../lib/tabs";
@@ -38,7 +40,7 @@
   import { foldOpen, toggleFold } from "../lib/seat-fold.svelte";
 
   // A hidden role's quiet seats leave the list. One that needs Kai, is pinned or is open stays.
-  const split = $derived(splitHidden(orderSessions(app.sessions, app.roles, pinnedNow), app.hiddenRoles, (seat) => seat.state === "failed" || pinnedNow(seat) || needs.has(seat.id) || seat.id === app.selectedSession));
+  const split = $derived(splitHidden(orderSessions(app.sessions, app.roles, (seat) => pinnedNow(seat) || waiting(seat, askLineFor(seat.id))), app.hiddenRoles, (seat) => seat.state === "failed" || pinnedNow(seat) || needs.has(seat.id) || seat.id === app.selectedSession));
   const live = $derived(splitSessions(split.shown));
   const onScreen = $derived(Boolean(app.selectedSession || app.selectedRole));
   const glowing = $derived(new Set(app.alerts.visual ? glowSeats().map((seat) => seat.sessionId) : []));
@@ -60,17 +62,16 @@
   const here = $derived(machines.find((row) => row.ids.includes(app.attachedHostId ?? "")));
   const hereLabel = $derived(here?.label ?? "");
   // The attached machine's other daemons count under its one heading (COI-5053).
-  // This machine lists the seats a person pinned and the one on screen. The rest wait behind a count (COI-5263).
+  // This machine lists the seats a person pinned, the one on screen and any waiting on her. The rest wait behind a count (COI-5263).
   const hereKey = $derived(here ? machineKey(here) : "here");
-  const hereFold = $derived(splitFold(live.running, (seat) => pinnedNow(seat) || seat.id === app.selectedSession));
+  const hereFold = $derived(splitFold(live.running, (seat) => pinnedNow(seat) || seat.id === app.selectedSession || waiting(seat, askLineFor(seat.id))));
   // Its other daemons' seats share the one fold, and show only what their role pins by default.
   const roles = $derived(startRoles());
   const underKey = $derived(here && live.running.length ? hereKey : undefined);
   const besideFolded = $derived(
-    underKey ? others.groups.filter((group) => group.machine === underKey).flatMap((group) => splitSessions(group.sessions).running.filter((seat) => !rolePinned(seat, roles))) : [],
+    underKey ? others.groups.filter((group) => group.machine === underKey).flatMap((group) => splitSessions(group.sessions).running.filter((seat) => !rolePinned(seat, roles) && !atPrompt(seat) && !needs.has(seat.id))) : [],
   );
   const hereFoldedCount = $derived(hereFold.folded.length + besideFolded.length);
-  const hereFoldWaiting = $derived(hereFold.folded.filter((seat) => waiting(seat, askLineFor(seat.id))).length + besideFolded.filter(atPrompt).length);
   const besideCount = $derived(others.groups.filter((group) => here && group.machine === machineKey(here)).reduce((sum, group) => sum + splitSessions(group.sessions).running.length, 0));
   // Machines with something a person can act on, said on the folded row.
   const troubled = $derived(machines.filter((row) => row.stale.length || (row.host.status.kind === "unreachable" && !row.host.brokered)).length);
@@ -228,6 +229,17 @@
   const kindOf = (host: Host): string => (reconnecting() && host.id === app.attachedHostId ? "reconnecting" : host.status.kind);
 
   // The kind leads, so a narrow row cuts the status before it cuts the kind.
+  // Hosts a Retry is asking, so the button stays up with its working word while the probe runs.
+  let retryingHosts = $state<string[]>([]);
+  async function askAgain(host: Host): Promise<void> {
+    retryingHosts = [...retryingHosts, host.id];
+    try {
+      await retryHost(host);
+    } finally {
+      retryingHosts = retryingHosts.filter((each) => each !== host.id);
+    }
+  }
+
   function hostDetail(row: MachineRow): string {
     const host = row.host;
     const status = hostStatus(row);
@@ -319,7 +331,7 @@
 </script>
 
 <!-- One tab stop per group: the selected tab, else the group's first. -->
-{#snippet seatTab(session: Session, group: Session[])}
+{#snippet seatTab(session: Session, group: Session[], row?: number)}
   {@const role = roleFor(session, app.roles)}
   {@const selected = app.selectedSession === session.id}
   <!-- The pool code shows only where a second seat answers to the same name. -->
@@ -336,6 +348,7 @@
     aria-label={sessionLabel(session, role, [pinned ? "pinned" : "", waiting(session, asking) && !asking && !opened.has(session.id) ? "needs you" : "", stateText(session, asking), activityWords(session.activity, now, session.stateSince)].filter(Boolean).join(", "))}
     tabindex={stop ? 0 : -1}
     class="tab seat"
+    style:grid-row={row}
     data-state={session.state}
     data-activity={activity(session, asking)}
     data-degraded={session.degraded.length > 0}
@@ -350,7 +363,7 @@
     data-tip-side="right"
     use:tip={glowing.has(session.id) ? "" : `${icons ? `${session.identity} // ` : ""}${about(session, asking)}`}
   >
-    <SeatCard name={session.identity} {code} summary={summary(session, asking)} waiting={waiting(session, asking)}>
+    <SeatCard name={session.identity} {code} machine={others.groups.length ? hereLabel : ""} summary={summary(session, asking)} waiting={waiting(session, asking)}>
       {#snippet creature()}
         <span class="avatar">
           <Creature role={role.slug} color={role.color} size={icons || (narrow && !sheet) ? 36 : 28} />
@@ -398,6 +411,9 @@
     {#each machines as row, index (row.host.id)}
       {#if row.stale[0]}
         <button type="button" class="button repair" style:grid-row={index + 1} aria-label={`Fix the direct route to ${row.label}`} onclick={() => fixRoute(row.stale[0]!)}>Fix</button>
+      {:else if row.host.status.kind === "unreachable" || retryingHosts.includes(row.host.id)}
+        {@const checking = retryingHosts.includes(row.host.id)}
+        <button type="button" class="button repair" style:grid-row={index + 1} aria-label={checking ? `Checking ${row.label}` : `Retry ${row.label}`} disabled={checking} onclick={() => askAgain(row.host)}>{checking ? "Checking" : "Retry"}</button>
       {/if}
     {/each}
   </div>
@@ -423,7 +439,7 @@
       </div>
     {/if}
     {#if all && hereFoldedCount}
-      <SeatFold machine={hereKey} label={hereLabel || "this machine"} count={hereFoldedCount} waiting={hereFoldWaiting} open={foldOpen(hereKey)} controls="seats-more-here" ontoggle={() => toggleFold(hereKey)} />
+      <SeatFold machine={hereKey} label={hereLabel || "this machine"} count={hereFoldedCount} open={foldOpen(hereKey)} controls="seats-more-here" ontoggle={() => toggleFold(hereKey)} />
       {#if foldOpen(hereKey) && hereFold.folded.length}
         <div id="seats-more-here" role="tablist" aria-label={`More seats on ${hereLabel || "this machine"}`} aria-orientation="vertical" tabindex="-1" onkeydown={tablistKeys}>
           {#each hereFold.folded as session (session.id)}{@render seatTab(session, hereFold.folded)}{/each}
@@ -437,8 +453,14 @@
 {#snippet failedGroup()}
   {#if live.failed.length}
     <h2 id="failed-label">Launch failed <span class="count">{live.failed.length}</span></h2>
-    <div role="tablist" aria-labelledby="failed-label" aria-orientation="vertical" tabindex="-1" onkeydown={tablistKeys}>
-      {#each live.failed as session (session.id)}{@render seatTab(session, live.failed)}{/each}
+    <div class="failed-rows">
+      <div role="tablist" aria-labelledby="failed-label" aria-orientation="vertical" tabindex="-1" onkeydown={tablistKeys}>
+        {#each live.failed as session, index (session.id)}{@render seatTab(session, live.failed, index + 1)}{/each}
+      </div>
+      <!-- Beside its row on screen, and outside the tablist, which holds tabs only. -->
+      {#each live.failed as session, index (session.id)}
+        <span class="retry-cell" style:grid-row={index + 1}><RetryLaunch {session} /></span>
+      {/each}
     </div>
   {/if}
 {/snippet}
@@ -507,9 +529,11 @@
           >
             {#if currentRole}<Creature role={currentRole.slug} color={currentRole.color} size={28} />{/if}
             <span class="who">{current?.identity ?? `Start ${currentRole?.displayName ?? "a seat"}`}</span>
-            {#if waitingElsewhere}<span class="elsewhere" aria-hidden="true">{waitingElsewhere}<span class="word">&nbsp;waiting</span></span>{/if}
+            {#if waitingElsewhere && reading}<span class="elsewhere" aria-hidden="true">{waitingElsewhere}<span class="word">&nbsp;waiting</span></span>{/if}
             <svg class="chevron" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M3 6l5 5 5-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></svg>
           </button>
+          <!-- Every seat waiting on Kai, one tap from the seat she is in (COI-6294). -->
+          {#if !reading}<NeedsYou />{/if}
           <!-- The seat's view, Send feedback and the rest sit in the sidebar this opens (COI-4088). -->
           <SidebarToggle />
         {:else if app.attachedHostId}
@@ -518,7 +542,7 @@
       </div>
     {/if}
     <!-- Settings is the page on a phone, so the host menu is not stacked above it. -->
-    {#if (!onScreen && !app.settingsOpen && !app.configurationOpen && !app.linearOpen) || menuOpen}
+    {#if (!onScreen && !app.settingsOpen && !app.configurationOpen && !app.linearOpen && !app.notificationsOpen) || menuOpen}
       <div id="sidebar-menu" class="menu" use:backCloses={menuOpen && closeMenu} data-flow={onScreen ? "sheet" : "page"} style:--menu-top={onScreen ? `${menuTop}px` : undefined}>
         <!-- Where the bar has no Home button, and on another host's page. -->
         {#if app.attachedHostId && (reading ? !underOverview : !onScreen && app.selectedHostId !== app.attachedHostId)}{@render homeButton(true)}{/if}
@@ -592,6 +616,10 @@
   .fold-note { flex: 1; min-width: 0; text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font: 400 12px var(--font-body); letter-spacing: 0; text-transform: none; color: var(--warn-text); }
   .fold-toggle .chevron { margin-left: auto; }
   /* A machine is one row, and what fixes its dead route sits at the end of that row. */
+  .failed-rows { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 6px; row-gap: 2px; align-items: center; }
+  .failed-rows [role="tablist"] { display: contents; }
+  .failed-rows .tab { grid-column: 1; }
+  .retry-cell { grid-column: 2; }
   .hosts { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 6px; row-gap: 2px; align-items: center; }
   .hosts [role="tablist"] { display: contents; }
   .hosts .tab { grid-column: 1; }
@@ -678,7 +706,7 @@
   /* A phone has no sidebar, and half a screen of bark reads as a fault. */
   .sidebar[data-mode="narrow"] { background-image: none; }
   .sidebar[data-mode="icons"] { padding-top: calc(8px + var(--top-clear)); }
-  .sidebar[data-mode="icons"] :is(h2, .text, .row-vine, .waiting, .note-actions), .sidebar[data-mode="icons"] .seat :global(:is(.title, .summary)) { display: none; }
+  .sidebar[data-mode="icons"] :is(h2, .text, .row-vine, .waiting, .note-actions), .sidebar[data-mode="icons"] .seat :global(:is(.title, .summary, .machine)) { display: none; }
   .sidebar[data-mode="icons"] .seat :global(.card) { display: flex; flex: none; }
   .sidebar[data-mode="icons"] :is(.shrink, .rail-button) { align-self: center; flex: none; }
   .sidebar[data-mode="icons"] .shrink { margin: 0 auto 4px; }

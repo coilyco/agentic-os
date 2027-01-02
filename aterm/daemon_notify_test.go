@@ -66,18 +66,10 @@ func TestNotifyFromACoordinatorSeatReachesASubscribedClientOnce(t *testing.T) {
 	if _, err := time.Parse(time.RFC3339, event.At); err != nil {
 		t.Fatalf("at %q is not RFC 3339: %v", event.At, err)
 	}
-	// Not replayed: a client that subscribes afterwards is told nothing of it.
+	// A later subscriber finds it once, flagged so it plays no chime (COI-6389).
 	late := subscribedClient(t)
-	deadline := time.Now().Add(700 * time.Millisecond)
-	for time.Now().Before(deadline) {
-		_ = late.raw.SetReadDeadline(deadline)
-		message, err := late.read()
-		if err != nil {
-			break
-		}
-		if message.Type == "notify" {
-			t.Fatalf("a late subscriber was replayed %+v", message.Notify)
-		}
+	if replayed := nextFrame(t, late, "notify"); !replayed.Replay || replayed.Notify == nil || replayed.Notify.ID != event.ID {
+		t.Fatalf("a late subscriber was sent %+v, want a replay of %s", replayed, event.ID)
 	}
 }
 
@@ -159,7 +151,8 @@ func TestNotifyPushesToABrowserThatIsNotConnected(t *testing.T) {
 		t.Fatal(err)
 	}
 	_ = browser.Close()
-	if _, err := notifyFrame(t, coordinator, "Decision needed", "Ship it?"); err != nil {
+	sent, err := notifyFrame(t, coordinator, "Decision needed", "Ship it?")
+	if err != nil {
 		t.Fatalf("notify: %v", err)
 	}
 	select {
@@ -169,7 +162,7 @@ func TestNotifyPushesToABrowserThatIsNotConnected(t *testing.T) {
 			t.Fatal(err)
 		}
 		want := pushPayload{Kind: "notify", Session: "eng-platform-beetle-ox", Role: "eng-platform", Identity: "Beetle-Ox",
-			Title: "Decision needed", Body: "Ship it?", Tag: "aterm-eng-platform-beetle-ox"}
+			Title: "Decision needed", Body: "Ship it?", Tag: "aterm-eng-platform-beetle-ox", Note: sent.NotifyID}
 		if payload != want {
 			t.Fatalf("push = %+v, want %+v", payload, want)
 		}

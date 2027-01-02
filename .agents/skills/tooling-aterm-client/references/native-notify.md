@@ -19,6 +19,18 @@ The official plugin's Mac half posts through `NSUserNotificationCenter`, drops t
 * **Small icon** - on Android the notification names `ic_stat_treehouse`, a flat white canopy in `aterm-android/src-tauri/icons/android/drawable-*`, which `scripts/aterm-android-icons.sh` writes from the client's canopy and the build copies into `res/` with the launcher icons. Without it the plugin falls back to Android's circled "i" (COI-3613).
 * **Tap** - on Android a tap on a plain notification comes back as the plugin's `actionPerformed` event, but with no notification or extras in it: the plugin never fills `sourceJson` (checked in 2.7.0, 2.8.0 and 2.8.1, and seen on the emulator as `{actionId: "tap"}`). The page therefore gives each seat its own notification id, records what it raised in `aterm.notified.v1`, and on a tap asks the plugin what still shows (`get_active`). The newest raised notification that is gone is the one tapped, and that seat opens. Swiping away a newer notification and then tapping an older one can open the wrong seat.
 
+## Where a ping lives (COI-6385)
+
+A `notify` frame is sent once and the daemon keeps no copy, so a ping lives in three places: the system's own notification list (Notification Center, the Android shade, the browser's push tray), `app.notify` which holds only the latest, and, since COI-6385, the per-device list in `aterm.notices.v1` that the Seats page shows under Waiting on you. A client not attached at that moment holds nothing, and the system list is then the only copy.
+
+A daemon that lists `notify_replay` (COI-6389) keeps each ping with a `session` for 7 days, newest 50, and sends every unseen one again, oldest first, as `notify` with `replay: true` when a client subscribes. The client lists a replay and makes no sound or banner. Opening or clearing a kept note sends `notice_seen` with `notify_id`, the daemon marks it seen for every device and answers `unseen`, and other attached clients get the same frame with no id, which empties their lists. A note put away while that daemon is out of reach waits in `aterm.notices-seen.v1` and is sent when it attaches, so a replay never lists it again.
+
+## The Notifications page (COI-6416)
+
+Every `notify` this device hears, live or replayed, is kept in `aterm.pushlog.v1` for 7 days (newest 200, one row per ping id) and listed on the Notifications page at `#/notifications`. A ping that asks something of Kai carries `needs` (and `deadline`, `link`) from the daemon and sits under "Needs you" until she opens it, marks it done, or the page it names stops waiting. Everything else is FYI. A daemon that lists `notify_log` is asked for its whole kept history on attach (`pings` newest first, `seen` ids), so pings sent while this device was away are listed and an ask cleared on another device closes here. A tap on any ping (service worker, Mac, Android, the in-app toast) opens `#/notifications/<ping id>` scrolled to that row, never a bare seat. The Web Push payload names the ping in `note`, and Android's `aterm.notified.v1` record keeps it beside the seat. A Mac tap carries only the seat and page, so the page lands on the newest row from that seat, as it does for a daemon that sends no `note`.
+
+**A `notify` with `quiet: true` is FYI the daemon pushed nowhere (COI-6371).** The client lists it on the Notifications page and does nothing else: no chime, no system notice, no toast, no row under Waiting on you. A ping without `quiet` behaves as before, and `needs` still marks a Needs-you row.
+
 ## Not verified
 
 * The Mac app showing a banner, and a click opening its seat. The commands compile and their parsing is tested, and nothing has posted on a real desktop. An ad-hoc build resets macOS privacy grants (COI-3477).

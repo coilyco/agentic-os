@@ -133,6 +133,8 @@ type ptySession struct {
 	modeTracker
 	lastOutput time.Time
 	lastInput  time.Time
+	// turnDirect is that the latest input to the seat was Kai's own. Guarded by mu.
+	turnDirect bool
 	// edits counts a person's keys that changed the box, and editedLast is the latest.
 	edits      uint64
 	editedLast time.Time
@@ -188,7 +190,8 @@ type ptySession struct {
 	submitHeld func()
 	wake       chan struct{}
 	done       chan struct{}
-	// loops is the delivery loop, which a shutdown waits for (COI-3581).
+	// loops are the holder reader, exit watch and delivery loop, which a shutdown waits
+	// for (COI-3581, COI-6300).
 	loops sync.WaitGroup
 	// forgotten closes once the daemon has dropped the session's name, which is
 	// after done: a reply that the name is free waits on this one.
@@ -218,6 +221,8 @@ type ptySession struct {
 	// before the daemon first saw it is unknown, so a restart counts from the restart.
 	stateNow   string
 	stateSince time.Time
+	// progStatus is what the seat's program reported over OSC 7501 (COI-6290).
+	progStatus programStatus
 	// screenNow is the detector's finer reading, pushed when it flips. See detectScreen.
 	screenNow string
 	// notices and settings are what the harness shows its user beyond the transcript.
@@ -294,7 +299,7 @@ func startPTYSession(d *daemon, name string, message frame) (*ptySession, error)
 		suffix = randomID(3)
 	} else {
 		token = randomID(24)
-		env, suffix = d.withGuardShims(d.withOpenShims(d.withCDPEndpoint(d.withDaemonSocket(d.withSeatEnv(sessionEnv(message.Env, name, token))), token))), token[:6]
+		env, suffix = d.withGuardShims(d.withOpenShims(d.withCDPEndpoint(d.withDaemonSocket(d.withSubagentCap(d.withSeatEnv(sessionEnv(message.Env, name, token)))), token))), token[:6]
 	}
 	env = withSessionOrigin(env, message.Origin)
 	var asSeat string
@@ -401,14 +406,14 @@ func (d *daemon) connectHolder(socket string, adopted bool) (*ptySession, error)
 // watch starts reading the holder, which is how a session learns it ended. Call it once
 // the daemon holds the name: an earlier exit is forgotten before it is held (COI-4771).
 func (s *ptySession) watch() {
-	go s.readHold()
-	go s.waitEnded(neverLimit, childPollEvery)
+	s.loops.Go(s.readHold)
+	s.loops.Go(func() { s.waitEnded(neverLimit, childPollEvery) })
 	if s.kind != kindTerminal {
 		s.loops.Go(s.deliverLoop)
 	}
 }
 
-// loopsStopped waits up to grace for the delivery loop to return after the session ends.
+// loopsStopped waits up to grace for the session's loops to return after it ends.
 func (s *ptySession) loopsStopped(grace time.Duration) {
 	stopped := make(chan struct{})
 	go func() {
@@ -535,6 +540,9 @@ func (s *ptySession) output(chunk []byte) {
 	degradedBefore := len(s.degraded)
 	pasteSeenBefore := s.pasteSeen
 	s.scanModes(chunk)
+	probe := s.kind != kindTerminal && s.progStatus.scan(chunk, s.lastOutput)
+	// A holder's replay is old output, so a probe in it is not a program waiting now.
+	probe = probe && offset >= s.replayEnd
 	if !pasteSeenBefore && s.pasteSeen {
 		s.pasteSince = s.lastOutput
 	}
@@ -558,6 +566,9 @@ func (s *ptySession) output(chunk []byte) {
 	lost := writeTo(clients, frame{Type: "output", Session: s.name, Data: chunk, Offset: offset})
 	s.stream.Unlock()
 	s.detachAll(lost)
+	if probe {
+		_ = s.writePTY(statusReply)
+	}
 	if s.kind == kindTerminal {
 		return
 	}
@@ -931,6 +942,9 @@ func (s *ptySession) typeInput(data []byte) error {
 	}
 	s.mu.Lock()
 	s.lastInput = time.Now()
+	if !atCard && bytes.ContainsRune(data, '\r') {
+		s.turnDirect = true
+	}
 	drafting, counted := s.unsentDraft() != draftNone, s.draft
 	before := s.keys
 	before.tail = slices.Clone(before.tail)
@@ -1237,6 +1251,9 @@ func (s *ptySession) currentState(now time.Time, lines []string, ready bool, qui
 			s.screenNow = held
 		}
 	}
+	if ready && s.kind != kindTerminal {
+		state = s.progStatus.over(state, quiet)
+	}
 	if s.stateNow != state {
 		s.stateNow, s.stateSince = state, now
 		if state == stateStarting && !s.started.IsZero() {
@@ -1471,6 +1488,9 @@ func (s *ptySession) deliverNext(now time.Time) {
 	typing := &delivery{s: s, base: s.edits}
 	trace := s.deliveryTrace(now)
 	s.mu.Unlock()
+	if !next.direct {
+		s.noteInput(false)
+	}
 	if next.human {
 		s.noteTyped(next, time.Now())
 	} else {
@@ -1518,6 +1538,9 @@ func (s *ptySession) deliverNext(now time.Time) {
 	if err != nil {
 		next.setState("failed", "writing to "+s.name+": "+err.Error())
 		return
+	}
+	if next.direct {
+		s.noteInput(true)
 	}
 	next.setState("delivered", next.note)
 	s.d.pushSessions()
@@ -1570,6 +1593,7 @@ func (s *ptySession) statusAs(lines int, show func([]string) []string) sessionSt
 		QuietSeconds: int(quiet / time.Second), InputSeconds: input,
 		Drafted: s.unsentDraft() != draftNone, Pending: len(s.pending), Clients: len(s.clients),
 		Rows: rows, Cols: cols, Prompt: promptLines(s.seat, s.cardLines(text)), Screen: tailLines(text, lines),
+		Reported: s.progStatus.view(),
 	}
 }
 
@@ -1641,6 +1665,7 @@ func (s *ptySession) view() sessionView {
 		ActivityAt:   activityAt,
 		Notices:      s.notices.view(),
 		Harness:      s.settings.view(),
+		Reported:     s.progStatus.view(),
 	}
 }
 

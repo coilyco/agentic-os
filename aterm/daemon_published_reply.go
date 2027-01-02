@@ -155,9 +155,20 @@ func (d *daemon) publishedReply(cl *client, message frame) error {
 	return nil
 }
 
-// routeReply hands body to whoever published page last, this host or a linked one.
-func (d *daemon) routeReply(page, body string) (frame, error) {
-	entry, here := d.publishedOwner(page)
+// publisherLookup is who published a page, from this host and every linked one. host is
+// the linked publisher whose record is newest, and here says this host holds one.
+type publisherLookup struct {
+	entry   publishedPage
+	here    bool
+	host    string
+	asked   []string
+	unasked []string
+}
+
+// findPublisher asks every link whether it published page, and picks the latest.
+func (d *daemon) findPublisher(page string) publisherLookup {
+	found := publisherLookup{asked: []string{}, unasked: []string{}}
+	found.entry, found.here = d.publishedOwner(page)
 	links := d.mesh.links()
 	answers, failures := make([]frame, len(links)), make([]error, len(links))
 	var group sync.WaitGroup
@@ -170,27 +181,33 @@ func (d *daemon) routeReply(page, body string) (frame, error) {
 	}
 	group.Wait()
 	var latest time.Time
-	if here {
-		latest = entry.Published
+	if found.here {
+		latest = found.entry.Published
 	}
-	host, asked, unasked := "", []string{}, []string{}
 	for index, link := range links {
 		if failures[index] != nil {
-			unasked = append(unasked, failures[index].Error())
+			found.unasked = append(found.unasked, failures[index].Error())
 			continue
 		}
-		asked = append(asked, link.host)
+		found.asked = append(found.asked, link.host)
 		if at := answers[index].PublishedAt; answers[index].Held && at != nil && (latest.IsZero() || at.After(latest)) {
-			host, latest = link.host, *at
+			found.host, latest = link.host, *at
 		}
 	}
+	return found
+}
+
+// routeReply hands body to whoever published page last, this host or a linked one.
+func (d *daemon) routeReply(page, body string) (frame, error) {
+	found := d.findPublisher(page)
+	entry, here, host, asked, unasked := found.entry, found.here, found.host, found.asked, found.unasked
 	switch {
 	case host != "":
 		link := d.mesh.replyLink(host)
 		if link == nil {
 			return frame{}, withReason(reasonNoPublisher, fmt.Errorf("%s published this page and its link just closed, so the reply was not sent", host))
 		}
-		answer, err := link.call(frame{Type: meshPageReply, PageID: page, Body: body}, replyRelayed())
+		answer, err := link.call(frame{Type: meshPageReply, PageID: page, Body: body}, d.replyRelayed())
 		if err != nil {
 			return frame{}, withReason(reasonNoPublisher, fmt.Errorf("%s published this page and did not take the reply: %w", host, err))
 		}

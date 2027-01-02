@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { MAX_ATTACHMENTS, prepare, refusalFor, uploadAll, uploadLine, type Channels, type Source } from "./attach";
+import { MAX_ATTACHMENTS, prepare, refusalFor, SINGLE_FRAME_BYTES, uploadAll, uploadLine, type Channels, type Source } from "./attach";
 
 const file = (name: string, type: string, size = 1) => new File([new Uint8Array(size)], name, { type });
 const host = () => {
@@ -18,6 +18,22 @@ describe("which route a file takes", () => {
     expect(paths).toEqual(["/images/a.png", "/files/b.mp4", "/files/c.gif"]);
     expect(image).toHaveBeenCalledTimes(1);
     expect(other).toHaveBeenCalledTimes(2);
+  });
+
+  it("sends a picture over one frame in pieces, named as a picture, and a small one whole (COI-6423)", async () => {
+    const image = vi.fn(async () => "/images/whole.jpg");
+    const other = vi.fn(async (_id: string, source: Source) => `/files/${source.name}`);
+    const channels: Channels = { images: { maxBytes: 3_000_000, upload: image }, files: { maxBytes: 100_000_000, upload: other } };
+    const paths = await uploadAll(channels, "s1", [file("whole.jpg", "image/jpeg", SINGLE_FRAME_BYTES), file("IMG_1.JPG", "image/jpeg", SINGLE_FRAME_BYTES + 1), file("", "image/png", 2_000_000), file("cam", "image/webp", 800_000)]);
+    expect(paths).toEqual(["/images/whole.jpg", "/files/IMG_1.JPG", "/files/image.png", "/files/cam.webp"]);
+    expect(image).toHaveBeenCalledTimes(1);
+    expect(refusalFor(file("p.png", "image/png", 2_000_000), channels)).toBeNull();
+  });
+
+  it("keeps one frame for a picture when the host takes no files", async () => {
+    const image = vi.fn(async () => "/images/p.png");
+    await uploadAll({ images: { maxBytes: 3_000_000, upload: image } }, "s1", [file("p.png", "image/png", 2_000_000)]);
+    expect(image).toHaveBeenCalledTimes(1);
   });
 
   it("says why a host cannot take a file, naming the file and the cap", () => {

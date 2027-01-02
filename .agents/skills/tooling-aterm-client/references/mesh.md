@@ -90,7 +90,7 @@ A daemon with a tailnet port sweeps its online peers every 15 seconds, over the 
 * `mesh_status` answers one session's redacted status.
 * `mesh_page_store` answers one page's answer store to a role.
 * `mesh_page_remove` removes a page this host keeps whose hosting seat has ended.
-* `mesh_page_owner` answers whether this host published a page, and when. `mesh_page_reply` types the owner's [reply](page-store.md#the-reply-box) there, and `mesh_page_director` asks a peer for a live director to take one.
+* `mesh_page_owner` answers whether this host published a page, and when. `mesh_page_reply` types the owner's [reply](page-store.md#the-reply-box) there, `mesh_page_view` and `mesh_page_views` count and read [page views](page-views.md) there on the same terms, and `mesh_page_director` asks a peer for a live director to take one.
 * `hello` and `welcome` carry `features` and `host_kind`, which is how a peer is known to take over [timers](seat-timers.md#when-the-host-is-gone).
 * `mesh_close` and `mesh_drop` end a session or discard its mail, for a director or the operator.
 * `mesh_redirect` queues one undelivered message from a stuck seat on the sender's host onto a same-role seat here, stamped with its original sender. The receipts then follow `mesh_event` back, forwarded on if that sender is on a third host.

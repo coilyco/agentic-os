@@ -49,6 +49,18 @@ seat of, comma-separated (COI-5052). Unset keeps none, and no role ships in the 
 
 `treectl host keep` prints each kept role with its seat, or why it has none.
 
+## Subagent cap
+
+Every seat the daemon starts carries `CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS` (COI-6304). Claude
+Code 2.1.349 raised its default from 20 to 64, and seats share one memory boundary (COI-5932).
+
+* **The cap is one per 8 GiB of memory, from 2 to 8.** Memory is the smaller of the host's
+  and every cgroup `memory.max` above the daemon, so a 3 GiB pod gets 2 and a 60 GB host gets 7.
+* **`ATERM_SUBAGENT_CAP` sets a number for a host** in the daemon's environment or `daemon.env`.
+* **A launcher's own value wins,** and an unreadable memory size gives 2.
+* **A seat launched before the daemon upgraded keeps its old value.** Check with
+  `printenv CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS` in a seat launched after the restart.
+
 ## Session size mark
 
 A seat whose session root (shadow, temp and scratch) passes the mark is told, and so is a

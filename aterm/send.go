@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"math"
@@ -282,6 +283,30 @@ func newDaemonCommand() *cli.Command {
 				Usage:   "stash an unsent draft left untouched this long out of its box, 0 for never",
 				Sources: cli.EnvVars(draftStashAfterEnv),
 			},
+			&cli.DurationFlag{
+				Name:    "dismissed-expiry",
+				Value:   defaultDismissedExpiry,
+				Usage:   "remove a dismissed page this long after its dismissal, unless it is restored first, 0 for never",
+				Sources: cli.EnvVars(dismissedExpiryEnv),
+			},
+			&cli.BoolFlag{
+				Name:    "auto-reopen",
+				Value:   true,
+				Usage:   "when the daemon starts, reopen the seats whose holders a restart ended, 0 for off",
+				Sources: cli.EnvVars(autoReopenEnv),
+			},
+			&cli.DurationFlag{
+				Name:    "auto-reopen-window",
+				Value:   defaultAutoReopenWindow,
+				Usage:   "reopen only seats lost this long before the daemon started",
+				Sources: cli.EnvVars(autoReopenWindowEnv),
+			},
+			&cli.IntFlag{
+				Name:    "auto-reopen-per-minute",
+				Value:   defaultAutoReopenRate,
+				Usage:   "reopen at most this many lost seats a minute",
+				Sources: cli.EnvVars(autoReopenRateEnv),
+			},
 			&cli.StringFlag{
 				Name:    "pty-size",
 				Value:   string(sizeLatest),
@@ -397,7 +422,11 @@ func newDaemonCommand() *cli.Command {
 				SessionWarnGB:      int(cmd.Int("session-warn-gb")),
 				ImageBudget:        cmd.Int64("image-budget"),
 				FileMax:            cmd.Int64("file-max-bytes"),
-				PtySize:            ptySize,
+				DismissedExpiry:    cmd.Duration("dismissed-expiry"),
+				AutoReopen: autoReopenSettings{
+					Enabled: cmd.Bool("auto-reopen"), Window: cmd.Duration("auto-reopen-window"), PerMinute: int(cmd.Int("auto-reopen-per-minute")),
+				},
+				PtySize: ptySize,
 				Treehouse: treehouseOptions{
 					Broker:      cmd.String("treehouse-broker"),
 					Accounts:    cmd.String("treehouse-accounts"),
@@ -432,6 +461,7 @@ func newSendCommand() *cli.Command {
 			&cli.BoolFlag{Name: "launch", Usage: "when no session answers to a role, open one and deliver into it, and exit 1 if it dies first"},
 			&cli.StringFlag{Name: "seat", Usage: "the harness --launch or --new opens, the role's own when absent"},
 			&cli.BoolFlag{Name: "new", Usage: "open a new instance of the role even when one is live, and deliver into it"},
+			&cli.StringFlag{Name: "effort", Usage: "with --launch or --new, open the seat at this effort level (" + strings.Join(effortLevels, ", ") + ") for its session only, claude only. A live seat is set with `treehouse effort`"},
 			&cli.BoolFlag{Name: "notify-idle", Usage: "type one line into this session when the target next goes idle after the message lands"},
 			&cli.BoolFlag{Name: "urgent", Usage: "alert the operator if the target is waiting at a card, instead of only queueing"},
 			&cli.BoolFlag{Name: "interrupt", Usage: "stop a busy target's turn with Esc first, so the message is its next prompt. Director only, one live seat on this host"},
@@ -483,7 +513,8 @@ func newSendCommand() *cli.Command {
 			}
 			state, err := sendMessage(args[0], body, sendOptions{Ack: ack, Launch: cmd.Bool("launch"), Fresh: cmd.Bool("new"),
 				NotifyIdle: cmd.Bool("notify-idle"), Wait: wait, Seat: cmd.String("seat"),
-				Urgent: cmd.Bool("urgent"), Deadline: deadline, Interrupt: cmd.Bool("interrupt")})
+				Urgent: cmd.Bool("urgent"), Deadline: deadline, Interrupt: cmd.Bool("interrupt"),
+				Effort: strings.TrimSpace(cmd.String("effort"))})
 			if err != nil {
 				return err
 			}
@@ -514,6 +545,8 @@ type sendOptions struct {
 	Interrupt bool
 	// Ack is how long the target has to write back before the sender is told (COI-5985).
 	Ack time.Duration
+	// Effort is the level a launch opens its seat at, empty for the role's own.
+	Effort string
 }
 
 // parseAck reads --ack as a duration, 5m for a bare --dispatch, and zero for neither.
@@ -551,6 +584,15 @@ func sendMessage(target, body string, opts sendOptions) (peerMessage, error) {
 	}
 	if opts.Seat != "" && !isNativeHarness(opts.Seat) {
 		return peerMessage{}, withExit(exitUsage, fmt.Errorf("no harness named %q", opts.Seat))
+	}
+	if opts.Effort != "" {
+		if !opts.Launch && !opts.Fresh {
+			return peerMessage{}, withExit(exitUsage, errors.New(
+				"--effort sets the level of a seat a send opens, so it takes --launch or --new. `treehouse effort` sets a live seat's"))
+		}
+		if err := checkEffort(opts.Seat, opts.Effort); err != nil {
+			return peerMessage{}, withExit(exitUsage, err)
+		}
 	}
 	remote := strings.Contains(target, "@")
 	// Ahead of the daemon, which would hold the message three minutes for a
@@ -594,13 +636,18 @@ func sendMessage(target, body string, opts sendOptions) (peerMessage, error) {
 		return peerMessage{}, fmt.Errorf("the running treehouse daemon predates send --ack and would watch for no answer. " +
 			"It restarts on the upgraded binary after five idle minutes")
 	}
+	if opts.Effort != "" && !slices.Contains(c.features, effortFeature) {
+		return peerMessage{}, fmt.Errorf("the running treehouse daemon predates --effort and would open the seat at the role's own level. " +
+			"It restarts on the upgraded binary after five idle minutes")
+	}
 	if opts.Interrupt && !slices.Contains(c.features, sendInterruptFeature) {
 		return peerMessage{}, fmt.Errorf("the running treehouse daemon predates send --interrupt and would only queue. " +
 			"It restarts on the upgraded binary after five idle minutes")
 	}
 	reply, err := c.request(frame{Type: "send", Token: token, Target: target, Body: body, Launch: opts.Launch, New: opts.Fresh,
 		NotifyIdle: opts.NotifyIdle, Wait: int(math.Ceil(opts.Wait.Seconds())), Seat: opts.Seat,
-		Urgent: opts.Urgent, Deadline: opts.Deadline, Interrupt: opts.Interrupt, Ack: int(math.Ceil(opts.Ack.Seconds()))})
+		Urgent: opts.Urgent, Deadline: opts.Deadline, Interrupt: opts.Interrupt, Ack: int(math.Ceil(opts.Ack.Seconds())),
+		Effort: opts.Effort})
 	if err != nil {
 		if reply.Code != 0 {
 			return peerMessage{}, withExit(reply.Code, err)
@@ -635,7 +682,11 @@ func sendMessage(target, body string, opts sendOptions) (peerMessage, error) {
 		go func() { adopted <- awaitSession(watch, state, outcome, sendWaitLimit(opts.Wait)) }()
 	}
 	if !elsewhere {
-		if launchErr := openRole(state.Target, opts.Seat); launchErr != nil {
+		open := func() error { return openRole(state.Target, opts.Seat) }
+		if opts.Effort != "" {
+			open = func() error { return openRoleAt(state.Target, opts.Seat, opts.Effort) }
+		}
+		if launchErr := open(); launchErr != nil {
 			return state, fmt.Errorf("the message waits for %s, but opening it failed: %w", target, launchErr)
 		}
 	}
@@ -660,6 +711,9 @@ func sendWaitLimit(wait time.Duration) time.Duration {
 
 // openRole is launchRole, replaceable so a test can open the role itself.
 var openRole = launchRole
+
+// openRoleAt is launchRoleAt, replaceable for the same reason.
+var openRoleAt = launchRoleAt
 
 // awaitSession reads until delivered, failed or limit, so a dying seat is reported
 // (COI-4702). With a wait, the clock restarts when the new instance takes the message.
@@ -689,6 +743,11 @@ func awaitSession(watch *conn, state peerMessage, limit, wait time.Duration) pee
 // ordinary one. Headless, since nobody is at a launch the daemon starts.
 func launchRole(role, seat string) error {
 	return runSelf(launchRoleArgs(role, seat))
+}
+
+// launchRoleAt is launchRole at an effort level the sender named, for that seat only.
+func launchRoleAt(role, seat, effort string) error {
+	return runSelf(launchRoleArgs(role, seat, "--effort", effort))
 }
 
 // reopenSeat resumes a closed seat's conversation through this binary, the
@@ -722,8 +781,9 @@ func runSelf(args []string) error {
 	return nil
 }
 
-func launchRoleArgs(role, seat string) []string {
-	args := []string{"--headless", role}
+func launchRoleArgs(role, seat string, flags ...string) []string {
+	args := append([]string{"--headless"}, flags...)
+	args = append(args, role)
 	if seat != "" {
 		args = append(args, seat)
 	}

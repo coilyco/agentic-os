@@ -70,6 +70,12 @@ function matchesIn(text: string, rules: readonly RegExp[]): string[] {
   return spans.filter((span) => !inside(span)).sort((a, b) => a.from - b.from).map((span) => span.ref);
 }
 
+/** The words a pattern reads whole as a ref: its match spans the entire word. */
+export function matchingRefs(words: readonly string[], patterns: readonly LinkPattern[]): string[] {
+  const rules = compiled(patterns);
+  return words.filter((word) => rules.some((rule) => [...word.matchAll(rule)].some((match) => match.index === 0 && match[0] === word)));
+}
+
 /** Each ref once, in the order written. A ref in code is being quoted, so it is left. */
 export function findRefs(markdown: string, patterns: readonly LinkPattern[]): string[] {
   const rules = compiled(patterns);

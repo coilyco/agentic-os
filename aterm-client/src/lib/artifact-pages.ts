@@ -6,6 +6,7 @@ import { brandedDocument, brandSheet } from "./brand-sheet";
 import { viewDocument } from "./view-document";
 import { isArtifactUrl } from "./open-external";
 import { withLinkScript } from "./page-links";
+import { withRefsScript } from "./page-refs";
 import { withFormScript } from "./page-forms";
 import { withUtcScript } from "./utc-page";
 import type { SeatArtifact } from "./protocol";
@@ -27,10 +28,10 @@ export const PAGE_HOSTS = [
 
 const BRAND = brandSheet(appCss, controlsCss);
 
-/** The source: policy, links, local times, forms (COI-5573) and classes. */
+/** The source: policy, links, refs (COI-6369), local times, forms (COI-5573), classes. */
 export function pageDocument(html: string): string {
   const theme = typeof document !== "undefined" && document.documentElement.dataset.theme === "light" ? "light" : "dark";
-  return brandedDocument(withFormScript(withUtcScript(withLinkScript(viewDocument(html, { resourceDomains: PAGE_HOSTS })))), BRAND, theme);
+  return brandedDocument(withFormScript(withUtcScript(withRefsScript(withLinkScript(viewDocument(html, { resourceDomains: PAGE_HOSTS }))))), BRAND, theme);
 }
 
 /** A page that calls window.claude reads and saves state a sandbox here does not have. */

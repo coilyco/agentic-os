@@ -4,9 +4,10 @@
   import { backCloses } from "../lib/back.svelte";
   import { onDestroy, onMount } from "svelte";
   import { app } from "../lib/app.svelte";
+  import { theme } from "../lib/theme.svelte";
   import { openLink } from "../lib/link-notice.svelte";
   import { PostMessageTransport } from "@modelcontextprotocol/ext-apps/app-bridge";
-  import { resultText, AppBridgeHandshakeBuffer, viewDocument, type DisplayMode, type View } from "../lib/mcp-apps";
+  import { resultText, AppBridgeHandshakeBuffer, viewDocument, type DisplayMode, type HostContext, type View } from "../lib/mcp-apps";
 
   let { view }: { view: View } = $props();
 
@@ -22,12 +23,20 @@
   let showText = $state(false);
   let bridge: AppBridgeHandshakeBuffer | undefined;
   let startTimer: ReturnType<typeof setTimeout> | undefined;
+  let stopWatching: (() => void) | undefined;
   // A view re-sent with its result carries the same html, so srcdoc does not change and the view does not reload.
   const doc = $derived(viewDocument(view.html, view.csp));
 
+  /** Inline the view sizes itself, so only its width is ours to say. Full screen fixes both. */
+  function dimensions(): HostContext["containerDimensions"] {
+    const width = frame?.clientWidth ?? 360;
+    if (fullscreen) return { height: frame?.clientHeight ?? window.innerHeight, width };
+    return { maxHeight: MAX_INLINE_HEIGHT, width };
+  }
+
   function setMode(mode: DisplayMode): DisplayMode {
     fullscreen = mode === "fullscreen";
-    bridge?.updateContext({ displayMode: mode });
+    bridge?.updateContext({ displayMode: mode, containerDimensions: dimensions() });
     return mode;
   }
 
@@ -42,19 +51,23 @@
         started: () => (silent = false),
       },
       {
-        theme: "dark",
+        theme: theme.resolved,
         displayMode: "inline",
         availableDisplayModes: ["inline", "fullscreen"],
         platform: matchMedia("(pointer: coarse)").matches ? "mobile" : "web",
         locale: navigator.language,
         timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-        containerDimensions: { maxHeight: MAX_INLINE_HEIGHT, width: frame?.clientWidth ?? 360 },
+        containerDimensions: dimensions(),
       },
     );
     // A sandboxed view has an opaque origin, so its window is how it is known.
     const win = frame?.contentWindow;
     if (win) void bridge.connect(new PostMessageTransport(win, win));
     sync();
+    // Rotating, resizing and full screen move the frame, and the view lays out from it.
+    const resized = frame && new ResizeObserver(() => bridge?.updateContext({ containerDimensions: dimensions() }));
+    if (frame) resized?.observe(frame);
+    stopWatching = () => resized?.disconnect();
     startTimer = setTimeout(() => {
       if (!bridge?.started) silent = true;
     }, START_MS);
@@ -71,8 +84,14 @@
 
   $effect(sync);
 
+  // Settings can flip the theme while a view is open.
+  $effect(() => {
+    bridge?.updateContext({ theme: theme.resolved });
+  });
+
   onDestroy(() => {
     clearTimeout(startTimer);
+    stopWatching?.();
     void bridge?.close();
   });
 

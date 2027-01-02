@@ -2,7 +2,8 @@
 """Apply public-safe base keys into ~/.claude/settings.json, and goose's hook plugin.
 
 The fleet-wide keys every host gets whether or not the private overlay is
-present. Auto-memory is off because point-in-time memory drifts, and Claude in
+present. Auto-memory is off by default because point-in-time memory drifts (a
+director role turns it on per launch), and Claude in
 Chrome is denied because browser computer-use should be a session opt-in.
 Additive and key-scoped: it sets only the keys it owns and preserves the rest
 verbatim, so the harness and the bridge merge can share the file.
@@ -50,6 +51,9 @@ RETIRED_DENIED_PERMISSIONS = [
     "Bash(mongo *)",
     # Edit(path) rules cover every file-editing tool. Write(path) matches nothing.
     "Write(**/.claude/projects/**/memory/**)",
+    # Moved into the native launch, per role (COI-6470). Left here it stays on
+    # every converged host and beats the director roles' memory.
+    "Edit(**/.claude/projects/**/memory/**)",
     # The guarded binary refuses and states why, so the harness needs no
     # opinion about `gh`.
     "Bash(gh pr create:*)",

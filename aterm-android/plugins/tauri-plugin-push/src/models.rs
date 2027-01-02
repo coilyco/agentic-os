@@ -21,13 +21,19 @@ pub(crate) struct Token {
 }
 
 /// A tapped push: the seat (`session`) or, for a `reachable` push, only the machine.
-/// It carries ids and no text, so `Debug` shows it.
+/// It carries ids and no text, so `Debug` shows it. A key missing here is dropped.
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize)]
 pub struct Tap {
   pub kind: String,
   pub daemon_id: String,
   pub session: Option<String>,
   pub tag: String,
+  /// The Treehouse page a page push opens in place of the seat.
+  #[serde(default)]
+  pub page: Option<String>,
+  /// "approve" or "deny", when an approval's button was pressed rather than its body.
+  #[serde(default)]
+  pub choice: Option<String>,
 }
 
 /// Kotlin's `takeTap` answer.
@@ -89,5 +95,38 @@ mod tests {
     assert_eq!(machine.tap.unwrap().session, None);
     let nothing: Taken = serde_json::from_value(serde_json::json!({"tap": null})).unwrap();
     assert_eq!(nothing, Taken::default());
+  }
+
+  // The keys are `PushPlugin.accept`'s, which `PushTapTest` pins on the Kotlin side.
+  #[test]
+  fn a_page_tap_and_an_approval_tap_keep_their_page_and_choice() {
+    let page: Taken = serde_json::from_value(serde_json::json!({"tap": {
+      "kind": "notify", "daemon_id": "d1", "session": null, "tag": "treehouse-page-1",
+      "page": "pg_abcdefghijklmnopqrst", "choice": null
+    }}))
+    .unwrap();
+    assert_eq!(page.tap.as_ref().unwrap().page.as_deref(), Some("pg_abcdefghijklmnopqrst"));
+    let approval: Taken = serde_json::from_value(serde_json::json!({"tap": {
+      "kind": "approval", "daemon_id": "d1", "session": "eng-platform-tender-beetle",
+      "tag": "treehouse-approval-7", "page": null, "choice": "approve"
+    }}))
+    .unwrap();
+    let approval = approval.tap.unwrap();
+    assert_eq!(approval.choice.as_deref(), Some("approve"));
+    assert_eq!(approval.page, None);
+    // What `take_tap` hands the page is this struct serialised, so the keys survive it.
+    let sent = serde_json::to_value(&approval).unwrap();
+    assert_eq!(sent["choice"], "approve");
+    assert!(sent["page"].is_null());
+  }
+
+  #[test]
+  fn an_older_answer_without_page_or_choice_still_decodes() {
+    let old: Taken = serde_json::from_value(serde_json::json!({"tap": {
+      "kind": "ask", "daemon_id": "d1", "session": "s", "tag": "t"
+    }}))
+    .unwrap();
+    let tap = old.tap.unwrap();
+    assert_eq!((tap.page, tap.choice), (None, None));
   }
 }

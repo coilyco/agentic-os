@@ -3,6 +3,8 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -10,6 +12,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/coilyco/agentic-os/aos-cli/roles"
 )
 
 // fakeSpecComposer puts an agent-compose on PATH that writes the given spec for
@@ -60,6 +64,8 @@ func fakeSpecComposer(t *testing.T, spec nativeLaunchSpec) {
 
 func specFixture(t *testing.T, harness string) nativeLaunchSpec {
 	t.Helper()
+	// Keeps memory out of launch tests about something else. The memory tests reset it.
+	roleListAutoMemory(t, "eng-platform", true)
 	home, bundle := t.TempDir(), t.TempDir()
 	if err := os.WriteFile(filepath.Join(bundle, "manifest.json"), []byte(`{"role":"eng-platform"}`), 0o644); err != nil {
 		t.Fatal(err)
@@ -412,4 +418,182 @@ func TestSpecLaunchDeniesTheRolesToolsBesideACallerSettings(t *testing.T) {
 	if !slices.Contains(got, "--disallowedTools=One,mcp__two") {
 		t.Fatalf("the role's denied tools are missing from %q", got)
 	}
+}
+
+// roleListWith reads a one-role list that denies tools, so tests pin the merge and not
+// the shipped list. Memory stays on, keeping its deny out of the argv.
+func roleListWith(t *testing.T, role string, denied ...string) {
+	t.Helper()
+	encoded, err := json.Marshal(denied)
+	if err != nil {
+		t.Fatal(err)
+	}
+	document, err := roles.Parse([]byte(`{"format":"aos.roles.v2","roles":[{"slug":"` + role +
+		`","display_name":"R","color":"#000000","identity":{"name":"X"},"auto_memory":true,"denied_tools":` + string(encoded) + `,"seats":[]}]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	previous := loadRoleList
+	loadRoleList = func() (roles.Document, error) { return document, nil }
+	t.Cleanup(func() { loadRoleList = previous })
+}
+
+func TestSpecLaunchAddsTheRoleListDenialsToTheComposers(t *testing.T) {
+	spec := specFixture(t, "claude")
+	roleListWith(t, "eng-platform", "Table", "One")
+	spec.DeniedTools = []string{"One", "mcp__two"}
+	fakeSpecComposer(t, spec)
+	got, err := resolveSpecLaunch(context.Background(),
+		[]string{"agent-compose", "launch", "platform", "claude"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Contains(got, "--disallowedTools=One,mcp__two,Table") {
+		t.Fatalf("want the composer's denials then the table's, repeats dropped, got %q", got)
+	}
+}
+
+// The composer sends none once its roster stops carrying them, and the table alone holds.
+func TestSpecLaunchDeniesTheRoleListToolsWithNoComposerDenials(t *testing.T) {
+	spec := specFixture(t, "claude")
+	roleListWith(t, "eng-platform", "Table")
+	fakeSpecComposer(t, spec)
+	got, err := resolveSpecLaunch(context.Background(),
+		[]string{"agent-compose", "launch", "platform", "claude", "--settings=/mine.json"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Contains(got, "--disallowedTools=Table") {
+		t.Fatalf("the role list's denial is missing from %q", got)
+	}
+}
+
+func TestSpecLaunchLeavesACodexLaunchWithoutRoleListDenials(t *testing.T) {
+	spec := specFixture(t, "codex")
+	roleListWith(t, "eng-platform", "Table")
+	fakeSpecComposer(t, spec)
+	got, err := resolveSpecLaunch(context.Background(),
+		[]string{"agent-compose", "launch", "platform", "codex"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, arg := range got {
+		if strings.Contains(arg, "Table") {
+			t.Fatalf("codex holds no denied tools, got %q", got)
+		}
+	}
+}
+
+func TestSpecLaunchRefusesWhenTheRoleListCannotLoad(t *testing.T) {
+	spec := specFixture(t, "claude")
+	previous := loadRoleList
+	loadRoleList = func() (roles.Document, error) { return roles.Document{}, errors.New("broken") }
+	t.Cleanup(func() { loadRoleList = previous })
+	fakeSpecComposer(t, spec)
+	if _, err := resolveSpecLaunch(context.Background(),
+		[]string{"agent-compose", "launch", "platform", "claude"}); err == nil || !strings.Contains(err.Error(), "role denials") {
+		t.Fatalf("a seat must not start without its denials, got %v", err)
+	}
+}
+
+// roleListAutoMemory makes the launch read a one-role list with auto_memory as given.
+func roleListAutoMemory(t *testing.T, role string, autoMemory bool) {
+	t.Helper()
+	document, err := roles.Parse([]byte(fmt.Sprintf(`{"format":"aos.roles.v2","roles":[{"slug":%q,`+
+		`"display_name":"R","color":"#000000","identity":{"name":"X"},"auto_memory":%t,"seats":[]}]}`, role, autoMemory)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	previous := loadRoleList
+	loadRoleList = func() (roles.Document, error) { return document, nil }
+	t.Cleanup(func() { loadRoleList = previous })
+}
+
+func launchedClaudeSettings(t *testing.T, got []string) map[string]any {
+	t.Helper()
+	raw, err := os.ReadFile(got[indexOf(t, got, "--settings")+1])
+	if err != nil {
+		t.Fatal(err)
+	}
+	var settings map[string]any
+	if err := json.Unmarshal(raw, &settings); err != nil {
+		t.Fatal(err)
+	}
+	return settings
+}
+
+func TestSpecLaunchKeepsAutoMemoryOnAndTheMemoryDirOpenForARoleThatSetsIt(t *testing.T) {
+	spec := specFixture(t, "claude")
+	roleListAutoMemory(t, "eng-platform", true)
+	fakeSpecComposer(t, spec)
+	got, err := resolveSpecLaunch(context.Background(), []string{"agent-compose", "launch", "platform", "claude"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	settings := launchedClaudeSettings(t, got)
+	if settings["autoMemoryEnabled"] != true {
+		t.Errorf("autoMemoryEnabled = %v, want true", settings["autoMemoryEnabled"])
+	}
+	if strings.Contains(strings.Join(got, " "), nativeMemoryDeny) {
+		t.Errorf("a role with auto memory must not have the memory directory denied: %q", got)
+	}
+	if permissions, _ := settings["permissions"].(map[string]any); permissions != nil && slices.Contains(anyStrings(permissions["deny"]), nativeMemoryDeny) {
+		t.Errorf("the settings deny the memory directory too: %v", permissions["deny"])
+	}
+}
+
+func TestSpecLaunchTurnsAutoMemoryOffAndDeniesTheMemoryDirForEveryOtherRole(t *testing.T) {
+	spec := specFixture(t, "claude")
+	roleListAutoMemory(t, "eng-platform", false)
+	fakeSpecComposer(t, spec)
+	got, err := resolveSpecLaunch(context.Background(), []string{"agent-compose", "launch", "platform", "claude"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	settings := launchedClaudeSettings(t, got)
+	if settings["autoMemoryEnabled"] != false {
+		t.Errorf("autoMemoryEnabled = %v, want an explicit false", settings["autoMemoryEnabled"])
+	}
+	if !slices.Contains(got, "--disallowedTools="+nativeMemoryDeny) {
+		t.Errorf("the memory directory deny is missing from %q", got)
+	}
+}
+
+// A caller --settings replaces the role's fragment, so only the flag can carry the deny.
+func TestSpecLaunchDeniesTheMemoryDirBesideACallerSettings(t *testing.T) {
+	spec := specFixture(t, "claude")
+	roleListAutoMemory(t, "eng-platform", false)
+	fakeSpecComposer(t, spec)
+	got, err := resolveSpecLaunch(context.Background(),
+		[]string{"agent-compose", "launch", "platform", "claude", "--settings=/mine.json"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Contains(got, "--disallowedTools="+nativeMemoryDeny) {
+		t.Fatalf("the memory directory deny is missing from %q", got)
+	}
+}
+
+func TestSpecLaunchAddsNoMemoryDenyToAHarnessThatIsNotClaude(t *testing.T) {
+	spec := specFixture(t, "codex")
+	roleListAutoMemory(t, "eng-platform", false)
+	fakeSpecComposer(t, spec)
+	got, err := resolveSpecLaunch(context.Background(), []string{"agent-compose", "launch", "platform", "codex"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(strings.Join(got, " "), nativeMemoryDeny) {
+		t.Errorf("the memory rule is claude's spelling and reached a codex launch: %q", got)
+	}
+}
+
+func anyStrings(value any) []string {
+	items, _ := value.([]any)
+	out := make([]string, 0, len(items))
+	for _, item := range items {
+		if text, ok := item.(string); ok {
+			out = append(out, text)
+		}
+	}
+	return out
 }

@@ -24,7 +24,7 @@ export function wantsDesktopNotice(seen: { focused: boolean; openSeat: string | 
 }
 
 /** The notification's words: the seat's title and body, one tag per seat. */
-export function noticeFor(note: Notify): { title: string; options: { body: string; tag: string; silent: boolean; data: { session: string; page?: string } } } {
+export function noticeFor(note: Notify): { title: string; options: { body: string; tag: string; silent: boolean; data: { session: string; page?: string; note: string } } } {
   const tag = note.page ? `treehouse-page-${note.page}` : `aterm-${note.session}`;
-  return { title: note.title, options: { body: note.body, tag, silent: true, data: { session: note.session, ...(note.page ? { page: note.page } : {}) } } };
+  return { title: note.title, options: { body: note.body, tag, silent: true, data: { session: note.session, ...(note.page ? { page: note.page } : {}), note: note.id } } };
 }

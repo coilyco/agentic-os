@@ -1,6 +1,6 @@
 # Kai's draft in a treehouse seat
 
-How the daemon decides a seat holds Kai's unsent draft, the `kai_drafting` flag on a session row.
+How the daemon decides a seat holds Kai's unsent draft, the `operator_drafting` flag on a session row (a daemon older than COI-4182 also sends it as `kai_drafting`, and readers take either).
 A draft holds peer messages back until it is sent, cleared or [stashed](draft-stash.md), and it makes
 [`treectl close`](../../../../docs/aterm-daemon.md), `treectl reload` and `treectl clear` refuse.
 

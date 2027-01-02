@@ -24,6 +24,8 @@ type seatGithub struct {
 	merged bool
 	hits   int
 	other  int
+	// verbs is every method that reached the token.
+	verbs map[string]int
 }
 
 func (f *seatGithub) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -35,6 +37,10 @@ func (f *seatGithub) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	f.hits++
+	if f.verbs == nil {
+		f.verbs = map[string]int{}
+	}
+	f.verbs[r.Method]++
 	w.Header().Set("X-RateLimit-Remaining", "4000")
 	w.Header().Set("X-RateLimit-Reset", "4102444800")
 	w.Header().Set("ETag", `"v-open"`)
@@ -102,10 +108,13 @@ func TestAWatchReadsWithTheSeatsOwnTokenAndNoAppKey(t *testing.T) {
 			bytes.Contains(got, []byte("coilyco/agentic-os-xxx#54 merged at 2026-12-28T12:40:00Z"))
 	})
 	events.mu.Lock()
-	hits, other := events.hits, events.other
+	hits, other, verbs := events.hits, events.other, events.verbs
 	events.mu.Unlock()
 	if hits == 0 || other != 0 {
 		t.Fatalf("the seat's token reached GitHub %d times and another credential %d times", hits, other)
+	}
+	if len(verbs) != 1 || verbs[http.MethodGet] != hits {
+		t.Fatalf("the watch used %v with the seat's token, and a read is GET only", verbs)
 	}
 	_ = filepath.WalkDir(state, func(path string, entry fs.DirEntry, err error) error {
 		if err == nil && !entry.IsDir() {

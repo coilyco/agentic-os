@@ -21,8 +21,8 @@ SHA = re.compile(r"\b(?=[0-9a-f]*\d)(?=[0-9a-f]*[a-f])[0-9a-f]{7,40}\b")
 PULL_REQUEST = re.compile(r"(?<!&)#\d+\b|/pull/\d+|\bPRs?\s+\d+")
 PATH = re.compile(
     r"(?:[\w.~-]+/)+[\w.-]+\.(?:md|py|go|ts|json|ya?ml|toml|sh|kdl)\b"
-    r"|\b(?:AGENTS|SKILL|COMPOSED|CLAUDE|README)\.md\b"
-    r"|\.agents/(?:skills|composed)/[\w-]+"
+    r"|\b(?:AGENTS|SKILL|CLAUDE|README)\.md\b"
+    r"|\.agents/skills/[\w-]+"
 )
 
 FENCE = re.compile(r"```.*?```", re.S)

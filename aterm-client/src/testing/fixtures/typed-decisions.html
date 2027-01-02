@@ -1,9 +1,11 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="treehouse-page" content="decisions"><title>Release decisions</title></head><body class="th-page"><main class="th-stack"><p class="th-muted">COILYCO</p><h1 class="th-heading th-heading--lg">Release decisions</h1><form id="th-typed" class="th-stack" autocomplete="off" novalidate><p class="th-muted">Defaults apply at 2030-01-02 03:04Z.</p><section class="th-card" data-key="d.ship" data-type="decision"><h2 class="th-card__title">Ship today?</h2><div class="th-card__body"><div><p class="th-lede">The soak is <strong>green</strong>.</p></div><fieldset class="th-options" aria-label="Ship today?"><label class="th-option"><input class="th-check" type="radio" name="th-decision-1" value="defer"><span class="th-option__body"><span class="th-option__label">Defer <span class="th-badge th-badge--recommended">Recommended</span> <span class="th-badge">Default</span></span></span></label><label class="th-option"><input class="th-check" type="radio" name="th-decision-1" value="approve"><span class="th-option__body"><span class="th-option__label">Approve</span></span></label><label class="th-option"><input class="th-check" type="radio" name="th-decision-1" value="reject"><span class="th-option__body"><span class="th-option__label">Reject</span></span></label></fieldset><div data-add-note><button type="button" class="th-button th-button--quiet" aria-controls="th-note-1">Add a note</button></div><div hidden data-note-wrap><div class="th-field"><label class="th-label" for="th-note-1">Note</label><input class="th-input" type="text" id="th-note-1" data-value maxlength="1000"></div></div><div hidden data-defaulted><p class="th-muted">Set by default at the deadline.</p></div></div></section><section class="th-card" data-key="d.lane" data-type="decision"><h2 class="th-card__title">Which lane?</h2><div class="th-card__body"><fieldset class="th-options" aria-label="Which lane?"><label class="th-option"><input class="th-check" type="radio" name="th-decision-2" value="fast"><span class="th-option__body"><span class="th-option__label">Fast</span><span class="th-option__desc">today</span></span></label><label class="th-option"><input class="th-check" type="radio" name="th-decision-2" value="safe"><span class="th-option__body"><span class="th-option__label">Safe</span><span class="th-option__desc">after soak</span></span></label></fieldset><div class="th-field"><label class="th-label" for="th-custom-2">Something else</label><input class="th-input" type="text" id="th-custom-2" data-custom maxlength="1000"></div><div data-add-note><button type="button" class="th-button th-button--quiet" aria-controls="th-note-2">Add a note</button></div><div hidden data-note-wrap><div class="th-field"><label class="th-label" for="th-note-2">Note</label><input class="th-input" type="text" id="th-note-2" data-value maxlength="1000"></div></div><div hidden data-defaulted><p class="th-muted">Set by default at the deadline.</p></div></div></section><div class="th-button-row"><button type="button" id="th-submit" class="th-button th-button--primary" disabled>Submit</button></div><p id="th-status" class="th-muted" role="status" aria-live="polite"></p></form></main><script>// The one script a typed page runs (typed_page_render.go). Each answer is stored as it
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="treehouse-page" content="decisions"><title>Release decisions</title></head><body class="th-page"><main class="th-stack"><p class="th-muted">COILYCO</p><h1 class="th-heading th-heading--lg">Release decisions</h1><div id="th-loading" role="status"><p class="th-muted">Loading your saved answers.</p></div><form id="th-typed" class="th-stack" autocomplete="off" novalidate><p class="th-muted">Defaults apply at 2030-01-02 03:04Z.</p><section class="th-card" data-key="d.ship" data-type="decision"><h2 class="th-card__title">Ship today?</h2><div class="th-card__body"><div><p class="th-lede">The soak is <strong>green</strong>.</p></div><fieldset class="th-options" aria-label="Ship today?"><label class="th-option"><input class="th-check" type="radio" name="th-decision-1" value="defer"><span class="th-option__body"><span class="th-option__label">Defer <span class="th-badge th-badge--recommended">Recommended</span> <span class="th-badge">Default</span></span></span></label><label class="th-option"><input class="th-check" type="radio" name="th-decision-1" value="approve"><span class="th-option__body"><span class="th-option__label">Approve</span></span></label><label class="th-option"><input class="th-check" type="radio" name="th-decision-1" value="reject"><span class="th-option__body"><span class="th-option__label">Reject</span></span></label></fieldset><div data-add-note><button type="button" class="th-button th-button--quiet" aria-controls="th-note-1">Add a note</button></div><div hidden data-note-wrap><div class="th-field"><label class="th-label" for="th-note-1">Note</label><input class="th-input" type="text" id="th-note-1" data-value maxlength="1000"></div></div><div hidden data-defaulted><p class="th-muted">Set by default at the deadline.</p></div></div></section><section class="th-card" data-key="d.lane" data-type="decision"><h2 class="th-card__title">Which lane?</h2><div class="th-card__body"><fieldset class="th-options" aria-label="Which lane?"><label class="th-option"><input class="th-check" type="radio" name="th-decision-2" value="fast"><span class="th-option__body"><span class="th-option__label">Fast</span><span class="th-option__desc">today</span></span></label><label class="th-option"><input class="th-check" type="radio" name="th-decision-2" value="safe"><span class="th-option__body"><span class="th-option__label">Safe</span><span class="th-option__desc">after soak</span></span></label></fieldset><div class="th-field"><label class="th-label" for="th-custom-2">Something else</label><input class="th-input" type="text" id="th-custom-2" data-custom maxlength="1000"></div><div data-add-note><button type="button" class="th-button th-button--quiet" aria-controls="th-note-2">Add a note</button></div><div hidden data-note-wrap><div class="th-field"><label class="th-label" for="th-note-2">Note</label><input class="th-input" type="text" id="th-note-2" data-value maxlength="1000"></div></div><div hidden data-defaulted><p class="th-muted">Set by default at the deadline.</p></div></div></section><div class="th-button-row"><button type="button" id="th-submit" class="th-button th-button--primary" disabled>Submit</button></div><p id="th-status" class="th-muted" role="status" aria-live="polite"></p></form></main><script>// The one script a typed page runs (typed_page_render.go). Each answer is stored as it
 // is given, under the unit's data-key. treehouse.store is the client's bridge.
 (() => {
   const form = document.getElementById("th-typed");
   const submit = document.getElementById("th-submit");
   const status = document.getElementById("th-status");
+  const loading = document.getElementById("th-loading");
+  const loadingText = loading.querySelector("p");
   const units = [...form.querySelectorAll("[data-key]")];
   const byKey = new Map(units.map((unit) => [unit.dataset.key, unit]));
   const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
@@ -11,6 +13,9 @@
   const timers = new Map();
   let draining = null;
   let busy = false;
+  // Until saved answers are read the page holds still, or a tick would save over the
+  // note it was never shown.
+  let restoring = true;
 
   const read = (unit) => {
     const type = unit.dataset.type;
@@ -75,7 +80,7 @@
 
   const gate = () => {
     const left = missing();
-    submit.disabled = busy || left > 0;
+    submit.disabled = busy || restoring || left > 0;
     return left;
   };
 
@@ -207,12 +212,34 @@
     }
     gate();
   });
-  treehouse.store.list().then((held) => {
-    for (const unit of units) {
-      if (unit.dataset.key in held && untouched(unit)) apply(unit, held[unit.dataset.key]);
+  const hold = (yes) => {
+    for (const control of form.querySelectorAll("input, select, textarea, button")) {
+      if (control !== submit) control.disabled = yes;
     }
-    refresh(held.submitted ? receipt(held.receipt) + again : "");
-  }, fail);
+    form.setAttribute("aria-busy", String(yes));
+    loading.hidden = !yes;
+  };
+
+  // The host can be slow after a reload, so a refused read is asked again.
+  const restore = async () => {
+    for (let attempt = 0; ; attempt++) {
+      try {
+        const held = await treehouse.store.list();
+        restoring = false;
+        hold(false);
+        for (const unit of units) {
+          if (unit.dataset.key in held && untouched(unit)) apply(unit, held[unit.dataset.key]);
+        }
+        refresh(held.submitted ? receipt(held.receipt) + again : "");
+        return;
+      } catch {
+        loadingText.textContent = "Still loading your saved answers. Trying again.";
+        await sleep(Math.min(1000 * 2 ** attempt, 8000));
+      }
+    }
+  };
+  hold(true);
+  restore();
   gate();
 })();
 </script></body></html>

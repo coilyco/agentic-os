@@ -19,6 +19,8 @@ import { APP_RETURN, HandoffError, isHandoffReturn, readReturn, startHandoff } f
 import { nativeTokenStore } from "./kept-session";
 import { browserSessionHost, trackRestore } from "./web-session";
 import { nativeCore } from "./native-notify";
+import { heardSeen, noticeRead, noticesHeld, onNoticeSeen, pendingSeen, recordNotice } from "./notices.svelte";
+import { recordLog, recordPush } from "./pushlog.svelte";
 import { nativeProofStore } from "./resume-store";
 import { systemBrowser, type SystemBrowser } from "./system-browser";
 import { DaemonHost, DEFAULT_DAEMON_URL, askForPage, hostLabel, probe, listSeats } from "./daemon-host";
@@ -30,7 +32,7 @@ import type { MachineKind } from "./machine-kind";
 import { decisions, dismissRows, noteSeatEnded, pageMemory, restoreRow, takeDismissals } from "./page-dismissals.svelte";
 import { addToShelf, removeFromShelf, unseenCount, type MediaItem } from "./media";
 import { upsertMessage } from "./messages";
-import { askerLine, pointerSeatOf } from "./relay";
+import { askerLine, askTitle, oldestAsk, pointerSeatOf } from "./relay";
 import { askScope, cardMemo, memoKey } from "./card-memo.svelte";
 import { choiceFromAsk } from "./choices";
 import { deadSeatsFrom, MockHost, noticesFrom, terminalModeFrom } from "./mock-host";
@@ -47,6 +49,7 @@ import type { StagedLine } from "./staged";
 import { closedWords, fullyIdle } from "./idle-close";
 import { flipHidden, loadHidden, splitHidden, storeHidden } from "./hidden-roles";
 import { groupSeats } from "./overview";
+import { hashOf, parseHash, routeOf, sameRoute, type Route } from "./route";
 import { hostRunning, nameSeats, orderSessions, splitSessions } from "./sessions";
 import { pageStep, pageTo } from "./seat-paging";
 import type { Widget } from "./widgets";
@@ -190,10 +193,15 @@ export const app = $state({
   configurationOpen: false,
   /** The Linear screen (COI-5984), which replaces the main panel as Settings does. */
   linearOpen: false,
+  /** The Notifications page, and the ping it is scrolled to (COI-6416). */
+  notificationsOpen: false,
+  notificationFocus: null as string | null,
   // The logo-only screen, reached from the overview's logo (COI-3518).
   logoHome: false,
   // The latest coordinator ping. Attention turns it into a chime and a notice.
   notify: null as Notify | null,
+  // A notify no system notice showed, so the page says it itself.
+  noticeToast: null as Notify | null,
   /** Pages seats put on her desk, by id. One marked waiting is a seat that needs her. */
   artifacts: {} as Record<string, SeatArtifact>,
   /** The page the reader has open, by id (COI-3330). Dropped with the host's pages. */
@@ -268,6 +276,9 @@ export const app = $state({
   /** Seats whose terminal is being opened, and the host's reason when it would not. */
   terminalOpening: {} as Record<string, true>,
   terminalRefusals: {} as Record<string, string>,
+  // A refusal a passkey lifts, and what the unlock said when it failed.
+  terminalUnlock: {} as Record<string, "ready" | "asking">,
+  terminalUnlockNote: {} as Record<string, string>,
   /** Seats Kai closed a terminal for, so opening their tab does not bring it back. */
   terminalClosed: loadClosed(),
   /** The attached host's kind. Null until named, and from a daemon without it. */
@@ -323,7 +334,8 @@ export function overviewShown(): boolean {
     !app.selectedRole &&
     !app.settingsOpen &&
     !app.configurationOpen &&
-    !app.linearOpen
+    !app.linearOpen &&
+    !app.notificationsOpen
   );
 }
 
@@ -333,12 +345,14 @@ export function openSettings(): void {
   app.settingsOpen = true;
   app.configurationOpen = false;
   app.linearOpen = false;
+  app.notificationsOpen = false;
   app.logoHome = false;
 }
 
 /** Puts Configuration in the main panel. Picking a seat or host closes it. */
 export function openConfiguration(): void {
   app.configurationOpen = true;
+  app.notificationsOpen = false;
   app.settingsOpen = false;
   app.logoHome = false;
 }
@@ -346,6 +360,7 @@ export function openConfiguration(): void {
 /** Puts the Linear records in the main panel. Picking a seat or host closes it. */
 export function openLinear(): void {
   app.linearOpen = true;
+  app.notificationsOpen = false;
   app.settingsOpen = false;
   app.configurationOpen = false;
   app.logoHome = false;
@@ -353,6 +368,23 @@ export function openLinear(): void {
 
 export function closeLinear(): void {
   app.linearOpen = false;
+}
+
+/** Puts the Notifications page in the main panel, on `note`'s row when one is named. */
+export function openNotifications(note: string | null = null): void {
+  app.notificationsOpen = true;
+  app.notificationFocus = note;
+  app.settingsOpen = false;
+  app.configurationOpen = false;
+  app.linearOpen = false;
+  app.selectedSession = null;
+  app.selectedRole = null;
+  app.logoHome = false;
+}
+
+export function closeNotifications(): void {
+  app.notificationsOpen = false;
+  app.notificationFocus = null;
 }
 
 function linearUp(): void {
@@ -382,6 +414,7 @@ export function showSignIn(): void {
   app.settingsOpen = false;
   app.configurationOpen = false;
   app.linearOpen = false;
+  app.notificationsOpen = false;
   app.selectedHostId = null;
   app.selectedSession = null;
   app.selectedRole = null;
@@ -424,6 +457,7 @@ export function showHost(): void {
   app.settingsOpen = false;
   app.configurationOpen = false;
   app.linearOpen = false;
+  app.notificationsOpen = false;
   app.logoHome = false;
   launching = null;
   if (app.attachedHostId) storeLastOpen({ host: app.attachedHostId });
@@ -433,11 +467,37 @@ export function showHost(): void {
 }
 
 // --- Back and Escape (COI-3904): a seat on screen is one history entry above Seats ---
-// Seat to seat replaces the entry, so Back lands on Seats and never leaves the app.
+// Settings, Configuration, Linear and a role are entries too (COI-6366).
 
 interface SeatEntry {
   aterm: "seat";
   seat: string;
+}
+
+interface RouteEntry {
+  aterm: "route";
+  route: string;
+}
+
+function entryRoute(state: unknown): Route | null {
+  const seat = seatOf(state);
+  if (seat) return { kind: "seat", id: seat };
+  const entry = state as Partial<RouteEntry> | null;
+  return entry && entry.aterm === "route" && typeof entry.route === "string" ? parseHash(entry.route) : null;
+}
+
+/** Shows the screen a route names. False when it names a seat that is gone. */
+export function applyRoute(route: Route): boolean {
+  if (route.kind === "seat") {
+    if (!app.sessions.some((session) => session.id === route.id)) return false;
+    selectSession(route.id);
+  } else if (route.kind === "role") {
+    selectRole(route.slug);
+  } else if (route.kind === "settings") openSettings();
+  else if (route.kind === "configuration") openConfiguration();
+  else if (route.kind === "notifications") openNotifications(route.note ?? null);
+  else openLinear();
+  return true;
 }
 
 /** The seat a history entry holds, or null. */
@@ -452,15 +512,16 @@ let ownStepBack = false;
 if (typeof history !== "undefined" && typeof window !== "undefined") {
   $effect.root(() => {
     $effect(() => {
-      const seat = app.selectedSession;
-      const held = seatOf(history.state);
-      if (seat === held) return;
-      if (seat) {
-        const entry: SeatEntry = { aterm: "seat", seat };
-        if (held) history.replaceState(entry, "");
-        else history.pushState(entry, "");
+      const route = routeOf(app);
+      const held = entryRoute(history.state);
+      if (sameRoute(route, held)) return;
+      if (route) {
+        const entry: SeatEntry | RouteEntry = route.kind === "seat" ? { aterm: "seat", seat: route.id } : { aterm: "route", route: hashOf(route) };
+        const url = location.pathname + location.search + hashOf(route);
+        if (held) history.replaceState(entry, "", url);
+        else history.pushState(entry, "", url);
       } else if (held) {
-        // Left the seat some other way, so Back does not return to it.
+        // Left the screen some other way, so Back does not return to it.
         ownStepBack = true;
         history.back();
       }
@@ -471,11 +532,11 @@ if (typeof history !== "undefined" && typeof window !== "undefined") {
       ownStepBack = false;
       return;
     }
-    const seat = seatOf(event.state);
-    if (seat && app.sessions.some((session) => session.id === seat)) return selectSession(seat);
+    const route = entryRoute(event.state);
+    if (route && applyRoute(route)) return;
     // A seat that ended since is not returned to.
-    if (seat) history.replaceState(null, "");
-    if (app.selectedSession || app.selectedRole) showHost();
+    if (route) history.replaceState(null, "", location.pathname + location.search);
+    if (routeOf(app)) showHost();
   });
   // Capture, so a focused terminal never types Ctrl+Tab into the seat (COI-3946).
   window.addEventListener(
@@ -531,6 +592,7 @@ export function viewUp(): (() => void) | null {
   if (app.configurationOpen) return closeConfiguration;
   // A record is one level under the list, so Back reaches the list first.
   if (app.linearOpen) return linearUp;
+  if (app.notificationsOpen) return closeNotifications;
   if (app.selectedSession || app.selectedRole) return backToSeats;
   return app.attachedHostId && app.selectedHostId !== app.attachedHostId ? showHost : null;
 }
@@ -551,6 +613,7 @@ function settleOpen(label: string): void {
 function shellArrived(label: string): void {
   settleOpen(label);
   delete app.terminalRefusals[label];
+  delete app.terminalUnlock[label];
 }
 
 /** Opens a shell beside a seat. Asking again is what clears a refusal or an exit. */
@@ -558,6 +621,8 @@ export function openTerminal(sessionId: string): void {
   const channel = app.connection?.terminals;
   if (!channel || app.terminalSupport !== "yes" || app.terminalOpening[sessionId]) return;
   delete app.terminalRefusals[sessionId];
+  delete app.terminalUnlock[sessionId];
+  delete app.terminalUnlockNote[sessionId];
   app.terminalClosed = app.terminalClosed.filter((each) => each !== sessionId);
   storeClosed(app.terminalClosed);
   app.terminals = app.terminals.filter((entry) => !(entry.label === sessionId && entry.exit));
@@ -570,6 +635,21 @@ export function openTerminal(sessionId: string): void {
     }, OPEN_TIMEOUT_MS),
   );
   channel.open(sessionId);
+}
+
+/** Asserts the passkey, which opens the daemon's remote-shell window, then asks again. */
+export async function unlockTerminal(sessionId: string): Promise<void> {
+  const passkey = app.connection?.passkey;
+  if (!passkey || app.terminalUnlock[sessionId] !== "ready") return;
+  app.terminalUnlock[sessionId] = "asking";
+  delete app.terminalUnlockNote[sessionId];
+  try {
+    await passkey.assert();
+    openTerminal(sessionId);
+  } catch (error) {
+    app.terminalUnlock[sessionId] = "ready";
+    app.terminalUnlockNote[sessionId] = error instanceof Error ? error.message : String(error);
+  }
 }
 
 /** Ends a seat's shell, or dismisses one that already ended, and keeps it closed. */
@@ -801,6 +881,7 @@ export function selectHost(host: Host): void {
   if (!(restoringNow && reopenSettings)) app.settingsOpen = false;
   app.configurationOpen = false;
   app.linearOpen = false;
+  app.notificationsOpen = false;
   app.logoHome = false;
   launching = null;
   storeLastOpen({ host: host.id });
@@ -861,6 +942,33 @@ export async function sendPublishedReply(page: string, text: string): Promise<Re
 }
 
 const REPLY_ATTACH_MS = 8_000;
+
+/** The reply box's Connect button: attaches each machine in turn until one can pass a
+ * reply on, false when none can (COI-6366). */
+export async function connectForReply(): Promise<boolean> {
+  if (app.connection?.publishedReply) return true;
+  if (app.connection && app.link.state !== "live") {
+    retryNow();
+    return true;
+  }
+  if (app.hosts.some((host) => host.brokered)) await refreshMachines().catch(() => {});
+  await Promise.all(app.hosts.filter((host) => host.kind === "daemon" && !host.brokered && host.status.kind !== "online").map((host) => checkHost(host)));
+  // The one attached already said it cannot, so it is not asked again.
+  const tried = new Set<string>(app.attachedHostId && app.connection ? [app.attachedHostId] : []);
+  for (;;) {
+    const pick = replyMachines().find((host) => !tried.has(host.id));
+    if (!pick) return false;
+    tried.add(pick.id);
+    if (app.attachedHostId !== pick.id) selectHost(pick);
+    // Its welcome lists what it can do, so its answer waits for it.
+    for (let waited = 0; waited < CONNECT_WAIT_MS; waited += 50) {
+      if (app.attachedHostId === pick.id && app.connection?.publishedReply) return true;
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    }
+  }
+}
+
+const CONNECT_WAIT_MS = 4_000;
 
 /** Whether a machine is on its way, which the reply box's note says. */
 export function replyMachineNear(): boolean {
@@ -954,6 +1062,8 @@ function resetAttached(): void {
   app.terminalsLoaded = false;
   for (const label of Object.keys(app.terminalOpening)) settleOpen(label);
   app.terminalRefusals = {};
+  app.terminalUnlock = {};
+  app.terminalUnlockNote = {};
   app.machineKind = null;
   // A host without shared pins reads this device's own, and one with them replaces these.
   app.pins = loadPins();
@@ -1084,7 +1194,26 @@ function attach(host: Host, connection: HostConnection): void {
     else if (event.type === "notice") app.notice = event.text;
     else if (event.type === "open_url") offerPage(event.session, event.url);
     else if (event.type === "staged") stageLine(event.label, { terminal: event.session, body: event.body, text: event.text });
-    else if (event.type === "notify") app.notify = event.notify;
+    else if (event.type === "notify") {
+      // Every ping is listed on the Notifications page, read or not (COI-6416).
+      recordPush(event.notify, host.id);
+      // A quiet ping is FYI the daemon pushed nowhere: no chime, notice or waiting row.
+      if (!event.notify.quiet) {
+        // A replay is a notice held while no client was here, so it only lists.
+        if (!event.replay) app.notify = event.notify;
+        // A notify is sent once and the slot holds the latest, so keep it until opened or
+        // cleared (COI-6385). A ping from the seat on screen is read there, so not kept.
+        if (event.notify.page || openSeat() !== event.notify.session) recordNotice(event.notify, host.id, event.kept === true);
+        else if (event.kept) noticeRead(event.notify, host.id);
+      }
+    }
+    // The daemon keeps notices, so tell it what was put away while it was out of reach.
+    else if (event.type === "notify_log") recordLog(event.pings, event.seen, host.id);
+    else if (event.type === "notice_log") for (const id of pendingSeen(host.id)) app.connection?.markNoticeSeen?.(id);
+    else if (event.type === "notice_seen") {
+      noticesHeld(host.id, event.unseen);
+      heardSeen(host.id, event.unseen);
+    }
     else if (event.type === "input_refused") app.inputNotice = event.text;
     else if (event.type === "input_locked") app.inputLockedAt[event.session] = Date.now();
     else if (event.type === "input_unconfirmed") {
@@ -1197,6 +1326,7 @@ function attach(host: Host, connection: HostConnection): void {
     else if (event.type === "terminal_refused") {
       settleOpen(event.label);
       app.terminalRefusals[event.label] = event.text;
+      if (event.unlock) app.terminalUnlock[event.label] = "ready";
     }
     else if (event.type === "seat_closed") {
       const gone = closePending;
@@ -1302,6 +1432,7 @@ export function selectSession(id: string): void {
   if (!(restoringNow && reopenSettings)) app.settingsOpen = false;
   app.configurationOpen = false;
   app.linearOpen = false;
+  app.notificationsOpen = false;
   app.logoHome = false;
   app.closing = null;
   launching = null;
@@ -1366,6 +1497,24 @@ export function duplicateHeld(session: Session): string | null {
   if (!app.typing.allowed) return "Read only.";
   if (reconnecting()) return "Reconnecting.";
   return null;
+}
+
+/** Why Retry is held on a failed launch, in the words it carries, or null (COI-6296). */
+export function retryHeld(session: Session): string | null {
+  if (app.launches[session.role]?.state === "starting") return "Retrying.";
+  return duplicateHeld(session);
+}
+
+/** Runs the failed launch again: the same `launch` call Duplicate and Launch use. */
+export function retryLaunch(session: Session): void {
+  if (session.state !== "failed" || !app.connection?.canLaunch || retryHeld(session)) return;
+  app.connection.launch(session.role, session.seat);
+}
+
+/** Asks an unreachable host again, and says what came of it. */
+export async function retryHost(host: Host): Promise<void> {
+  await checkHost(host);
+  app.notice = host.status.kind === "online" ? `${host.label} answered.` : `${host.label} still did not answer.`;
 }
 
 /** Starts a fresh seat of the same role and harness on the attached host. */
@@ -1527,6 +1676,7 @@ export function selectRole(slug: string): void {
   app.settingsOpen = false;
   app.configurationOpen = false;
   app.linearOpen = false;
+  app.notificationsOpen = false;
   app.logoHome = false;
   launching = null;
   app.selectedRole = slug;
@@ -1653,6 +1803,14 @@ export function askLineFor(sessionId: string): string | null {
   return askerLine(asks, sessionId, liveIds(), nameOf);
 }
 
+/** The oldest open ask card's title for a row's seat, or null (COI-6293). */
+export function askTitleFor(sessionId: string): string | null {
+  const asks = Object.values(app.asks);
+  if (asks.length === 0) return null;
+  const nameOf = (id: string) => app.sessions.find((session) => session.id === id)?.identity ?? id;
+  return askTitle(asks, sessionId, liveIds(), nameOf, app.askAt);
+}
+
 export type Waiting = NeedsKai;
 
 /** Seats that need you: the one list the title, badge, chip, toast and cues all read. */
@@ -1714,6 +1872,13 @@ export function showPage(id: number): void {
   app.pageToShow = { sessionId: seat.id, url: page.url, since: Date.now() };
 }
 
+/** A Waiting row opens its seat on the oldest ask, unfolded and focused (COI-6295). */
+export function openWaiting(id: string): void {
+  const ask = oldestAsk(asksOf(id), app.askAt);
+  if (ask) goToAsk(ask);
+  else openByPerson(id);
+}
+
 // A person opened this seat by click or tap, the only way one is selected.
 export function openByPerson(id: string): void {
   selectSession(id);
@@ -1725,6 +1890,11 @@ export function openByPerson(id: string): void {
 }
 
 /** The seat on screen, while the tab is: the one seat the cues leave alone. */
+// A put-away note reaches its machine while attached, else on its next `notice_log`.
+onNoticeSeen((hostId, id) => {
+  if (!hostId || hostId === app.attachedHostId) app.connection?.markNoticeSeen?.(id);
+});
+
 export function openSeat(): string | null {
   return app.pageVisible ? app.selectedSession : null;
 }
@@ -2281,6 +2451,9 @@ export function refreshMachines(): Promise<void> {
   return refreshBrokered();
 }
 
+/** The read-aloud route, when this device is signed in to the broker (COI-6398). */
+export const speechRoute = (): BrokerClient | null => (brokerClient && app.accounts.status === "signed-in" ? brokerClient : null);
+
 /** The broker's half of app push, or null in a build with no Treehouse addresses. */
 export const appRegistrar = brokerClient
   ? { register: (token: string, device: string, version?: string) => brokerClient.registerApp(token, device, version), unregister: (token: string) => brokerClient.unregisterApp(token) }
@@ -2505,10 +2678,12 @@ export function keptPageAddress(page: string): string | null {
   return keptAddress({ page, accountDaemonId: onAccount ? daemonId : undefined, hostAddress: host.brokered ? undefined : (host.dial ?? host.address) }, CLIENT_ADDRESS);
 }
 
-/** The first machine that says it keeps a page, since its address names none (COI-5509).
- * `silent` names the machines that could not say. */
-export async function findPageHost(page: string): Promise<{ found: string | null; silent: string[]; removed?: boolean }> {
+/** The first machine that keeps a page (COI-5509). `silent` could not say, `locked` wants
+ * a passkey, `answered` said no. Only `byPerson` runs a passkey (COI-6420). */
+export async function findPageHost(page: string, byPerson = false): Promise<{ found: string | null; silent: string[]; locked: string[]; answered: number; removed?: boolean }> {
   const silent: string[] = [];
+  const locked: string[] = [];
+  let answered = 0;
   let removed = false;
   // One at a time: the broker caps how many tickets sit unused.
   for (const host of app.hosts.filter((each) => each.kind === "daemon")) {
@@ -2517,15 +2692,19 @@ export async function findPageHost(page: string): Promise<{ found: string | null
       continue;
     }
     try {
-      const url = host.brokered ? (await brokerClient!.connect(host.brokered.daemonId)).url : (host.dial ?? host.address);
-      const answer = await askForPage(url, page);
-      if (answer.held) return { found: host.id, silent };
+      const via = host.brokered ? brokeredFor(accountsClient!, brokerClient!, host.brokered.daemonId) : null;
+      const url = via ? await via.dial() : (host.dial ?? host.address);
+      // A brokered channel starts locked, so the account opens it first.
+      const unlock = via ? (byPerson ? via.unlock : (id: string, nonce: string) => accountsClient!.unlockBySession(id, nonce).then((grant) => grant.token)) : undefined;
+      const answer = await askForPage(url, page, undefined, unlock);
+      if (answer.held) return { found: host.id, silent, locked, answered };
+      answered++;
       removed ||= answer.removed;
-    } catch {
-      silent.push(host.label);
+    } catch (error) {
+      (error instanceof Refusal ? locked : silent).push(host.label);
     }
   }
-  return { found: null, silent, removed };
+  return { found: null, silent, locked, answered, removed };
 }
 
 /** The attached daemon's notes, newest first. Only it can put its own away. */

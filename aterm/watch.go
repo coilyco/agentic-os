@@ -6,8 +6,10 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"os/exec"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/urfave/cli/v3"
 )
@@ -93,13 +95,24 @@ func newWatchCommand() *cli.Command {
 }
 
 // seatGithubToken is the login this seat already holds, which a watch reads GitHub with.
+// A seat logged in through gh's hosts.yml has no variable set, so gh is asked last.
 func seatGithubToken() string {
 	for _, name := range []string{"GH_TOKEN", "GITHUB_TOKEN"} {
 		if token := strings.TrimSpace(os.Getenv(name)); token != "" {
 			return token
 		}
 	}
-	return ""
+	gh, err := exec.LookPath("gh")
+	if err != nil {
+		return ""
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	out, err := exec.CommandContext(ctx, gh, "auth", "token").Output()
+	if err != nil {
+		return ""
+	}
+	return strings.TrimSpace(string(out))
 }
 
 // watchRequest sends one watch frame with this session's token. It starts a daemon,

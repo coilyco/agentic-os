@@ -9,9 +9,10 @@ const PAGE = VIEW.page as string;
 const NOW = VIEW.expires * 1000 - 15 * 60_000;
 
 vi.mock("./app.svelte", () => ({
-  app: { hosts: [], hostedPages: { open: { page: "pg_abcdefghijklmnopqrst", title: "Pick a launch date", url: "https://pages.example/s/1/sig/pg_abcdefghijklmnopqrst/index.html", expires: 1, load: 1 }, opening: "", openError: "", share: { available: false, links: [], findings: [], expires: "7d" } } },
+  app: { hosts: [], hostedPages: { list: [], open: { page: "pg_abcdefghijklmnopqrst", title: "Pick a launch date", url: "https://pages.example/s/1/sig/pg_abcdefghijklmnopqrst/index.html", expires: 1, load: 1 }, opening: "", openError: "", share: { available: false, links: [], findings: [], expires: "7d" } } },
   closeHostedPage: () => {},
   openHostedPage: () => {},
+  openSeatOn: () => {},
   publishedPageAddress: () => null,
   attachForReply: () => {},
   replyMachineNear: () => false,
@@ -50,6 +51,13 @@ describe("PagesClient", () => {
     const { pages, calls } = client([{ status: 200, body: LIST }]);
     expect(await pages.list()).toEqual(LIST.pages);
     expect(calls).toEqual([{ method: "GET", path: "/v1/pages", auth: "Bearer read-1" }]);
+  });
+
+  it("reads a page's text with a read token", async () => {
+    const TEXT = { page: PAGE, text: "Plan\n\nOne & two", truncated: false };
+    const { pages, calls } = client([{ status: 200, body: TEXT }]);
+    expect(await pages.text(PAGE)).toEqual(TEXT);
+    expect(calls).toEqual([{ method: "GET", path: `/v1/pages/${PAGE}/text`, auth: "Bearer read-1" }]);
   });
 
   it("reuses a view URL while it has more than a minute left", async () => {

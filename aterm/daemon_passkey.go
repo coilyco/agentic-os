@@ -98,13 +98,20 @@ func (u *localUsers) passkey(cl *client, message frame) error {
 	}
 	// An enrollment carried user verification too, so it needs no second prompt.
 	cl.asserted = true
+	if want == "assert" {
+		// finishAssert refused an assertion without user verification, so this one carried it.
+		cl.passkeyAt = u.passkeys.now()
+	}
 	u.host.logf("a remote device asserted its passkey (%s)", want)
 	if want == "enroll" {
 		u.notifyEnrollment(enrollPasskey)
 	}
-	proof, err := u.issueResume(cl, frame{Type: reply, ID: message.ID})
-	if err != nil {
-		return err
+	proof := frame{Type: reply, ID: message.ID}
+	if !cl.brokered {
+		var err error
+		if proof, err = u.issueResume(cl, proof); err != nil {
+			return err
+		}
 	}
 	if err := cl.c.write(proof); err != nil {
 		return err

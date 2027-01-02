@@ -1,6 +1,6 @@
 <script lang="ts">
   import Creature from "./Creature.svelte";
-  import { app, unlockSeatList } from "../lib/app.svelte";
+  import { app, needsKaiIds, unlockSeatList } from "../lib/app.svelte";
   import { atPrompt, remoteStateText, rolePinned, type SeatGroup } from "../lib/machine-seats";
   import { activityFlag } from "../lib/seat-activity";
   import { roleFor, sessionLabel, splitSessions } from "../lib/sessions";
@@ -15,6 +15,7 @@
 
   // `under` is the machine the caller already headed, over its attached daemon's seats.
   // `fold` is the sidebar's: the overview folds whole machines itself, so it lists every seat.
+  const needs = $derived(needsKaiIds());
   let { groups, onopen, under, fold = false }: { groups: SeatGroup[]; onopen: (group: SeatGroup, session: Session) => void; under?: string | undefined; fold?: boolean } = $props();
 
   // One heading per machine, over the seats of each of its daemons.
@@ -57,7 +58,7 @@
         onclick={() => onopen(group, session)}
         use:tip={`${role.displayName} on ${session.seat} // ${state}`}
       >
-        <SeatCard name={session.identity} waiting={atPrompt(session)} summary={seatSummary({
+        <SeatCard name={session.identity} machine={group.label} waiting={atPrompt(session)} summary={seatSummary({
           failure: session.state === "failed" ? (session.failure ?? "It did not start.") : undefined,
           blocked: session.limit ? state : undefined,
           said: session.activity && { text: session.activity.text, old: flag },
@@ -73,7 +74,7 @@
 
 
 {#each blocks as block (block.machine)}
-  {@const parts = block.groups.map((group) => ({ group, ...splitFold(group.sessions, (seat) => !fold || rolePinned(seat, roles)) }))}
+  {@const parts = block.groups.map((group) => ({ group, ...splitFold(group.sessions, (seat) => !fold || rolePinned(seat, roles) || atPrompt(seat) || needs.has(seat.id)) }))}
   {@const folded = parts.flatMap((part) => part.folded)}
   {@const open = foldOpen(block.machine)}
   {@const lead = block.machine !== under}
@@ -99,7 +100,7 @@
     {/each}
     <!-- The attached machine's own row is in the sidebar, which holds this machine's one fold. -->
     {#if lead && folded.length}
-      <SeatFold machine={block.machine} label={block.label} count={folded.length} waiting={folded.filter(atPrompt).length} {open} controls={`seats-more-${block.machine}`} ontoggle={() => toggleFold(block.machine)} />
+      <SeatFold machine={block.machine} label={block.label} count={folded.length} {open} controls={`seats-more-${block.machine}`} ontoggle={() => toggleFold(block.machine)} />
     {/if}
     {#if open}
       {#each parts as part (part.group.host.id)}
