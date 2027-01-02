@@ -1,5 +1,6 @@
 // A stand-in aterm daemon: aterm.daemon.v1 on a websocket. Replays scenes, records input.
 // The jsdom bed drives the app against it: the aterm-client skill's app-tests reference.
+import { linearReply, type MockLinear } from "./mock-linear.ts";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -15,7 +16,7 @@ const HERE = import.meta.dirname;
 const { WebSocketServer } = createRequire(`${HERE}/mock`)("ws") as typeof import("ws");
 const ROSTER = join(HERE, "..", "lib", "fixtures", "roster.json");
 /** What the real daemon offers on a loopback page, so the client takes its real paths. */
-const FEATURES = ["pty-size", "terminals", "terminal-label", "browser", "open-url", "background", "close-unpushed", "reopen", "reload", "origin", "last-reply", "notify", "harness", "seat-timers"];
+const FEATURES = ["pty-size", "terminals", "terminal-label", "browser", "open-url", "background", "close-unpushed", "reopen", "reload", "origin", "last-reply", "notify", "harness", "seat-timers", "notices"];
 
 /** A session as the daemon lists it, plus the scene that draws its screen. */
 export interface SessionSpec {
@@ -29,7 +30,12 @@ export interface SessionSpec {
   pending: number;
   degraded?: string[];
   context?: { tokens: number; window?: number; source: string };
+  /** Harness warnings the daemon read off the seat's screen, COI-4107. */
+  notices?: { text: string; since: string }[];
   harness?: { mode?: string; model?: string; effort?: string };
+  /** A usage-limited seat and its resume-by-itself switch, COI-4042. */
+  limit?: { until?: string; over?: boolean };
+  auto_resume?: boolean;
   timers?: { id: string; due: string; note: string }[];
   /** The daemon refuses a timer cancel with this text. */
   refuse_timer_cancel?: string;
@@ -98,6 +104,10 @@ export interface Mock {
   reopens: string[];
   /** Every `reload` target, COI-3787. */
   reloads: string[];
+  /** Every `auto_resume` switch, COI-4042. */
+  autoResumes: { session: string; on: boolean }[];
+  /** Every `dismiss_notice`, as session and text, COI-4116. */
+  noticeDismissals: { session: string; text: string }[];
   /** Every `approval_answer` the client sent (COI-3960). */
   approvalAnswers: { approval_id: string; approve: boolean; key_id?: string; signature?: string; credential?: unknown }[];
   /** Opens an approval, as a seat asking for a guarded action would. */
@@ -120,6 +130,11 @@ export interface Mock {
   setLastReply(session: string, reply: { text: string; ageSeconds?: number; truncated?: boolean }): void;
   /** Send one daemon frame to every client, as the daemon would push it. */
   push(frame: Record<string, unknown>): void;
+  /** A notify the daemon keeps until a client marks it seen, sent live to whoever is
+   * attached. Needs `noticeLog`. */
+  keepNotice(notify: Record<string, unknown>): void;
+  /** The `notify_id` of every `notice_seen` heard, in order. */
+  noticesSeen: string[];
   /** A seat's agent loads a page, which every later `browser_state` for it carries. */
   loadPage(session: string, page: { url: string; title?: string; cloudflareCheck?: boolean }): void;
   /** The seat's agent acts on its page. Refused while a person holds control, as the
@@ -127,7 +142,7 @@ export interface Mock {
   agentActs(session: string, page: { url: string; title?: string }): boolean;
   /** A seat's page stops answering the daemon's probe, or answers again (COI-3825). */
   setStalled(session: string, stalled: boolean): void;
-  /** A seat's page, as `aterm artifact add` registers it, replayed on subscribe. */
+  /** A seat's page, as `treectl artifact add` registers it, replayed on subscribe. */
   addArtifact(session: string, artifact: Record<string, unknown>): void;
   /** The daemon closes a page, as a seat's remove or its end does. */
   closeArtifact(session: string, id: string): void;
@@ -208,6 +223,10 @@ export interface Mock {
   addNote(note: { text: string; session?: string; role?: string; identity?: string; at?: string }): string;
   /** The ids of the notes the daemon holds now, newest first. */
   notesNow(): string[];
+  /** A seat asks for a secret, with the `secrets` option. Returns the ask id. */
+  askSecret(ask: { path: string; from?: string; note?: string }): string;
+  /** What answered forms stored, by path. The value never goes back out. */
+  secretsStored(): Record<string, string>;
   /** Another device's decision, or a restore, which every client hears. */
   decidePage(pageId: string, dismissed: boolean): void;
   /** Drop every held decision, as a daemon that has not heard this device's. */
@@ -231,6 +250,8 @@ export interface Mock {
   pageFinds: string[];
   /** The refs of each `link_resolve`, in order. */
   linkCalls: string[][];
+  /** Every `linear_*` frame the client sent, in order. */
+  linearCalls: Record<string, unknown>[];
   /** Every `transcript_search` the client sent, in order. */
   searchCalls: { session: string; query: string }[];
   /** A seat shares a file. The mock keeps its bytes and pushes the descriptor. */
@@ -257,6 +278,9 @@ export function loadSessions(): SessionSpec[] {
   return JSON.parse(readFileSync(`${HERE}/fixtures/sessions.json`, "utf8")) as SessionSpec[];
 }
 
+/** A host with a Linear sign-in (COI-5984): its records, and whether it may write. */
+export type { MockLinear } from "./mock-linear.ts";
+
 /** A configured connector: its patterns and an answer per ref. */
 export type MockLinks = { patterns: { source: string; pattern: string }[]; answers?: Record<string, object> };
 
@@ -272,13 +296,17 @@ export interface MockRepo {
   files: Record<string, string>;
 }
 
-export type MockOptions = { dismissals?: boolean; notes?: boolean; sessions?: SessionSpec[]; port?: number; lock?: boolean; images?: boolean; files?: number; fileBudget?: number; thumbs?: boolean; feedback?: boolean; version?: string; transcript?: boolean; seatFiles?: boolean; transcriptSearch?: boolean; transcriptSearchAll?: boolean; media?: boolean; artifacts?: boolean; pageStore?: boolean; publishedReply?: boolean; noPublisher?: boolean; offsets?: boolean; webPush?: boolean; launchDelayMs?: number; pinnedRoles?: string[]; pins?: boolean; deadSeats?: number; approvals?: boolean; noBrowser?: boolean; browserClose?: boolean; compose?: boolean; inputId?: boolean; links?: MockLinks; linked?: { name: string; host: string; role: string; identity: string; seat: string; state?: string }[]; daemonId?: string; node?: string; contained?: boolean; previews?: MockPreviews; channels?: { id: string; name: string; server: string; url: string }[]; hints?: { commands: { name: string; arg?: "mcp-server"; summary?: string }[]; servers: string[] } };
+export type MockOptions = { pageFindRefusal?: string; noticeLog?: boolean; passkey?: boolean; autoResume?: boolean; dismissals?: boolean; notes?: boolean; secrets?: boolean; sessions?: SessionSpec[]; port?: number; lock?: boolean; images?: boolean; files?: number; fileBudget?: number; thumbs?: boolean; feedback?: boolean; version?: string; transcript?: boolean; seatFiles?: boolean; transcriptSearch?: boolean; transcriptSearchAll?: boolean; media?: boolean; artifacts?: boolean; pageStore?: boolean; publishedReply?: boolean; noPublisher?: boolean; offsets?: boolean; webPush?: boolean; launchDelayMs?: number; pinnedRoles?: string[]; pins?: boolean; deadSeats?: number; approvals?: boolean; noBrowser?: boolean; browserClose?: boolean; compose?: boolean; inputId?: boolean; links?: MockLinks; linear?: MockLinear; linked?: { name: string; host: string; role: string; identity: string; seat: string; state?: string }[]; daemonId?: string; node?: string; contained?: boolean; previews?: MockPreviews; channels?: { id: string; name: string; server: string; url: string }[]; hints?: { commands: { name: string; arg?: "mcp-server"; summary?: string }[]; servers: string[] } };
 export async function startMock(options: MockOptions = {}): Promise<Mock> {
   const roster = JSON.parse(readFileSync(ROSTER, "utf8")) as { roles: { slug: string; pinned_by_default?: boolean }[] };
   // Roles the roster marks pinned by default, as a daemon with the attribute would.
   for (const role of roster.roles) if (options.pinnedRoles?.includes(role.slug)) role.pinned_by_default = true;
   // A daemon with no browser to stream does not list the feature.
-  const served = () => (options.noBrowser ? FEATURES.filter((feature) => feature !== "browser") : options.browserClose ? [...FEATURES, "browser-close"] : FEATURES);
+  const base = () => (options.noBrowser ? FEATURES.filter((feature) => feature !== "browser") : options.browserClose ? [...FEATURES, "browser-close"] : FEATURES);
+  const served = () => (options.noticeLog ? [...base(), "notify_replay", "notify_log"] : base());
+  // A daemon with the notice log keeps each notify until a client marks it seen.
+  const noticeLog: { frame: Record<string, unknown>; id: string; seen: boolean }[] = [];
+  const unseenNotices = () => noticeLog.filter((each) => !each.seen).map((each) => each.frame);
   const live = new Map<string, Live>();
   const typedBy = new Map<string, string[]>();
   const inputIdsHeard: (string | undefined)[] = [];
@@ -323,7 +351,7 @@ export async function startMock(options: MockOptions = {}): Promise<Mock> {
     return entry;
   };
   const storeFeatures = () => [...(options.artifacts ? ["artifacts"] : []), ...(options.pageStore ? ["page-store", "page-reply"] : []), ...(options.publishedReply ? ["published-reply"] : [])];
-  const mock = { answers: [] as Mock["answers"], launches: [] as Mock["launches"], closes: [] as string[], forced: [] as string[], reopens: [] as string[], reloads: [] as string[], approvalAnswers: [] as Mock["approvalAnswers"], browserCalls: [] as Mock["browserCalls"], pushCalls: [] as Mock["pushCalls"], resumes: [] as string[], enrollCodes: [] as string[], uploads: [] as Mock["uploads"], fileUploads: [] as Mock["fileUploads"], fileAborts: [] as string[], thumbReads: [] as Mock["thumbReads"], feedbacks: [] as Mock["feedbacks"], feedbackFrames: [] as string[], mediaReads: [] as Mock["mediaReads"], transcriptCalls: [] as Mock["transcriptCalls"], previewCalls: [] as string[], pageFinds: [] as string[], linkCalls: [] as Mock["linkCalls"], searchCalls: [] as Mock["searchCalls"], attachCalls: [] as Mock["attachCalls"], publishedReplies: [] as { page: string; body: string }[], publishedMisses: [] as string[] };
+  const mock = { autoResumes: [] as { session: string; on: boolean }[], answers: [] as Mock["answers"], launches: [] as Mock["launches"], closes: [] as string[], forced: [] as string[], reopens: [] as string[], reloads: [] as string[], noticeDismissals: [] as Mock["noticeDismissals"], approvalAnswers: [] as Mock["approvalAnswers"], browserCalls: [] as Mock["browserCalls"], pushCalls: [] as Mock["pushCalls"], resumes: [] as string[], enrollCodes: [] as string[], uploads: [] as Mock["uploads"], fileUploads: [] as Mock["fileUploads"], fileAborts: [] as string[], thumbReads: [] as Mock["thumbReads"], feedbacks: [] as Mock["feedbacks"], feedbackFrames: [] as string[], mediaReads: [] as Mock["mediaReads"], transcriptCalls: [] as Mock["transcriptCalls"], previewCalls: [] as string[], pageFinds: [] as string[], linkCalls: [] as Mock["linkCalls"], linearCalls: [] as Mock["linearCalls"], searchCalls: [] as Mock["searchCalls"], attachCalls: [] as Mock["attachCalls"], publishedReplies: [] as { page: string; body: string }[], publishedMisses: [] as string[], noticesSeen: [] as string[] };
   const shared = new Map<string, { session: string; name: string; mime: string; kind: string; bytes: Buffer; at: number; unreadable?: boolean }>();
   const mediaFrame = (id: string) => {
     const file = shared.get(id)!;
@@ -377,6 +405,9 @@ export async function startMock(options: MockOptions = {}): Promise<Mock> {
   // Oldest first, as the daemon keeps them, and sent newest first.
   const noteRows: { id: string; session: string; role: string; identity: string; text: string; at: string }[] = [];
   const notesFrame = (id?: unknown) => ({ type: "notes", ...(id ? { id } : {}), notes: [...noteRows].reverse() });
+  // Forms a seat asked, and what answered ones stored (COI-5710).
+  const secretRows = new Map<string, Record<string, unknown>>();
+  const stored: Record<string, string> = {};
   // The daemon's one set of pins, shared by every client.
   const pinSet = { pinned: [] as string[], unpinned: [] as string[] };
   const pinsFrame = (id?: unknown) => ({ type: "pins", ...(id ? { id } : {}), pins: { pinned: [...pinSet.pinned], unpinned: [...pinSet.unpinned] } });
@@ -437,9 +468,9 @@ export async function startMock(options: MockOptions = {}): Promise<Mock> {
       switch (frame.type) {
         case "hello":
           if (options.lock) {
-            send(socket, { type: "welcome", format: FORMAT, version: options.version ?? "testbed", features: [...served(), ...unlockedFeatures, ...(options.transcript ? ["transcript"] : []), ...(options.seatFiles ? ["seat-files"] : []), ...(options.compose ? ["compose"] : []), ...(options.inputId ? ["input_id"] : []), ...dismissalFeature(), ...storeFeatures(), ...pushFeature], typing: { allowed: false, reason: "passkey_required", device_key: "enrolled" } });
+            send(socket, { type: "welcome", format: FORMAT, version: options.version ?? "testbed", features: [...served(), ...unlockedFeatures, ...(options.passkey ? ["passkey"] : []), ...(options.transcript ? ["transcript"] : []), ...(options.seatFiles ? ["seat-files"] : []), ...(options.compose ? ["compose"] : []), ...(options.autoResume ? ["auto-resume"] : []), ...(options.autoResume ? ["auto-resume"] : []), ...(options.inputId ? ["input_id"] : []), ...dismissalFeature(), ...storeFeatures(), ...pushFeature], typing: { allowed: false, reason: "passkey_required", device_key: "enrolled" } });
           } else {
-            send(socket, { type: "welcome", format: FORMAT, version: options.version ?? "testbed", ...(options.daemonId ? { daemon_id: options.daemonId } : {}), ...(options.node ? { node: options.node, ...(options.contained ? { contained: true } : {}) } : {}), features: [...served(), ...(options.channels ? ["discord-channels"] : []), ...(options.hints ? ["seat-hints"] : []), ...(options.previews ? ["link-preview"] : []), ...(options.images ? ["image-upload"] : []), ...(options.files ? ["file-upload"] : []), ...(options.images && options.thumbs ? ["image-thumb"] : []), ...(options.feedback ? ["feedback"] : []), ...(options.compose ? ["compose"] : []), ...(options.inputId ? ["input_id"] : []), ...(options.transcript ? ["transcript"] : []), ...(options.seatFiles ? ["seat-files"] : []), ...(options.transcriptSearch ? ["transcript_search"] : []), ...(options.transcriptSearchAll ? ["transcript_search_all"] : []), ...(options.media ? ["media"] : []), ...(options.pins ? ["pins"] : []), ...(options.approvals ? ["approval", "device-key"] : []), ...(options.links ? ["link-resolve"] : []), ...dismissalFeature(), ...storeFeatures(), ...pushFeature], typing: { allowed: true }, ...(options.files ? { file_max_bytes: options.files } : {}), ...(options.fileBudget ? { file_budget_bytes: options.fileBudget } : {}), ...(options.links ? { link_patterns: options.links.patterns } : {}) });
+            send(socket, { type: "welcome", format: FORMAT, version: options.version ?? "testbed", ...(options.daemonId ? { daemon_id: options.daemonId } : {}), ...(options.node ? { node: options.node, ...(options.contained ? { contained: true } : {}) } : {}), features: [...served(), ...(options.channels ? ["discord-channels"] : []), ...(options.hints ? ["seat-hints"] : []), ...(options.previews ? ["link-preview"] : []), ...(options.images ? ["image-upload"] : []), ...(options.files ? ["file-upload"] : []), ...(options.images && options.thumbs ? ["image-thumb"] : []), ...(options.feedback ? ["feedback"] : []), ...(options.compose ? ["compose"] : []), ...(options.autoResume ? ["auto-resume"] : []), ...(options.inputId ? ["input_id"] : []), ...(options.transcript ? ["transcript"] : []), ...(options.seatFiles ? ["seat-files"] : []), ...(options.transcriptSearch ? ["transcript_search"] : []), ...(options.transcriptSearchAll ? ["transcript_search_all"] : []), ...(options.media ? ["media"] : []), ...(options.pins ? ["pins"] : []), ...(options.approvals ? ["approval", "device-key"] : []), ...(options.links ? ["link-resolve"] : []), ...(options.linear ? ["linear-records", ...(options.linear.write ? ["linear-write"] : [])] : []), ...dismissalFeature(), ...storeFeatures(), ...pushFeature], typing: { allowed: true }, ...(options.files ? { file_max_bytes: options.files } : {}), ...(options.fileBudget ? { file_budget_bytes: options.fileBudget } : {}), ...(options.links ? { link_patterns: options.links.patterns } : {}) });
             unlocked.add(socket);
           }
           return;
@@ -521,6 +552,8 @@ export async function startMock(options: MockOptions = {}): Promise<Mock> {
           if (frame.channel === "sessions" && options.pins) send(socket, pinsFrame());
           if (frame.channel === "sessions" && options.dismissals) send(socket, dismissalsFrame());
           if (frame.channel === "sessions" && options.notes) send(socket, notesFrame());
+          if (frame.channel === "sessions" && options.noticeLog) for (const note of unseenNotices()) send(socket, { type: "notify", notify: note, replay: true });
+          if (frame.channel === "sessions" && options.secrets) for (const row of secretRows.values()) send(socket, { type: "secret_ask", secret_ask: row });
           if (frame.channel === "media") for (const id of shared.keys()) send(socket, mediaFrame(id));
           if (frame.channel === "views") for (const page of artifactFrames.values()) send(socket, page);
           if (frame.channel === "open_url") {
@@ -590,6 +623,7 @@ export async function startMock(options: MockOptions = {}): Promise<Mock> {
           return;
         case "page_find":
           mock.pageFinds.push(String(frame.page_id));
+          if (options.pageFindRefusal) return void send(socket, { type: "error", id: frame.id, error: "unlock with a passkey", reason: options.pageFindRefusal });
           return void send(socket, { type: "page_found", id: frame.id, page_id: frame.page_id, held: artifactFrames.has(String(frame.page_id)) });
         case "link_preview":
           mock.previewCalls.push(String(frame.url));
@@ -612,6 +646,17 @@ export async function startMock(options: MockOptions = {}): Promise<Mock> {
           mock.linkCalls.push(refs);
           if (!unlocked.has(socket)) send(socket, { type: "error", id: frame.id, reason: "passkey_required", error: "unlock this device first" });
           else send(socket, { type: "link_resolve", id: frame.id, links: refs.map((ref) => ({ ref, source: "tracker", state: "unavailable", ...options.links?.answers?.[ref] })) });
+          return;
+        }
+        case "linear_list":
+        case "linear_record":
+        case "linear_comment":
+        case "linear_status": {
+          mock.linearCalls.push(frame);
+          if (!options.linear) return;
+          if (!unlocked.has(socket)) return void send(socket, { type: "error", id: frame.id, reason: "passkey_required", error: "unlock this device first" });
+          const answer = linearReply(options.linear, frame);
+          send(socket, "reply" in answer ? answer.reply : { type: "error", id: frame.id, reason: answer.refusal.reason, error: answer.refusal.error });
           return;
         }
         case "seat_files":
@@ -871,6 +916,31 @@ export async function startMock(options: MockOptions = {}): Promise<Mock> {
           for (const other of clients) if (other !== socket) send(other, dismissalsFrame());
           return;
         }
+        case "secret_answer":
+        case "secret_cancel": {
+          const row = secretRows.get(String(frame.ask_id));
+          if (!row) return void send(socket, { type: "error", id: frame.id, code: 3, error: "no pending secret ask" });
+          if (frame.type === "secret_answer") {
+            if (frame.secret === "refuse-me") return void send(socket, { type: "error", id: frame.id, error: "the secret was not stored: AccessDeniedException" });
+            stored[String(row.path)] = String(frame.secret);
+          }
+          secretRows.delete(String(frame.ask_id));
+          send(socket, { type: frame.type === "secret_answer" ? "secret_stored" : "secret_cancelled", id: frame.id, ask_id: frame.ask_id });
+          broadcast({ type: "secret_settled", ask_id: frame.ask_id });
+          return;
+        }
+        case "notify_log": {
+          const pings = noticeLog.map((each) => each.frame).reverse();
+          return void send(socket, { type: "notify_log", id: frame.id, pings, seen: noticeLog.filter((each) => each.seen).map((each) => each.id) });
+        }
+        case "notice_seen": {
+          const kept = noticeLog.find((each) => each.id === frame.notify_id);
+          if (kept) kept.seen = true;
+          mock.noticesSeen.push(String(frame.notify_id));
+          send(socket, { type: "notice_seen", id: frame.id, unseen: unseenNotices() });
+          if (kept) for (const other of clients) if (other !== socket) send(other, { type: "notice_seen", unseen: unseenNotices() });
+          return;
+        }
         case "note_dismiss": {
           if (!unlocked.has(socket)) return void send(socket, { type: "error", id: frame.id, error: "unlock this device before it dismisses a note", reason: "passkey_required" });
           const at = noteRows.findIndex((each) => each.id === frame.note_id);
@@ -916,11 +986,33 @@ export async function startMock(options: MockOptions = {}): Promise<Mock> {
           send(socket, { type: "closed", id: frame.id, session: seat.spec.name, code: 0 });
           return;
         }
+        case "auto_resume": {
+          const name = String(frame.session), on = frame.auto_resume === true;
+          const one = live.get(name);
+          if (!one) return void send(socket, { type: "error", id: frame.id, error: `no seat is named ${name}` });
+          mock.autoResumes.push({ session: name, on });
+          one.spec = { ...one.spec, auto_resume: on || undefined };
+          broadcast(sessionsFrame());
+          send(socket, { type: "auto_resume", id: frame.id, session: name, auto_resume: on });
+          return;
+        }
         case "reload": {
           const target = String(frame.target);
           mock.reloads.push(target);
           const name = target.split("@")[0]!;
           setTimeout(() => send(socket, { type: "reloaded", id: frame.id, session: name, state: "idle", text: `${name} is back on its conversation and idle.` }), 300);
+          return;
+        }
+        case "dismiss_notice": {
+          // As the daemon does: close the warning, push the roster, then answer.
+          const name = String(frame.session), text = String(frame.text ?? "");
+          mock.noticeDismissals.push({ session: name, text });
+          const seat = live.get(name);
+          if (!seat) return void send(socket, { type: "error", id: frame.id, error: `no live session named ${name}` });
+          const left = (seat.spec.notices ?? []).filter((notice) => text !== "" && notice.text !== text);
+          seat.spec = { ...seat.spec, notices: left.length ? left : undefined };
+          broadcast(sessionsFrame());
+          send(socket, { type: "notice_dismissed", id: frame.id, session: name });
           return;
         }
         case "approvals":
@@ -998,6 +1090,8 @@ export async function startMock(options: MockOptions = {}): Promise<Mock> {
     forced: mock.forced,
     reopens: mock.reopens,
     reloads: mock.reloads,
+    autoResumes: mock.autoResumes,
+    noticeDismissals: mock.noticeDismissals,
     approvalAnswers: mock.approvalAnswers,
     browserCalls: mock.browserCalls,
     pushCalls: mock.pushCalls,
@@ -1039,6 +1133,11 @@ export async function startMock(options: MockOptions = {}): Promise<Mock> {
       broadcast(sessionsFrame());
     },
     push: broadcast,
+    keepNotice: (notify) => {
+      noticeLog.push({ frame: notify, id: String(notify.id), seen: false });
+      broadcast({ type: "notify", notify });
+    },
+    noticesSeen: mock.noticesSeen,
     loadPage(session, page) {
       closedPages.delete(session);
       pages.set(session, { holder: pages.get(session)?.holder ?? null, ...page });
@@ -1065,6 +1164,14 @@ export async function startMock(options: MockOptions = {}): Promise<Mock> {
       return id;
     },
     notesNow: () => [...noteRows].reverse().map((each) => each.id),
+    askSecret(ask) {
+      const id = `secret${secretRows.size + 1}${Math.random().toString(36).slice(2, 8)}`;
+      const row = { id, session: "eng-platform-beetle-ox", from: ask.from ?? "eng-platform Beetle-Ox", path: ask.path, note: ask.note ?? "", asked: new Date().toISOString() };
+      secretRows.set(id, row);
+      if (options.secrets) broadcast({ type: "secret_ask", secret_ask: row });
+      return id;
+    },
+    secretsStored: () => ({ ...stored }),
     decidePage(pageId, dismissed) {
       dismissalSet.set(pageId, { page_id: pageId, at: new Date().toISOString(), dismissed });
       broadcast(dismissalsFrame());
@@ -1151,6 +1258,7 @@ export async function startMock(options: MockOptions = {}): Promise<Mock> {
     previewCalls: mock.previewCalls,
     pageFinds: mock.pageFinds,
     linkCalls: mock.linkCalls,
+    linearCalls: mock.linearCalls,
     setTranscript: (session, items) => void transcripts.set(session, items),
     appendTranscript: (session, items) => void transcripts.set(session, [...(transcripts.get(session) ?? []), ...items]),
     refuseTranscript: (session, reason) => void (reason ? transcriptRefusals.set(session, reason) : transcriptRefusals.delete(session)),

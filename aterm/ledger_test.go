@@ -203,7 +203,7 @@ func TestFindResumablePicksByNameThenByRoleAndRefusesALiveSession(t *testing.T) 
 	if got, err := findResumable(entries, live, "eng-platform"); err != nil || got.Name != "eng-platform-a-2222" {
 		t.Fatalf("a role takes its most recent: %v %v", got, err)
 	}
-	if _, err := findResumable(entries, live, "scientist-b-3333"); err == nil || !strings.Contains(err.Error(), "treehouse attach") {
+	if _, err := findResumable(entries, live, "scientist-b-3333"); err == nil || !strings.Contains(err.Error(), "treectl attach") {
 		t.Fatalf("a live session points at attach: %v", err)
 	}
 	if _, err := findResumable(entries, live, "scientist"); err == nil {
@@ -322,5 +322,35 @@ func TestResumeVerbListsAndRelaunchesThroughTheNormalPath(t *testing.T) {
 	}
 	if _, err := run(); exitCodeFor(err) != exitUsage {
 		t.Fatalf("resume with no name is a usage error: %v", err)
+	}
+}
+
+func TestAReopenLeavesTheLostSeatsRecordBesideItsOwn(t *testing.T) {
+	dir := t.TempDir()
+	lost := lostSeat("eng-platform-x-ab84", time.Date(2026, 12, 30, 10, 0, 0, 0, time.UTC), time.Hour)
+	if err := writeLedger(dir, lost); err != nil {
+		t.Fatal(err)
+	}
+	reopened := lost
+	reopened.Started, reopened.Ended, reopened.Lost = lost.Started.Add(time.Hour+time.Minute), nil, false
+	if err := writeLedger(dir, reopened); err != nil {
+		t.Fatal(err)
+	}
+	d := newDaemon(t.Logf)
+	d.ledgerDir = dir
+	d.stampReopened(lost)
+
+	held := map[time.Time]ledgerEntry{}
+	for _, entry := range readLedger(dir) {
+		held[entry.Started] = entry
+	}
+	if len(held) != 2 {
+		t.Fatalf("a lost record and its reopen are two records, got %d", len(held))
+	}
+	if kept := held[lost.Started]; !kept.Lost || kept.Ended == nil || kept.Reopened == nil {
+		t.Fatalf("the lost record keeps ended, lost and a reopened stamp, got %+v", kept)
+	}
+	if fresh := held[reopened.Started]; fresh.Lost || fresh.Reopened != nil {
+		t.Fatalf("the reopened session's own record is untouched, got %+v", fresh)
 	}
 }

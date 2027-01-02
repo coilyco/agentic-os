@@ -35,13 +35,13 @@ def blockers(roster: dict[str, Any]) -> list[str]:
     durable = bool(roster.get("mail_durable"))
     lines = []
     for seat in roster.get("sessions", []):
-        drafting = bool(seat.get("kai_drafting"))
+        drafting = bool(seat.get("operator_drafting", seat.get("kai_drafting")))
         queued = int(seat.get("pending") or 0)
         lost = queued > 0 and not durable
         if not drafting and not lost:
             continue
         age = int(seat.get("state_seconds") or 0)
-        note = " kai_drafting" if drafting else ""
+        note = " operator_drafting" if drafting else ""
         note += f" would lose {queued} queued message(s)" if lost else ""
         lines.append(f"{seat.get('name', '?')} state={seat.get('state', '?')} for {age}s pending={queued}{_from(seat)}{note}")
     return lines
@@ -66,7 +66,7 @@ def carried(roster: dict[str, Any]) -> list[str]:
 # A seat's PATH can leave out where a package manager put the binary, so the lookup tries
 # these after PATH and, failing, names every place it looked (COI-3929).
 FALLBACK_DIRS = ("/opt/homebrew/bin", "/usr/local/bin", "~/.local/bin", "/home/linuxbrew/.linuxbrew/bin")
-BINARY_NAMES = ("treehouse", "aterm")
+BINARY_NAMES = ("treectl", "treehouse", "aterm")
 
 
 def resolve_binary(named: str | None = None) -> str:

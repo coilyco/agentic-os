@@ -3,11 +3,18 @@
 export interface UsageLimit {
   /** When the binding window resets, in ms. Absent when the rollout did not say. */
   until?: number;
+  /** The daemon read the reset as passed. */
+  over?: boolean;
 }
 
-export function toUsageLimit(view: { until?: string }): UsageLimit {
+export function toUsageLimit(view: { until?: string; over?: boolean }): UsageLimit {
   const until = Date.parse(view.until ?? "");
-  return Number.isFinite(until) ? { until } : {};
+  return { ...(Number.isFinite(until) ? { until } : {}), ...(view.over === true ? { over: true } : {}) };
+}
+
+/** Whether the reset has passed, so the seat can be told to carry on. */
+export function limitOver(limit: UsageLimit, now: number): boolean {
+  return limit.over === true || (limit.until !== undefined && now >= limit.until);
 }
 
 const DAY_MS = 86_400_000;

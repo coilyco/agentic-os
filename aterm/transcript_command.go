@@ -12,7 +12,7 @@ import (
 	"github.com/urfave/cli/v3"
 )
 
-// transcriptView is what `treehouse transcript --json` prints: the daemon's reply with
+// transcriptView is what `treectl transcript --json` prints: the daemon's reply with
 // the same field names the frame carries, so a script reads one shape for every harness.
 type transcriptView struct {
 	Session   string           `json:"session"`
@@ -49,7 +49,7 @@ func newTranscriptCommand() *cli.Command {
 				return writeTranscriptStores(cmd.Root().Writer, transcriptStores(readLedger(ledgerDir())))
 			}
 			if cmd.Args().Len() != 1 {
-				return withExit(exitUsage, errors.New("treehouse transcript needs one target. `treehouse agents` lists them"))
+				return withExit(exitUsage, errors.New("treectl transcript needs one target. `treectl agents` lists them"))
 			}
 			if cmd.String("since") != "" && cmd.String("before") != "" {
 				return withExit(exitUsage, errors.New("--since and --before name opposite directions, so give one"))

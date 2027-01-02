@@ -2,38 +2,26 @@ package main
 
 import (
 	"encoding/json"
-	"os"
-	"path/filepath"
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/coilyco/agentic-os/aos-cli/roles"
 )
 
-// notifyRoster points the roster at a stand-in agent-compose printing the fixture roster
-// with the flagged role pinned_by_default. Empty flags none, as an older release does.
+// notifyRoster points the daemon's role list at the fixture with the flagged role
+// pinned_by_default. Empty flags none.
 func notifyRoster(t *testing.T, flagged string) {
 	t.Helper()
-	var document map[string]any
-	if err := json.Unmarshal(fixture(t, "roster.json"), &document); err != nil {
-		t.Fatal(err)
+	table := fixtureRoles(t, fixture(t, "roster.json"))
+	for index := range table.Roles {
+		table.Roles[index].PinnedByDefault = table.Roles[index].Slug == flagged
 	}
-	for _, item := range document["items"].([]any) {
-		if role := item.(map[string]any); role["slug"] == flagged {
-			role["pinned_by_default"] = true
-		}
-	}
-	raw, _ := json.Marshal(document)
-	dir := t.TempDir()
-	data := filepath.Join(dir, "roster.json")
-	script := filepath.Join(dir, "agent-compose")
-	if err := os.WriteFile(data, raw, 0o600); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(script, []byte("#!/bin/sh\ncat '"+data+"'\n"), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	t.Setenv("AGENT_COMPOSE_BIN", script)
+	previous := daemonRoleTable
+	daemonRoleTable = func() (roles.Document, error) { return table, nil }
+	t.Cleanup(func() { daemonRoleTable = previous })
 }
 
 // notifyRig is a daemon with a coordinator seat and a worker seat, and their tokens.
@@ -49,9 +37,10 @@ func notifyRig(t *testing.T, options daemonOptions) (coordinator, worker string)
 	return coordinator, hand.token()
 }
 
+// notifyFrame sends a ping that pushes, so it is marked asked. A bare notify is quiet.
 func notifyFrame(t *testing.T, token, title, body string) (frame, error) {
 	t.Helper()
-	return dialTest(t).c.request(frame{Type: "notify", Token: token, Title: title, Body: body})
+	return dialTest(t).c.request(frame{Type: "notify", Token: token, Title: title, Body: body, Asked: true})
 }
 
 func subscribedClient(t *testing.T) *conn {
@@ -78,18 +67,10 @@ func TestNotifyFromACoordinatorSeatReachesASubscribedClientOnce(t *testing.T) {
 	if _, err := time.Parse(time.RFC3339, event.At); err != nil {
 		t.Fatalf("at %q is not RFC 3339: %v", event.At, err)
 	}
-	// Not replayed: a client that subscribes afterwards is told nothing of it.
+	// A later subscriber finds it once, flagged so it plays no chime (COI-6389).
 	late := subscribedClient(t)
-	deadline := time.Now().Add(700 * time.Millisecond)
-	for time.Now().Before(deadline) {
-		_ = late.raw.SetReadDeadline(deadline)
-		message, err := late.read()
-		if err != nil {
-			break
-		}
-		if message.Type == "notify" {
-			t.Fatalf("a late subscriber was replayed %+v", message.Notify)
-		}
+	if replayed := nextFrame(t, late, "notify"); !replayed.Replay || replayed.Notify == nil || replayed.Notify.ID != event.ID {
+		t.Fatalf("a late subscriber was sent %+v, want a replay of %s", replayed, event.ID)
 	}
 }
 
@@ -136,7 +117,7 @@ func TestNotifyCleansAndBoundsItsText(t *testing.T) {
 	}
 }
 
-// An agent-compose that predates the attribute marks no role, so nobody may notify.
+// A role list that marks no role as a coordinator lets nobody notify.
 func TestNotifyRefusesEverySeatWhileTheRosterMarksNoCoordinator(t *testing.T) {
 	notifyRoster(t, "")
 	testDaemon(t)
@@ -149,7 +130,9 @@ func TestNotifyRefusesEverySeatWhileTheRosterMarksNoCoordinator(t *testing.T) {
 }
 
 func TestNotifyFailsClosedWhenTheRosterCannotBeRead(t *testing.T) {
-	t.Setenv("AGENT_COMPOSE_BIN", filepath.Join(t.TempDir(), "absent"))
+	previous := daemonRoleTable
+	daemonRoleTable = func() (roles.Document, error) { return roles.Document{}, fmt.Errorf("unreadable") }
+	t.Cleanup(func() { daemonRoleTable = previous })
 	testDaemon(t)
 	seat := dialTest(t)
 	seat.spawn("eng-platform-beetle-ox", "eng-platform", "Beetle-Ox", `echo TOKEN=$ATERM_SESSION_TOKEN; sleep 30`)
@@ -169,7 +152,8 @@ func TestNotifyPushesToABrowserThatIsNotConnected(t *testing.T) {
 		t.Fatal(err)
 	}
 	_ = browser.Close()
-	if _, err := notifyFrame(t, coordinator, "Decision needed", "Ship it?"); err != nil {
+	sent, err := notifyFrame(t, coordinator, "Decision needed", "Ship it?")
+	if err != nil {
 		t.Fatalf("notify: %v", err)
 	}
 	select {
@@ -179,7 +163,7 @@ func TestNotifyPushesToABrowserThatIsNotConnected(t *testing.T) {
 			t.Fatal(err)
 		}
 		want := pushPayload{Kind: "notify", Session: "eng-platform-beetle-ox", Role: "eng-platform", Identity: "Beetle-Ox",
-			Title: "Decision needed", Body: "Ship it?", Tag: "aterm-eng-platform-beetle-ox"}
+			Title: "Decision needed", Body: "Ship it?", Tag: "aterm-eng-platform-beetle-ox", Note: sent.NotifyID}
 		if payload != want {
 			t.Fatalf("push = %+v, want %+v", payload, want)
 		}

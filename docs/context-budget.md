@@ -57,13 +57,13 @@ exit mode.
 
 ## Agent-compose AOS capability provider
 
-AOS publishes reusable ordinary and role-composed skills for agent-compose.
+AOS publishes reusable skills for agent-compose.
 The provider is local and deterministic. A consumer reads the checkout
 directly and fetches no context over the network.
 
 ## Ownership boundary
 
-* **AOS** - owns ordinary skills, role-scoped skills, and role bindings.
+* **AOS** - owns its skills.
 * **agent-compose** - owns roles, personality compatibility, seats, identity, colors, the personality invariant and definitions, selection, and materialization.
 * **AOSguard** - owns the separately selected operator permissions and credentials.
 
@@ -72,16 +72,11 @@ into knowledge content.
 
 ## Provider contract
 
-Agent-compose infers every ordinary skill from `.agents/skills/`. Every role
-receives those skills. It separately reads `.agents/roles.kdl` and selects
-only the current role's sources from `.agents/composed/`.
+Agent-compose infers every skill from `.agents/skills/`. Every role receives
+those skills.
 
-Composed sources use `COMPOSED.md`, never `SKILL.md`. Agent-compose renames the
-selected entrypoint to `SKILL.md` while building the role's isolated bundle.
-Unselected role sources leave no catalog metadata or trace in that bundle.
-
-The compose request supplies the stable source id `aos`, so adding an
-ordinary skill or role binding needs no parallel provider inventory. AOS does
+The compose request supplies the stable source id `aos`, so adding a skill
+needs no parallel provider inventory. AOS does
 not prune that inventory by harness, model family, or context-window size.
 
 Agent-compose activates the complete ordered personality meld for a selected

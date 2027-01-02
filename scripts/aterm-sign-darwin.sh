@@ -57,6 +57,7 @@ cat > "$app/Contents/Info.plist" <<EOF
     <key>CFBundleShortVersionString</key><string>${bare}</string>
     <key>CFBundleVersion</key><string>${bare}</string>
     <key>LSUIElement</key><true/>
+    <key>NSCameraUsageDescription</key><string>Treehouse lets the agents it runs capture a photo or video from the camera when you ask them to.</string>
     <key>NSDesktopFolderUsageDescription</key><string>Treehouse reads this folder so the agents it runs can open files you point them at.</string>
     <key>NSDocumentsFolderUsageDescription</key><string>Treehouse reads this folder so the agents it runs can open files you point them at.</string>
     <key>NSDownloadsFolderUsageDescription</key><string>Treehouse reads this folder so the agents it runs can open files you point them at.</string>

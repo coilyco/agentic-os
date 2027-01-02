@@ -18,12 +18,12 @@ func newStatusCommand() *cli.Command {
 		ShellComplete: completeSessionName,
 		Usage:         "read a live session's state and screen without typing into it",
 		ArgsUsage:     "<role|identity|seat|session|terminal>[@host]",
-		Description: "Targets resolve as `treehouse close`'s do. It reports whether the session sits on a\n" +
+		Description: "Targets resolve as `treectl close`'s do. It reports whether the session sits on a\n" +
 			"permission or choice prompt (with the text), how long since it wrote and since\n" +
 			"anyone typed, whether the operator has a draft, and the last rows of the screen. It is\n" +
 			"read-only: it never types and never focuses a window. `name@host` reads a seat on a linked\n" +
 			"host, whose daemon redacts token-shaped values before the screen leaves it. `terminal` reads\n" +
-			"the terminal `treehouse stage` opened beside the calling seat: a line still waiting for\n" +
+			"the terminal `treectl stage` opened beside the calling seat: a line still waiting for\n" +
 			"Enter shows as drafting, and what the line printed shows in the screen rows.",
 		Flags: []cli.Flag{
 			&cli.IntFlag{Name: "lines", Value: defaultStatusLines, Usage: "screen rows to show, at most 200"},
@@ -31,7 +31,7 @@ func newStatusCommand() *cli.Command {
 		},
 		Action: func(_ context.Context, cmd *cli.Command) error {
 			if cmd.Args().Len() != 1 {
-				return withExit(exitUsage, fmt.Errorf("treehouse status needs one target. `treehouse agents` lists them"))
+				return withExit(exitUsage, fmt.Errorf("treectl status needs one target. `treectl agents` lists them"))
 			}
 			status, err := sessionStatusOf(cmd.Args().First(), cmd.Int("lines"))
 			if err != nil {

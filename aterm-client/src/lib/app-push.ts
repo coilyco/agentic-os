@@ -8,7 +8,7 @@ import { parseChoice, type Choice } from "./approvals";
 
 /** Where the token goes: the broker's push app-register.v1 and app-unregister.v1. */
 export interface AppRegistrar {
-  register(token: string, device: string): Promise<void>;
+  register(token: string, device: string, version?: string): Promise<void>;
   unregister(token: string): Promise<void>;
 }
 
@@ -72,12 +72,14 @@ export function refusal(error: unknown, android: boolean): string {
   return FAILED;
 }
 
-async function registered(core: Core): Promise<{ token: string; device: string }> {
-  const reply = (await core.invoke("plugin:push|register")) as { token?: unknown; device?: unknown } | null;
+async function registered(core: Core): Promise<{ token: string; device: string; version?: string }> {
+  const reply = (await core.invoke("plugin:push|register")) as { token?: unknown; device?: unknown; version?: unknown } | null;
   if (typeof reply?.token !== "string" || !reply.token) throw Object.assign(new Error("no token"), { code: "no_token" });
   // The broker takes 1 to 64 characters, and the plugin already cuts to 64.
   const device = typeof reply.device === "string" && reply.device ? reply.device.slice(0, 64) : "Android";
-  return { token: reply.token, device };
+  // The broker only logs it, so a build the plugin cannot name sends none.
+  const version = typeof reply.version === "string" && /^[A-Za-z0-9._+-]{1,32}$/.test(reply.version) ? reply.version : undefined;
+  return { token: reply.token, device, version };
 }
 
 /** Asks for the system's permission if it was never asked, then registers the token. */
@@ -88,8 +90,8 @@ export async function enableAppPush(core: Core, registrar: AppRegistrar): Promis
     rememberAsked();
     if (!(await askPermission(core))) throw new AppPushError(DENIED);
   }
-  const { token, device } = await registered(core);
-  await registrar.register(token, device);
+  const { token, device, version } = await registered(core);
+  await registrar.register(token, device, version);
 }
 
 /** Drops this phone's token at the broker. No token means nothing was ever registered. */
@@ -97,6 +99,13 @@ export async function disableAppPush(core: Core, registrar: AppRegistrar): Promi
   const token = await core.invoke("plugin:push|token");
   if (typeof token === "string" && token) await registrar.unregister(token);
 }
+
+/** How long a sent token is trusted before the broker hears it again (COI-6377). */
+export const REREGISTER_EVERY_MS = 10 * 60 * 1000;
+
+/** Whether the broker should hear this launch's token now: never sent, or sent long ago.
+ * The broker drops a token FCM calls unregistered, and only a send puts it back. */
+export const dueForRegistration = (lastOkAt: number | null, now: number): boolean => lastOkAt === null || now - lastOkAt >= REREGISTER_EVERY_MS;
 
 /** Words for a re-registration that kept failing with none of its own. */
 export const STILL_FAILING = "This device could not register for notifications with the app closed, so none will arrive yet. It tries again when you reopen the app.";
@@ -131,8 +140,8 @@ export async function reRegister(core: Core, registrar: AppRegistrar, options: R
       if (options.proceed && !options.proceed()) return { ok: false, error: failure };
     }
     try {
-      const { token, device } = await registered(core);
-      await registrar.register(token, device);
+      const { token, device, version } = await registered(core);
+      await registrar.register(token, device, version);
       return { ok: true };
     } catch (error) {
       failure = error;

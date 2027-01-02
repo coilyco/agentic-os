@@ -29,9 +29,8 @@ repos:
     - scripts/README.md
     - docs/FEATURES.md
     - config/roster/data/** # overlay role bodies, which agent-compose loads from exactly this path
-    size_excludes:
+    size_excludes: # everything under data/ is generated, so its shape belongs to the generator rather than to an editor
     - data/
-    - evaluations/**
   agentic-os-xxx:
     band: micro # its info lives primarily in skills
   aterm-client:
@@ -85,9 +84,7 @@ repos:
     band: large
     excludes: # eval/<record>/ holds Sirens Deep evaluation records
     - eval/**
-    - agent/compose/person/** # agent-compose roster data, which agent-compose loads from exactly this path (COI-3215)
-    size_excludes:
-    - eval/**
+    - agent/bundles/** # committed baked bundles the community agent loads from exactly this path (COI-4978)
   ssm-app:
     band: micro # one small Swift app
   steam-ops:
@@ -107,8 +104,6 @@ repos:
     guides: true
     excludes: # evaluation records: evidence gating umbra features, one record per file
     - evaluations/**
-    size_excludes:
-    - evaluations/**
   voice-corpus:
     band: micro # its info lives primarily in skills
   website:
@@ -117,7 +112,7 @@ repos:
     - drafts/**
     - src/pages/**
     - src/projects/**
-    size_excludes:
+    size_excludes: # published site content is the product, so a post is as long as its argument needs, and drafts/ is unpublished prose bound for the same pages
     - drafts/
     - src/pages/
     - src/projects/

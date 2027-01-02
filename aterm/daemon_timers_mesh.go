@@ -27,7 +27,7 @@ const (
 // to return, so a peer that took it over can say so first.
 var timerSettle = 45 * time.Second
 
-var meshFeatures = []string{meshTimersFeature}
+var meshFeatures = []string{meshTimersFeature, effortFeature}
 
 // timerMirror is one pending timer as peers hold it, and the host that owns it.
 type timerMirror struct {
@@ -273,7 +273,16 @@ func (d *daemon) takeOverTimers(now time.Time) {
 	d.sweepTimerSets(now)
 	for _, held := range d.heldTimers() {
 		t := held.Timer
-		if now.Sub(t.Due) <= timerLate || d.mesh.link(held.Origin) != nil || !d.takeoverElected(held.Origin) {
+		if now.Sub(t.Due) <= timerLate || d.timersUnsettled(now) || d.mesh.link(held.Origin) != nil ||
+			!d.takeoverElected(held.Origin) {
+			continue
+		}
+		// A timer no seat here could run stays with its home host, which keeps it until it
+		// returns, so nothing is claimed, dropped or sent to Kai (COI-6182).
+		if d.takeoverSeat(t) == nil {
+			if _, seen := d.keptHome.LoadOrStore(timerKey(held.Origin, t.ID), true); !seen {
+				d.logf("%s has no %s seat here, so it stays with %s", t.ID, t.Role, held.Origin)
+			}
 			continue
 		}
 		claim := timerClaim{Origin: held.Origin, ID: t.ID, Due: t.Due, By: d.replicaName(), At: now.UTC(), Timer: &t}
@@ -314,8 +323,8 @@ func takeoverMessage(owner, self string, t seatTimer) string {
 	return envelope("treehouse", takeoverPrefix+t.ID, head+"\n"+t.Prompt)
 }
 
-// sendTakeover types one claimed timer into a seat here. With no seat of the role it
-// tells Kai instead, once, naming the host and the due time and none of the prompt.
+// sendTakeover types one claimed timer into a seat here. A seat that went away since the
+// claim hands the timer back to its home host instead of dropping it.
 func (d *daemon) sendTakeover(claim timerClaim, now time.Time) {
 	t, id := *claim.Timer, takeoverPrefix+claim.ID
 	if d.timers.busy(id, now) {
@@ -323,11 +332,11 @@ func (d *daemon) sendTakeover(claim timerClaim, now time.Time) {
 	}
 	s := d.takeoverSeat(t)
 	if s == nil {
-		body := fmt.Sprintf("%s's timer due %s on %s has no %s seat to take it, so it was not sent.",
-			cmp.Or(t.Identity, t.Role), t.Due.UTC().Format("15:04Z"), claim.Origin, t.Role)
-		d.ping(&ptySession{name: claim.Origin, role: t.Role, identity: t.Identity}, "Seat timer not delivered", cleanLine(body, maxNotifyBody), "")
-		d.logf("%s has no %s seat here, so Kai was told and it is dropped", claim.ID, t.Role)
-		d.finishTakeover(claim.ID)
+		if _, _, err := d.claimSet.remove(timerKey(claim.Origin, claim.ID)); err != nil {
+			d.logf("could not hand %s back to %s: %v", claim.ID, claim.Origin, err)
+			return
+		}
+		d.logf("%s lost its %s seat here, so it is handed back to %s", claim.ID, t.Role, claim.Origin)
 		return
 	}
 	p := &pendingSend{

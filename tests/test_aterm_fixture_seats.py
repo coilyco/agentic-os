@@ -29,7 +29,7 @@ def _load():
 
 
 fixtures = _load()
-needs_aterm = pytest.mark.skipif(shutil.which("aterm") is None, reason="needs the aterm binary on PATH")
+needs_aterm = pytest.mark.skipif(shutil.which("treectl") is None and shutil.which("treehouse") is None, reason="needs treectl or treehouse on PATH")
 
 
 def script(*args: str, env: dict[str, str] | None = None) -> subprocess.CompletedProcess[str]:
@@ -107,7 +107,7 @@ def test_the_free_text_card_allows_other_and_the_seat_prints_beside_it(daemon) -
     script("up", "--socket", path, env=env)
     ask = next(f["ask"] for f in Watcher(path).frames() if f.get("type") == "ask" and f["ask"]["from"] == "fixture Free text")
     assert ask.get("allowOther") or ask.get("allow_other"), ask
-    status = subprocess.run(["aterm", "status", "fixture-free"], env=env, capture_output=True, text=True, check=False, timeout=20)
+    status = subprocess.run(["treectl", "status", "fixture-free"], env=env, capture_output=True, text=True, check=False, timeout=20)
     assert "output while the card is open" in status.stdout
 
 
@@ -160,7 +160,7 @@ def test_the_wide_client_holds_the_wide_seat_at_its_columns_until_down(daemon) -
 
 def _screen(seat: str, env: dict[str, str], want: str) -> str:
     for _ in range(20):
-        shown = subprocess.run(["aterm", "status", seat], env=env, capture_output=True, text=True, check=False, timeout=20).stdout
+        shown = subprocess.run(["treectl", "status", seat], env=env, capture_output=True, text=True, check=False, timeout=20).stdout
         if want in shown:
             return shown
         time.sleep(0.5)

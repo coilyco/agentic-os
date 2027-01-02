@@ -33,7 +33,7 @@ the rules offers it.
 
 ## An expired AWS or gcloud login
 
-In a Treehouse seat, run `treehouse login aws` or `treehouse login gcloud`, then retry the
+In a Treehouse seat, run `treectl login aws` or `treectl login gcloud`, then retry the
 command. It pings the person and waits for them. Never run `aws sso login` or `gcloud auth
 login` yourself, and never ask for a sign-in code in chat.
 [How it works](../tooling-aterm-client/references/operator-logins.md).

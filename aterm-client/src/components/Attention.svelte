@@ -1,11 +1,13 @@
 <script lang="ts">
   import { onMount, untrack } from "svelte";
-  import { app, openSeat } from "../lib/app.svelte";
+  import { app, openNotifications, openSeat } from "../lib/app.svelte";
   import { unlock } from "../lib/chime";
   import { mayAskNow } from "../lib/native-notify";
   import { pageId } from "../lib/page-link";
+  import { seatOpenedNotices } from "../lib/notices.svelte";
   import { closeSeatNotifications } from "../lib/push";
-  import { askNativeOnce, handleNotify, listenForNativeTaps, openPageFromNotification, openSeatFromNotification, pageWait, registerOnSignIn, retryRegistration, settlePage, settlePushTap, settleSeat, startAppPush, syncPush, takeLaunchSeat } from "../lib/push.svelte";
+  import { abandonSpot, currentSpot, restoreSpot, settleSpot, spot } from "../lib/spot.svelte";
+  import { askNativeOnce, handleNotify, listenForNativeTaps, openPageFromNotification, openSeatFromNotification, pageWait, registerOnSignIn, retryRegistration, settlePage, settlePushTap, settleSeat, startAppPush, syncPush, takeLaunchRoute, takeLaunchSeat } from "../lib/push.svelte";
 
   // A seat that starts waiting makes no sound here, only the glow and list cues.
   // The coordinator's own ping arrives as a notify frame.
@@ -51,15 +53,20 @@
     void app.hosts;
     settlePushTap();
   });
-  // A registration that gave up tries again when the app comes back on screen.
+  // The token is put back at the broker when the app comes back on screen or its link
+  // returns, and a registration that gave up tries again (COI-6377).
   $effect(() => {
+    void app.link.state;
     if (app.pageVisible && app.accounts.status === "signed-in") untrack(retryRegistration);
   });
 
   // The seat is open, so its notification has done its work.
   $effect(() => {
     const open = openSeat();
-    if (open && app.pageVisible) void closeSeatNotifications(open);
+    if (open && app.pageVisible) {
+      void closeSeatNotifications(open);
+      untrack(() => seatOpenedNotices(open));
+    }
   });
 
   // The app asks the system for notifications once attached, while it is on screen.
@@ -68,14 +75,24 @@
     if (mayAskNow({ attached: app.attachedHostId !== null, visible: app.pageVisible, composerShown })) void askNativeOnce();
   });
 
+  // Every view change is saved, so a cold start can return to it (COI-6279).
+  $effect(() => {
+    const now = currentSpot();
+    const gone = !pageWait.page;
+    void spot.waiting;
+    untrack(() => settleSpot(now, gone));
+  });
+
   onMount(() => {
-    takeLaunchSeat();
+    if (takeLaunchSeat() || takeLaunchRoute()) abandonSpot();
+    else restoreSpot();
     let stopTaps = () => {};
     let stopAppPush = () => {};
     void listenForNativeTaps().then((stop) => (stopTaps = stop));
     void startAppPush().then((stop) => (stopAppPush = stop));
     const tapped = (event: MessageEvent) => {
-      const { type, session, page } = (event.data ?? {}) as { type?: unknown; session?: unknown; page?: unknown };
+      const { type, session, page, note } = (event.data ?? {}) as { type?: unknown; session?: unknown; page?: unknown; note?: unknown };
+      if (type === "aterm-open-note") openNotifications(typeof note === "string" && note ? note : null);
       if (type === "aterm-open-seat" && typeof session === "string" && session) openSeatFromNotification(session);
       if (type === "aterm-open-page" && pageId(page)) openPageFromNotification(pageId(page)!);
     };

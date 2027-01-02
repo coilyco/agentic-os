@@ -41,6 +41,8 @@ Setup, after `brew install --cask karabiner-elements`:
 - `seat_rule_claim_guard.py` - Stop hook blocking once on a stated rule that cites no
   commit, pull request or repo path, and `rule_claim_audit.py` (`just rule-claims`) listing
   those claims from a host's transcripts. Both read `rule_claims.py`.
+- `seat_native_tool_guard.py` - PreToolUse hook steering a treehouse seat from SendUserFile
+  to `show_media`, with a table to add each next pair.
 - `seat_login_guard.py` - PreToolUse Bash hook refusing a seat's `claude` launch
   with a cleared environment or another `HOME`, which starts a login on the host.
 
@@ -95,7 +97,7 @@ entry points, then run the first check. If the same repo also exists under
 `/substrate`, `/workspace/agentic-os` is authoritative.
 
 **Launch integration** - a change crossing AOS, agent-compose, or AOSguard.
-Run `rg -n -e --composed -e --guarded aos-cli docs`. Ownership splits: `.agents/roles.kdl`
+Run `rg -n -e --composed -e --guarded aos-cli docs`. Ownership splits: agent-compose
 owns behavioral composition, `.agents/harness-launch-profiles.yaml` owns
 role-to-default-agent mapping, the `justfile` owns repository commands,
 agent-compose owns named seats and pronouns, and AOSguard owns its separate

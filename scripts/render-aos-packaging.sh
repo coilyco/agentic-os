@@ -26,15 +26,19 @@ sha() {
 
 darwin_arm64=$(sha "$dist/aos-darwin-arm64")
 linux_amd64=$(sha "$dist/aos-linux-amd64")
+linux_arm64=$(sha "$dist/aos-linux-arm64")
 windows_amd64=$(sha "$dist/aos-windows-amd64.exe")
 aoscompose_darwin_arm64=$(sha "$dist/aoscompose-darwin-arm64")
 aoscompose_linux_amd64=$(sha "$dist/aoscompose-linux-amd64")
+aoscompose_linux_arm64=$(sha "$dist/aoscompose-linux-arm64")
 aoscompose_windows_amd64=$(sha "$dist/aoscompose-windows-amd64.exe")
 aosguard_darwin_arm64=$(sha "$dist/aosguard-darwin-arm64")
 aosguard_linux_amd64=$(sha "$dist/aosguard-linux-amd64")
+aosguard_linux_arm64=$(sha "$dist/aosguard-linux-arm64")
 aosguard_windows_amd64=$(sha "$dist/aosguard-windows-amd64.exe")
 treehouse_darwin_arm64=$(sha "$dist/treehouse-darwin-arm64.app.tar.gz")
 treehouse_linux_amd64=$(sha "$dist/treehouse-linux-amd64")
+treehouse_linux_arm64=$(sha "$dist/treehouse-linux-arm64")
 
 cat > "$dist/aos.rb" <<EOF
 class Aos < Formula
@@ -77,6 +81,22 @@ class Aos < Formula
         sha256 "${treehouse_linux_amd64}"
       end
     end
+    on_arm do
+      url "${base}/aos-linux-arm64"
+      sha256 "${linux_arm64}"
+      resource "aoscompose" do
+        url "${base}/aoscompose-linux-arm64"
+        sha256 "${aoscompose_linux_arm64}"
+      end
+      resource "aosguard" do
+        url "${base}/aosguard-linux-arm64"
+        sha256 "${aosguard_linux_arm64}"
+      end
+      resource "treehouse" do
+        url "${base}/treehouse-linux-arm64"
+        sha256 "${treehouse_linux_arm64}"
+      end
+    end
   end
 
   def install
@@ -94,7 +114,8 @@ class Aos < Formula
     else
       resource("treehouse").stage { bin.install Dir["treehouse-*"].first => "treehouse" }
     end
-    # aterm is the old name, kept for one release window (COI-3950).
+    # treectl is the command. treehouse and aterm are its aliases (COI-3338).
+    bin.install_symlink bin/"treehouse" => "treectl"
     bin.install_symlink bin/"treehouse" => "aterm"
   end
 
@@ -103,6 +124,7 @@ class Aos < Formula
     assert_match version.to_s, shell_output("#{bin}/aoscompose version")
     assert_match version.to_s, shell_output("#{bin}/aoscomposed version")
     assert_match version.to_s, shell_output("#{bin}/aosguard --version")
+    assert_match version.to_s, shell_output("#{bin}/treectl --version")
     assert_match version.to_s, shell_output("#{bin}/treehouse --version")
     assert_match version.to_s, shell_output("#{bin}/aterm --version")
   end

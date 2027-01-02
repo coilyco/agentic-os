@@ -5,6 +5,7 @@
   import AttentionSwitches from "../components/AttentionSwitches.svelte";
   import InstallCard from "../components/InstallCard.svelte";
   import RoleSwitches from "../components/RoleSwitches.svelte";
+  import FeatureSwitches from "../components/FeatureSwitches.svelte";
   import EnterKeySwitch from "../components/EnterKeySwitch.svelte";
   import OpenAtLoginSwitch from "../components/OpenAtLoginSwitch.svelte";
   import CrashReportsSwitch from "../components/CrashReportsSwitch.svelte";
@@ -83,6 +84,8 @@
   <AttentionSwitches />
 
   <RoleSwitches />
+
+  <FeatureSwitches />
 
   <section class="group" aria-labelledby="opens-label">
     <h2 id="opens-label">New seats open in</h2>

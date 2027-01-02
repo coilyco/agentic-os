@@ -2,7 +2,7 @@
 // The sign-in, the broker and the sandbox the browser enforces on what runs inside are
 // not here: the build that names them, and a real engine, are what they need.
 import { afterEach, expect, it } from "vitest";
-import { fireEvent, screen, startBed, until, within, type Bed } from "./bed.ts";
+import { fireEvent, screen, SEATS, startBed, until, within, type Bed } from "./bed.ts";
 
 let bed: Bed;
 afterEach(() => bed.stop());
@@ -21,6 +21,15 @@ it("frames a page with scripts only and no referrer, and Back closes it", async 
   expect(frame.getAttribute("title")).toBe("Launch checklist");
   fireEvent.click(within(reader).getByRole("button", { name: "Back" }));
   await until(() => !screen.queryByRole("dialog", { name: "Launch checklist" }), "the reader to close");
+});
+
+it("shows no Read aloud on a hosted page (COI-6462)", async () => {
+  bed = await startBed();
+  await bed.load();
+  Object.assign(await state(), { open: { page: "pg_1", title: "Launch checklist", url: "https://pages.invalid/s/1/sig/pg_1/index.html", load: 1 } });
+  const reader = await screen.findByRole("dialog", { name: "Launch checklist" });
+  await new Promise((resolve) => setTimeout(resolve, 100));
+  expect(within(reader).queryByRole("button", { name: /Read this page aloud/ })).toBeNull();
 });
 
 const published = (page: string, title: string) => ({ page, title, files: 1, bytes: 1, created: new Date().toISOString(), updated: new Date().toISOString() });
@@ -72,3 +81,25 @@ it("drops a removed page from the list without a reload, and the open reader say
   within(reader).getByText("This page was removed. Go Back to the list.");
   expect(reader.querySelector("iframe"), "no stale copy stays framed").toBeNull();
 });
+
+it("opens the seat that published a page, on its machine, and shows no button when the page names none", async () => {
+  bed = await startBed({ daemonId: "dmn_test" });
+  await bed.load();
+  fireEvent.click(await bed.host());
+  const { app } = await import("../lib/app.svelte");
+  await until(() => app.hosts.some((each) => each.daemonId === "dmn_test"), "the machine to say who it is");
+  const named = { ...published("pg_1", "Join address"), seat: SEATS.imp.id, daemon: "dmn_test" };
+  await signedIn([named, published("pg_2", "Older page")]);
+  Object.assign(app.hostedPages, { open: { page: "pg_1", title: "Join address", url: "https://pages.invalid/s/1/sig/pg_1/index.html", load: 1 } });
+  const reader = await screen.findByRole("dialog", { name: "Join address" });
+  fireEvent.click(within(reader).getByRole("button", { name: "More" }));
+  fireEvent.click(await within(reader).findByRole("menuitem", { name: "Open seat" }));
+  await until(() => app.selectedSession === SEATS.imp.id, "the publishing seat");
+  await until(() => !screen.queryByRole("dialog", { name: "Join address" }), "the reader to close");
+
+  Object.assign(app.hostedPages, { open: { page: "pg_2", title: "Older page", url: "https://pages.invalid/s/2/sig/pg_2/index.html", load: 2 } });
+  const older = await screen.findByRole("dialog", { name: "Older page" });
+  fireEvent.click(within(older).getByRole("button", { name: "More" }));
+  await within(older).findByRole("menu");
+  expect(within(older).queryByRole("menuitem", { name: "Open seat" }), "no publisher named").toBeNull();
+}, 30_000);

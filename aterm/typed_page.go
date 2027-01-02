@@ -445,7 +445,7 @@ type pageReceipt struct {
 func (d *daemon) pageTyped(cl *client, message frame) error {
 	s := d.byToken(message.Token)
 	if s == nil {
-		return withExit(exitUsage, errors.New("treehouse page speaks for a session treehouse launched, and this token names no live one"))
+		return withExit(exitUsage, errors.New("treectl page speaks for a session treehouse launched, and this token names no live one"))
 	}
 	if err := d.requireDurable(); err != nil {
 		return err
@@ -505,13 +505,22 @@ func (d *daemon) typeAsDaemon(id, body string) {
 	}
 }
 
-func (d *daemon) typeInto(seat *ptySession, from, text, body string) (string, bool) {
+// pageSend is the one place a page's words become a pendingSend for target. typeInto
+// queues it at once, and a reply to a published page holds it to watch and hand on.
+func (d *daemon) pageSend(from, target, text, body string) *pendingSend {
 	pending := &pendingSend{
-		msg:  peerMessage{ID: randomID(6), From: from, Target: seat.name, Accepted: time.Now().UTC()},
+		msg:  peerMessage{ID: randomID(6), From: from, Target: target, Accepted: time.Now().UTC()},
 		text: text,
 		done: make(chan struct{}), d: d,
+		// Only the daemon names the owner here, and a page script cannot.
+		direct: from == "the owner",
 	}
 	pending.shown, pending.cut = bodyHead(body)
+	return pending
+}
+
+func (d *daemon) typeInto(seat *ptySession, from, text, body string) (string, bool) {
+	pending := d.pageSend(from, seat.name, text, body)
 	seat.enqueue(pending)
 	if pending.snapshot().State == "failed" {
 		return "", false

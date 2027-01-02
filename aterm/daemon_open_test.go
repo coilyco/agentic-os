@@ -187,7 +187,7 @@ func TestShimQuotesTheExecutableAndPassesEveryArgument(t *testing.T) {
 	}
 	out, err := exec.Command(filepath.Join(shims, "xdg-open"), "-a", "two words", "https://x").Output()
 	if err != nil || string(out) != "open|-a|two words|https://x|" {
-		t.Fatalf("the shim should run `aterm open` with its arguments intact: %q, %v", out, err)
+		t.Fatalf("the shim should run `treectl open` with its arguments intact: %q, %v", out, err)
 	}
 }
 

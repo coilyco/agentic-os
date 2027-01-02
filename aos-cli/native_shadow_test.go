@@ -1417,6 +1417,31 @@ func TestSerializedRepositoryIsNotProjected(t *testing.T) {
 	}
 }
 
+func TestSerializedTallyIsNotProjected(t *testing.T) {
+	nativeSerializedGOOS = "windows"
+	t.Cleanup(func() { nativeSerializedGOOS = runtime.GOOS })
+	root := t.TempDir()
+	createNativeTestRepository(t, root, "coilyco", "tally")
+	createNativeTestRepository(t, root, "owner", "one")
+	testRuntime := nativeTestRuntime(t, root)
+	writeNativeTestPlan(t, testRuntime.PlanFile, "coilyco/tally", "owner/one")
+	writeNativeTestList(t, testRuntime.FleetFile, "coilyco", "owner")
+
+	projection, err := resolveExpectedRepositories(testRuntime)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for _, repository := range projection.Projected {
+		if repository.Name == "tally" {
+			t.Fatal("tally was projected into the session")
+		}
+	}
+	if !projection.Expected.matches("coilyco", "tally") {
+		t.Fatal("tally is not expected on disk")
+	}
+}
+
 func TestSerializedRepositorySurvivesUnexpectedCloneScan(t *testing.T) {
 	nativeSerializedGOOS = "windows"
 	t.Cleanup(func() { nativeSerializedGOOS = runtime.GOOS })

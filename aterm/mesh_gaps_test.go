@@ -6,7 +6,7 @@ import (
 	"testing"
 )
 
-// COI-5070: the lane note a seat set crosses the mesh and shows on `treehouse agents`.
+// COI-5070: the lane note a seat set crosses the mesh and shows on `treectl agents`.
 func TestAMeshSeatCarriesItsActivityAndAgentsShowsIt(t *testing.T) {
 	r := newArtifactRig(t)
 	s, _ := r.seat("scientist-evie")

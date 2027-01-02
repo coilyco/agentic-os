@@ -86,6 +86,8 @@ function readPush(data) {
     body: text(payload?.body),
     tag: text(payload?.tag) || (session ? `aterm-${session}` : "aterm"),
     page: /^pg_[a-z2-7]{20}$/.test(text(payload?.page)) ? payload.page : "",
+    // The ping this push is, so a tap opens its row on the Notifications page.
+    note: /^[A-Za-z0-9_-]{1,40}$/.test(text(payload?.note)) ? payload.note : "",
   };
 }
 
@@ -104,7 +106,7 @@ async function showPush(event) {
     body: note.body,
     tag: note.tag,
     icon: inScope("icon-192.png"),
-    data: sticky ? { session: "", kind: "note" } : note.page ? { session: note.session, page: note.page } : { session: note.session },
+    data: sticky ? { session: "", kind: "note" } : note.note ? { session: note.session, note: note.note, ...(note.page ? { page: note.page } : {}) } : note.page ? { session: note.session, page: note.page } : { session: note.session },
     ...(sticky && !quiet ? { requireInteraction: true } : {}),
     // silent and renotify cannot both be true.
     silent: quiet,
@@ -123,7 +125,7 @@ self.addEventListener("push", (event) => {
 });
 
 // A window already open is told which seat to show. With none, the app opens on it.
-async function openSeat(session, page) {
+async function openSeat(session, page, note, notify) {
   const open = (await windowsOf())[0];
   if (open) {
     try {
@@ -131,15 +133,18 @@ async function openSeat(session, page) {
     } catch {
       // The browser may refuse to focus. The message still reaches the page.
     }
-    open.postMessage(page ? { type: "aterm-open-page", page } : { type: "aterm-open-seat", session });
+    open.postMessage(notify ? { type: "aterm-open-note", note } : page ? { type: "aterm-open-page", page } : { type: "aterm-open-seat", session });
     return;
   }
+  // A ping's tap names the page that lists it, never a bare seat.
+  if (notify) return void (await self.clients.openWindow(inScope(`./#/notifications${note ? `/${encodeURIComponent(note)}` : ""}`)));
   const path = page ? `p/${encodeURIComponent(page)}` : session ? `?seat=${encodeURIComponent(session)}` : "";
   await self.clients.openWindow(inScope(`./${path}`));
 }
 
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
-  const { session, page } = event.notification.data ?? {};
-  event.waitUntil(openSeat(session ?? "", page ?? ""));
+  const { session, page, note } = event.notification.data ?? {};
+  // A push naming its ping opens that row. An older daemon names none: opens as before.
+  event.waitUntil(openSeat(session ?? "", page ?? "", note ?? "", typeof note === "string" && note !== ""));
 });

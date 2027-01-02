@@ -71,7 +71,7 @@ func (d *daemon) loginStart(cl *client, message frame) error {
 	}
 	provider, ok := loginProviders[message.Provider]
 	if !ok {
-		return withExit(exitUsage, fmt.Errorf("no login named %q: want aws or gcloud", message.Provider))
+		return withExit(exitUsage, fmt.Errorf("no login named %q: want aws, gcloud or claude", message.Provider))
 	}
 	ssoSession := ""
 	if provider.name == "aws" {
@@ -101,13 +101,16 @@ func (d *daemon) startLogin(provider loginProvider, ssoSession string, sender *p
 				fmt.Errorf("the %s sign-in ended a moment ago, so wait a minute", provider.title)))
 		}
 	}
-	binary, err := exec.LookPath(provider.binary)
+	binary, err := provider.find()
 	if err != nil {
 		return withExit(exitFailure, fmt.Errorf("%s is not on the daemon's PATH", provider.binary))
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), loginTimeout)
 	command := exec.CommandContext(ctx, binary, provider.args(ssoSession)...)
-	command.Env = loginEnv(os.Environ())
+	if command.Env, err = provider.env(os.Environ()); err != nil {
+		cancel()
+		return withExit(exitFailure, err)
+	}
 	command.WaitDelay = 2 * time.Second
 	stdin, err := command.StdinPipe()
 	if err != nil {
@@ -193,10 +196,13 @@ func (d *daemon) pingLogin(provider loginProvider, sender *ptySession) {
 	// Only a seat's ask is a notify frame too. A job's login is a push only.
 	if sender != nil {
 		payload.Session, payload.Role, payload.Identity = sender.name, sender.role, sender.identity
-		d.broadcast(frame{Type: "notify", Notify: &notifyEvent{
+		event := notifyEvent{
 			ID: randomID(8), Session: sender.name, Role: sender.role, Identity: sender.identity,
-			Title: payload.Title, Body: payload.Body, At: time.Now().UTC().Format(time.RFC3339),
-		}})
+			Title: payload.Title, Body: payload.Body, At: time.Now().UTC().Format(time.RFC3339), Needs: true,
+		}
+		if err := d.keepAndShowNotice(event); err != nil {
+			d.logf("login notify %s was not kept: %v", event.ID, err)
+		}
 	}
 	d.users.NotifyPush(payload)
 }

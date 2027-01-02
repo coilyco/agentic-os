@@ -1,9 +1,11 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="treehouse-page" content="form"><title>Release form</title></head><body class="th-page"><main class="th-stack"><p class="th-muted">COILYCO</p><h1 class="th-heading th-heading--lg">Release form</h1><form id="th-typed" class="th-stack" autocomplete="off" novalidate><section class="th-card"><div class="th-card__body"><div class="th-field" data-key="f.name" data-type="text" data-required><label class="th-label" for="th-field-1">Release name <span class="th-badge">Required</span></label><input class="th-input" type="text" id="th-field-1" data-value maxlength="1000"></div><div class="th-field" data-key="f.why" data-type="longtext"><label class="th-label" for="th-field-2">Why now</label><textarea class="th-textarea" id="th-field-2" data-value rows="4" maxlength="20000"></textarea><span class="th-hint">One paragraph.</span></div><div class="th-field" data-key="f.hosts" data-type="number"><label class="th-label" for="th-field-3">Host count</label><input class="th-input" type="number" step="any" inputmode="decimal" id="th-field-3" data-value></div><div class="th-field" data-key="f.day" data-type="date"><label class="th-label" for="th-field-4">Ship day</label><input class="th-input" type="date" id="th-field-4" data-value></div><div class="th-field" data-key="f.lane" data-type="choice"><label class="th-label" for="th-field-5">Lane</label><select class="th-select" id="th-field-5" data-value><option value="">Choose one</option><option value="fast">fast</option><option value="safe">safe</option></select></div><div class="th-field" data-key="f.ok" data-type="bool" data-required><label class="th-option"><input class="th-check" type="checkbox"><span class="th-option__body"><span class="th-option__label">I read the diff <span class="th-badge">Required</span></span></span></label></div></div></section><div class="th-button-row"><button type="button" id="th-submit" class="th-button th-button--primary" disabled>Submit</button></div><p id="th-status" class="th-muted" role="status" aria-live="polite"></p></form></main><script>// The one script a typed page runs (typed_page_render.go). Each answer is stored as it
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="treehouse-page" content="form"><title>Release form</title></head><body class="th-page"><main class="th-stack"><p class="th-muted">COILYCO</p><h1 class="th-heading th-heading--lg">Release form</h1><div id="th-loading" role="status"><p class="th-muted">Loading your saved answers.</p></div><form id="th-typed" class="th-stack" autocomplete="off" novalidate><section class="th-card"><div class="th-card__body"><div class="th-field" data-key="f.name" data-type="text" data-required><label class="th-label" for="th-field-1">Release name <span class="th-badge">Required</span></label><input class="th-input" type="text" id="th-field-1" data-value maxlength="1000"></div><div class="th-field" data-key="f.why" data-type="longtext"><label class="th-label" for="th-field-2">Why now</label><textarea class="th-textarea" id="th-field-2" data-value rows="4" maxlength="20000"></textarea><span class="th-hint">One paragraph.</span></div><div class="th-field" data-key="f.hosts" data-type="number"><label class="th-label" for="th-field-3">Host count</label><input class="th-input" type="number" step="any" inputmode="decimal" id="th-field-3" data-value></div><div class="th-field" data-key="f.day" data-type="date"><label class="th-label" for="th-field-4">Ship day</label><input class="th-input" type="date" id="th-field-4" data-value></div><div class="th-field" data-key="f.lane" data-type="choice"><label class="th-label" for="th-field-5">Lane</label><select class="th-select" id="th-field-5" data-value><option value="">Choose one</option><option value="fast">fast</option><option value="safe">safe</option></select></div><div class="th-field" data-key="f.ok" data-type="bool" data-required><label class="th-option"><input class="th-check" type="checkbox"><span class="th-option__body"><span class="th-option__label">I read the diff <span class="th-badge">Required</span></span></span></label></div></div></section><div class="th-button-row"><button type="button" id="th-submit" class="th-button th-button--primary" disabled>Submit</button></div><p id="th-status" class="th-muted" role="status" aria-live="polite"></p></form></main><script>// The one script a typed page runs (typed_page_render.go). Each answer is stored as it
 // is given, under the unit's data-key. treehouse.store is the client's bridge.
 (() => {
   const form = document.getElementById("th-typed");
   const submit = document.getElementById("th-submit");
   const status = document.getElementById("th-status");
+  const loading = document.getElementById("th-loading");
+  const loadingText = loading.querySelector("p");
   const units = [...form.querySelectorAll("[data-key]")];
   const byKey = new Map(units.map((unit) => [unit.dataset.key, unit]));
   const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
@@ -11,6 +13,9 @@
   const timers = new Map();
   let draining = null;
   let busy = false;
+  // Until saved answers are read the page holds still, or a tick would save over the
+  // note it was never shown.
+  let restoring = true;
 
   const read = (unit) => {
     const type = unit.dataset.type;
@@ -75,7 +80,7 @@
 
   const gate = () => {
     const left = missing();
-    submit.disabled = busy || left > 0;
+    submit.disabled = busy || restoring || left > 0;
     return left;
   };
 
@@ -207,12 +212,34 @@
     }
     gate();
   });
-  treehouse.store.list().then((held) => {
-    for (const unit of units) {
-      if (unit.dataset.key in held && untouched(unit)) apply(unit, held[unit.dataset.key]);
+  const hold = (yes) => {
+    for (const control of form.querySelectorAll("input, select, textarea, button")) {
+      if (control !== submit) control.disabled = yes;
     }
-    refresh(held.submitted ? receipt(held.receipt) + again : "");
-  }, fail);
+    form.setAttribute("aria-busy", String(yes));
+    loading.hidden = !yes;
+  };
+
+  // The host can be slow after a reload, so a refused read is asked again.
+  const restore = async () => {
+    for (let attempt = 0; ; attempt++) {
+      try {
+        const held = await treehouse.store.list();
+        restoring = false;
+        hold(false);
+        for (const unit of units) {
+          if (unit.dataset.key in held && untouched(unit)) apply(unit, held[unit.dataset.key]);
+        }
+        refresh(held.submitted ? receipt(held.receipt) + again : "");
+        return;
+      } catch {
+        loadingText.textContent = "Still loading your saved answers. Trying again.";
+        await sleep(Math.min(1000 * 2 ** attempt, 8000));
+      }
+    }
+  };
+  hold(true);
+  restore();
   gate();
 })();
 </script></body></html>

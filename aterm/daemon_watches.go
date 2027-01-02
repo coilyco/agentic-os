@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"crypto/sha256"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -11,6 +12,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -238,14 +240,87 @@ type eventReader interface {
 type githubEvents struct {
 	api    string
 	client *http.Client
-	// bearer is a read token for repo, minted by the broker.
-	bearer func(ctx context.Context, repo string) (string, error)
+	// bearer is the token a watch is read with, and rate holds a low credential back.
+	bearer func(ctx context.Context, w eventWatch) (string, error)
+	rate   rateGate
+}
+
+// rateFloor is the calls a credential keeps back for the seat that owns it. Seats share
+// one account's quota, so a watch poll stops short of it (COI-6180).
+const rateFloor = 200
+
+type rateReading struct {
+	remaining int
+	reset     time.Time
+}
+
+// rateGate remembers each credential's last quota reading, by a hash so no token is kept
+// as a key.
+type rateGate struct {
+	mu   sync.Mutex
+	seen map[[32]byte]rateReading
+}
+
+func (r *rateGate) hold(token string, now time.Time) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	last, ok := r.seen[sha256.Sum256([]byte(token))]
+	if !ok || last.remaining >= rateFloor || !now.Before(last.reset) {
+		return nil
+	}
+	return fmt.Errorf("GitHub's quota for this token is low (%d left, resets %s), so the watch is not read until then",
+		last.remaining, last.reset.UTC().Format("15:04Z"))
+}
+
+func (r *rateGate) note(token string, header http.Header) {
+	remaining, left := strconv.Atoi(header.Get("X-RateLimit-Remaining"))
+	reset, when := strconv.ParseInt(header.Get("X-RateLimit-Reset"), 10, 64)
+	if left != nil || when != nil {
+		return
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.seen == nil {
+		r.seen = map[[32]byte]rateReading{}
+	}
+	r.seen[sha256.Sum256([]byte(token))] = rateReading{remaining: remaining, reset: time.Unix(reset, 0)}
+}
+
+// watchCredentials holds a seat's token for its watches in memory only, so a daemon
+// restart drops it and a repeat `watch add` brings it back.
+type watchCredentials struct {
+	mu     sync.Mutex
+	tokens map[string]string
+}
+
+func (c *watchCredentials) set(id, token string) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.tokens == nil {
+		c.tokens = map[string]string{}
+	}
+	c.tokens[id] = token
+}
+
+func (c *watchCredentials) get(id string) string {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.tokens[id]
+}
+
+func (c *watchCredentials) drop(id string) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	delete(c.tokens, id)
 }
 
 // get reads one API path. A 304 answers notModified, so a quiet watch spends no quota.
-func (g *githubEvents) get(ctx context.Context, repo, path, etag string, out any) (nextETag string, notModified bool, err error) {
-	token, err := g.bearer(ctx, repo)
+func (g *githubEvents) get(ctx context.Context, w eventWatch, path, etag string, out any) (nextETag string, notModified bool, err error) {
+	token, err := g.bearer(ctx, w)
 	if err != nil {
+		return "", false, err
+	}
+	if err := g.rate.hold(token, time.Now()); err != nil {
 		return "", false, err
 	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, g.api+path, nil)
@@ -263,6 +338,7 @@ func (g *githubEvents) get(ctx context.Context, repo, path, etag string, out any
 		return "", false, err
 	}
 	defer response.Body.Close()
+	g.rate.note(token, response.Header)
 	payload, _ := io.ReadAll(io.LimitReader(response.Body, 4<<20))
 	if response.StatusCode == http.StatusNotModified {
 		return etag, true, nil
@@ -295,7 +371,7 @@ func (g *githubEvents) prMerged(ctx context.Context, w eventWatch, etag string) 
 		MergeSHA string     `json:"merge_commit_sha"`
 		Title    string     `json:"title"`
 	}
-	tag, same, err := g.get(ctx, w.Repo, "/repos/"+w.Repo+"/pulls/"+w.Ref, etag, &pr)
+	tag, same, err := g.get(ctx, w, "/repos/"+w.Repo+"/pulls/"+w.Ref, etag, &pr)
 	if err != nil || same {
 		return false, "", tag, err
 	}
@@ -321,7 +397,7 @@ func (g *githubEvents) runsDone(ctx context.Context, w eventWatch, etag string) 
 		} `json:"workflow_runs"`
 	}
 	path := "/repos/" + w.Repo + "/actions/runs?per_page=100&head_sha=" + w.Ref
-	tag, same, err := g.get(ctx, w.Repo, path, etag, &runs)
+	tag, same, err := g.get(ctx, w, path, etag, &runs)
 	if err != nil || same {
 		return false, "", tag, err
 	}
@@ -356,7 +432,16 @@ func (d *daemon) eventSource() eventReader {
 	}
 	broker := d.github
 	d.events = &githubEvents{api: broker.api, client: &http.Client{Timeout: 20 * time.Second},
-		bearer: func(ctx context.Context, repo string) (string, error) { return broker.readToken(ctx, repo) }}
+		bearer: func(ctx context.Context, w eventWatch) (string, error) {
+			if token := d.watchCreds.get(w.ID); token != "" {
+				return token, nil
+			}
+			token, err := broker.readToken(ctx, w.Repo)
+			if err != nil {
+				return "", fmt.Errorf("no seat token is held for it (a daemon restart drops it, so run `watch add` again), and the App read failed: %w", err)
+			}
+			return token, nil
+		}}
 	return d.events
 }
 
@@ -377,6 +462,7 @@ func (d *daemon) wake(w eventWatch, text string, now time.Time) error {
 	if err := d.timers.add(t); err != nil {
 		return err
 	}
+	d.watchCreds.drop(w.ID)
 	_, err := d.watches.remove(w.ID)
 	return err
 }
@@ -476,11 +562,24 @@ func (d *daemon) addWatch(cl *client, message frame) error {
 	if len(message.Body) > maxWatchNote {
 		return withExit(exitUsage, fmt.Errorf("a watch's note is at most %d bytes, so name a file or a record instead", maxWatchNote))
 	}
+	token := message.WatchToken
+	if len(token) > 512 || strings.ContainsAny(token, " \t\r\n") {
+		return withExit(exitUsage, errors.New("the GitHub token sent with a watch is not a usable bearer token"))
+	}
 	held := 0
 	for _, w := range d.watches.snapshot() {
-		if w.owner().follows(s) {
-			held++
+		if !w.owner().follows(s) {
+			continue
 		}
+		// The same event again is how a seat gives a restarted daemon its token back.
+		if w.Kind == message.Event && w.Repo == repo && w.Ref == ref {
+			if token != "" {
+				d.watchCreds.set(w.ID, token)
+				d.nudgeWatches()
+			}
+			return cl.c.write(frame{Type: "watch_added", ID: message.ID, Watches: []watchView{d.watchView(w, s.name)}})
+		}
+		held++
 	}
 	if held >= maxSeatWatches {
 		return withExit(exitUsage, fmt.Errorf("this seat already holds %d watches, so cancel one first", held))
@@ -491,7 +590,11 @@ func (d *daemon) addWatch(cl *client, message frame) error {
 		Note: strings.TrimSpace(message.Body), Created: now, Expires: now.Add(watchLife), Role: owner.Role,
 		Identity: owner.Identity, Seat: owner.Seat, Session: owner.Session, Started: owner.Started,
 		Conversation: owner.Conversation}
+	if token != "" {
+		d.watchCreds.set(w.ID, token)
+	}
 	if err := d.watches.add(w); err != nil {
+		d.watchCreds.drop(w.ID)
 		return fmt.Errorf("the watch was not registered, since it could not be written to disk: %w", err)
 	}
 	d.logf("%s registered by %s for %s", w.ID, s.name, w.subject())
@@ -527,12 +630,13 @@ func (d *daemon) cancelWatch(cl *client, message frame) error {
 	watches := d.watches.snapshot()
 	index := slices.IndexFunc(watches, func(w eventWatch) bool { return w.ID == message.Target })
 	if index < 0 {
-		return withExit(exitUsage, fmt.Errorf("no watch %q is registered. `treehouse watch list` shows them", message.Target))
+		return withExit(exitUsage, fmt.Errorf("no watch %q is registered. `treectl watch list` shows them", message.Target))
 	}
 	w := watches[index]
 	if caller != nil && !w.owner().follows(caller) && !clearRoles[caller.role] {
 		return withExit(exitUsage, fmt.Errorf("%s belongs to %s, and only that seat, the operator or the director cancels it", w.ID, w.Identity))
 	}
+	d.watchCreds.drop(w.ID)
 	if _, err := d.watches.remove(w.ID); err != nil {
 		return fmt.Errorf("could not cancel %s: %w", w.ID, err)
 	}

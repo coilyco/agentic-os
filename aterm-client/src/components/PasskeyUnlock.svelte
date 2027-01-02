@@ -43,7 +43,7 @@
 </script>
 
 {#snippet steps()}
-  <p class="steps">Enter a code from <code>treehouse passkey enroll</code> for {hostName}.</p>
+  <p class="steps">Enter a code from <code>treectl passkey enroll</code> for {hostName}.</p>
   <form class="row" onsubmit={enroll}>
     <EnrollCodeField id="enroll-code" bind:value={code} disabled={busy} />
     <button class="button primary" type="submit" disabled={busy || !enrollCodeComplete(code)}>{busy ? "Waiting for your device" : "Set up passkey"}</button>

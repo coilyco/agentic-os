@@ -2,8 +2,10 @@ package main
 
 import (
 	"bufio"
+	"encoding/json"
 	"fmt"
 	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"sync"
@@ -21,6 +23,13 @@ const fakeBoxStrayEnv = "ATERM_FAKE_BOX_STRAY"
 // fakeBoxHintEnv is what the fake draws in an empty box with no style, as claude does
 // on a terminal nothing named.
 const fakeBoxHintEnv = "ATERM_FAKE_BOX_HINT"
+
+// fakeBoxHideEnv draws no sent line, as a scrolled viewport would. The other names the
+// file each submitted message is recorded in, as claude's transcript does (COI-2996).
+const (
+	fakeBoxHideEnv       = "ATERM_FAKE_BOX_HIDE_SENT"
+	fakeBoxTranscriptEnv = "ATERM_FAKE_BOX_TRANSCRIPT"
+)
 
 func runFakeBox() {
 	boot, _ := strconv.Atoi(os.Args[2])
@@ -49,7 +58,9 @@ func runFakeBox() {
 		}
 		fmt.Print("\x1b[2J\x1b[H")
 		for _, line := range sent {
-			fmt.Printf("> %s\r\n", line)
+			if os.Getenv(fakeBoxHideEnv) == "" {
+				fmt.Printf("> %s\r\n", line)
+			}
 		}
 		if deaf > 0 {
 			fmt.Print("✻ Working… (12s · ↓ 1.2k tokens)\r\n")
@@ -135,6 +146,14 @@ func runFakeBox() {
 			home = false
 			sent = append(sent, input.String())
 			fmt.Printf("SUBMITTED %s\r\n", input.String())
+			if path := os.Getenv(fakeBoxTranscriptEnv); path != "" {
+				record, _ := json.Marshal(map[string]any{"type": "user", "timestamp": time.Now().UTC().Format(time.RFC3339Nano),
+					"message": map[string]any{"role": "user", "content": input.String()}})
+				if file, err := os.OpenFile(path, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600); err == nil {
+					_, _ = file.Write(append(record, '\n'))
+					_ = file.Close()
+				}
+			}
 			input.Reset()
 			draw("")
 		case b == 0x01 && !inPaste:
@@ -324,5 +343,97 @@ func TestEnterWaitsForACardThatOpenedAfterThePaste(t *testing.T) {
 	}
 	if !strings.Contains(out, "SUBMITTED [from eng-platform Beetle-Ox] do the thing") {
 		t.Fatalf("the message was never submitted:\n%q", out)
+	}
+}
+
+// witnessSeat is a fake claude whose ledger record names a conversation, so the daemon
+// finds its transcript file. hide leaves the screen showing no sent line.
+func witnessSeat(t *testing.T, lagMillis int, hide bool) (token, transcript string) {
+	t.Helper()
+	config := t.TempDir()
+	conversation := newConversationID()
+	project := filepath.Join(config, "projects", "-fake")
+	if err := os.MkdirAll(project, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	transcript = filepath.Join(project, conversation+".jsonl")
+	t.Setenv(fakeBoxTranscriptEnv, transcript)
+	t.Setenv("CLAUDE_CONFIG_DIR", config)
+	if hide {
+		t.Setenv(fakeBoxHideEnv, "1")
+	}
+	testDaemon(t)
+	sender := dialTest(t)
+	sender.spawn("eng-platform-beetle-ox", "eng-platform", "Beetle-Ox", `echo TOKEN=$ATERM_SESSION_TOKEN; sleep 60`)
+	token = sender.token()
+	target := dialTest(t)
+	script := fmt.Sprintf("stty raw -echo; exec %s %s 200 0 %d 0 0", os.Args[0], fakeBoxCommand, lagMillis)
+	if _, err := target.c.request(frame{
+		Type: "spawn", Session: "eng-junior-beetle-ox", Role: "eng-junior", Identity: "Beetle-Ox", Seat: "claude",
+		Argv: []string{"/bin/sh", "-c", script, "--session-id", conversation}, Env: os.Environ(), Cwd: "/", Rows: 24, Cols: 200,
+	}); err != nil {
+		t.Fatalf("spawn: %v", err)
+	}
+	return token, transcript
+}
+
+// COI-2996: a message the seat took, whose echo the screen never showed, is delivered
+// when the seat's own transcript records it.
+func TestMessageTheScreenNeverShowsButTheTranscriptRecordsIsDelivered(t *testing.T) {
+	defer func(w, a, e time.Duration) { witnessAfter, witnessEvery, arrivalWindow = w, e, a }(witnessAfter, arrivalWindow, witnessEvery)
+	witnessAfter, witnessEvery, arrivalWindow = 200*time.Millisecond, 200*time.Millisecond, 2*time.Second
+	token, _ := witnessSeat(t, 0, true)
+	state := sendWaiting(t, token, "eng-junior", "do the thing", 30)
+	if state.State != "delivered" {
+		t.Fatalf("state = %+v, want delivered from the transcript", state)
+	}
+	if !strings.Contains(state.Reason, "transcript records it") {
+		t.Fatalf("state = %+v, want the sender told the screen did not show it", state)
+	}
+}
+
+// A seat that never took the message has no record, so a hidden screen still fails.
+func TestMessageNeitherTheScreenNorTheTranscriptHoldsStillFails(t *testing.T) {
+	defer func(w, a, e time.Duration) { witnessAfter, witnessEvery, arrivalWindow = w, e, a }(witnessAfter, arrivalWindow, witnessEvery)
+	witnessAfter, witnessEvery, arrivalWindow = 200*time.Millisecond, 200*time.Millisecond, 1500*time.Millisecond
+	token, transcript := witnessSeat(t, 60000, true)
+	state := sendWaiting(t, token, "eng-junior", "do the thing", 30)
+	if state.State != "failed" || !strings.Contains(state.Reason, "never showed") {
+		t.Fatalf("state = %+v, want failed naming the message as unseen", state)
+	}
+	if _, err := os.Stat(transcript); err == nil {
+		t.Fatal("the fake recorded a message it never took")
+	}
+}
+
+func TestFileRecordsSentReadsUserAndQueuedRecordsSinceTheMessageBegan(t *testing.T) {
+	began := time.Date(2026, 12, 28, 15, 0, 0, 0, time.UTC)
+	at := func(offset time.Duration) string { return began.Add(offset).Format(time.RFC3339Nano) }
+	message := "[from eng-platform Beetle-Ox] do the thing and then the long url https://example.test/a/very/long/path/that/wraps"
+	lines := []string{
+		`{"type":"assistant","timestamp":"` + at(time.Second) + `","message":{"content":[{"type":"text","text":"` + message + `"}]}}`,
+		`{"type":"user","timestamp":"` + at(-time.Minute) + `","message":{"content":"` + message + `"}}`,
+		`{"type":"user","timestamp":"` + at(time.Second) + `","message":{"content":[{"type":"tool_result","content":"` + message + `"}]}}`,
+	}
+	path := filepath.Join(t.TempDir(), "t.jsonl")
+	write := func(extra ...string) {
+		if err := os.WriteFile(path, []byte(strings.Join(append(append([]string{}, lines...), extra...), "\n")+"\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write()
+	if fileRecordsSent(path, message, began) {
+		t.Fatal("an assistant line, a record from before the message, and a tool result are not the message sent")
+	}
+	write(`{"type":"user","timestamp":"` + at(time.Second) + `","message":{"content":[{"type":"text","text":"[from eng-platform Beetle-Ox] do the thing and then the long url https://example.test/a/very/long/\npath/that/wraps"}]}}`)
+	if !fileRecordsSent(path, message, began) {
+		t.Fatal("a user record whose text wraps the same words is the message sent")
+	}
+	write(`{"type":"queue-operation","operation":"enqueue","timestamp":"` + at(time.Second) + `","content":"` + message + `"}`)
+	if !fileRecordsSent(path, message, began) {
+		t.Fatal("a message queued behind a busy turn is recorded as sent")
+	}
+	if fileRecordsSent(filepath.Join(t.TempDir(), "absent.jsonl"), message, began) {
+		t.Fatal("a file that is not there holds nothing")
 	}
 }

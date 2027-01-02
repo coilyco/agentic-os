@@ -64,7 +64,7 @@ func (d *daemon) compose(cl *client, message frame) error {
 		return withReason(reasonSessionUnknown, fmt.Errorf("no seat is named %q", message.Session))
 	}
 	if !cl.owned[s.name] {
-		if err := d.typingRefusal(cl, "a process inside a treehouse session cannot type into one, use `treehouse send`"); err != nil {
+		if err := d.typingRefusal(cl, "a process inside a treehouse session cannot type into one, use `treectl send`"); err != nil {
 			return err
 		}
 	}
@@ -89,12 +89,13 @@ func (d *daemon) compose(cl *client, message frame) error {
 		return d.reportComposed(cl.c, message, s.name, kept.p, true)
 	}
 	pending := &pendingSend{
-		msg:   peerMessage{ID: message.SendID, From: "composer", Target: s.name, Accepted: time.Now().UTC()},
-		text:  body,
-		done:  make(chan struct{}),
-		d:     d,
-		human: true,
-		paths: slices.Clone(message.Paths),
+		msg:    peerMessage{ID: message.SendID, From: "composer", Target: s.name, Accepted: time.Now().UTC()},
+		text:   body,
+		done:   make(chan struct{}),
+		d:      d,
+		human:  true,
+		direct: true,
+		paths:  slices.Clone(message.Paths),
 	}
 	pending.shown, pending.cut = bodyHead(body)
 	s.enqueue(pending)

@@ -4,6 +4,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/coilyco/agentic-os/aos-cli/roles"
 )
 
 func TestSweepListsOpenRecordsWhoseOwnerSeatIsGone(t *testing.T) {
@@ -23,15 +25,15 @@ func TestSweepListsOpenRecordsWhoseOwnerSeatIsGone(t *testing.T) {
 		{ID: "COI-5", State: "Done", Title: "closed", Texts: []string{"prod-director-merry-griffin"}},
 		{ID: "COI-6", State: "In Progress", Title: "unknown names", Texts: []string{"see the plan-for-review notes by someone-else-entirely"}},
 		{ID: "COI-7", State: "in progress", Title: "older text carries the owner", Texts: []string{"game-dev-wise-whale owns it", "bumped"}},
-		{ID: "COI-8", State: "In Progress", Title: "ended on another host", Texts: []string{"Dispatch from dev-advocate-calm-panda@kai-server"}},
+		{ID: "COI-8", State: "In Progress", Title: "ended on another host", Texts: []string{"Dispatch from prod-manager-calm-panda@kai-server"}},
 		{ID: "COI-9", State: "In Progress", Title: "not a seat shape", Texts: []string{"prod-director-notes-for-review-today"}},
 	}
-	got := orphanedRecords(records, known, []registryRole{{Slug: "dev-advocate"}, {Slug: "prod-director"}}, live)
+	got := orphanedRecords(records, known, []roles.Role{{Slug: "prod-manager"}, {Slug: "prod-director"}}, live)
 	var ids []string
 	for _, o := range got {
 		ids = append(ids, o.ID+"="+o.Owner)
 	}
-	want := "COI-1=prod-director-merry-griffin COI-2=prod-director-merry-griffin COI-7=game-dev-wise-whale COI-8=dev-advocate-calm-panda"
+	want := "COI-1=prod-director-merry-griffin COI-2=prod-director-merry-griffin COI-7=game-dev-wise-whale COI-8=prod-manager-calm-panda"
 	if strings.Join(ids, " ") != want {
 		t.Fatalf("orphans = %v, want %s", ids, want)
 	}
@@ -39,7 +41,7 @@ func TestSweepListsOpenRecordsWhoseOwnerSeatIsGone(t *testing.T) {
 	if !strings.Contains(report, "4 open records with an owner seat not live (3 gone, 1 unverified), hosts checked: ser8, kai-server") || !strings.Contains(report, "(gone, ended 2026-12-20)") {
 		t.Fatalf("report:\n%s", report)
 	}
-	if !strings.Contains(report, "dev-advocate-calm-panda (unverified, not in this host's ledger and live on none of those hosts)") {
+	if !strings.Contains(report, "prod-manager-calm-panda (unverified, not in this host's ledger and live on none of those hosts)") {
 		t.Fatalf("a seat from another host reads as not in this ledger:\n%s", report)
 	}
 	if empty := describeOrphans(nil, nil); empty != "no open record has an owner seat that is gone or unverified" {

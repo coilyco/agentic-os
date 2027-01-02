@@ -46,11 +46,9 @@ ROLE_TERMS = {
     "game-dev",
     "prod-director",
     "prod-manager",
-    "dev-advocate",
     "sysadmin-senior",
     "sysadmin-junior",
     "sysadmin-access",
-    "advocate",
     "science",
     "frontend",
     "gamedev",
@@ -318,7 +316,7 @@ def _classification(
     if repo.full_name == GLOBAL_BASE_REPO and document.path == "AGENTS.md":
         return "universal", "global person context", "canonical composed global base"
     if any(re.search(rf"\b{re.escape(term)}\b", scope) for term in ROLE_TERMS):
-        return "role-specific", "role COMPOSED.md", "role vocabulary"
+        return "role-specific", "role skill", "role vocabulary"
     if any(term in scope for term in TASK_TERMS):
         return "task-specific", "ordinary skill", "task or lifecycle vocabulary"
     if heading_lower in DOC_HEADINGS:

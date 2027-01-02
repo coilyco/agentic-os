@@ -4,10 +4,10 @@
 
 **Nothing ever asks until the bundle's own code reads the folder.** A seat's `ls`, `head` and `find` are Apple platform binaries, and macOS logs `Platform binary prompting is 'Deny'` and `Policy disallows prompt` for them. The read fails with `Operation not permitted`, no alert is raised, and no row appears under Privacy & Security, Files and Folders. Answering a prompt is a different act from reading under a grant: once a row exists for the responsible bundle, a seat's platform-binary children read through it.
 
-**`treehouse grant-folders` raises the three prompts.** It re-launches the bundle through LaunchServices (`open -n -W`), so macOS attributes the reads to `dev.coilyco.treehouse` and not to the shell, seat or terminal that ran the verb. The bundle's Go code then lists each folder and reads one byte of its first plain file, and macOS asks once per folder, with the text in the bundle's `NS*FolderUsageDescription` keys. Allow all three. The verb prints `allowed`, `denied`, `no answer` or `missing` per folder and exits 1 unless all are allowed.
+**`treectl grant-folders` raises the three prompts.** It re-launches the bundle through LaunchServices (`open -n -W`), so macOS attributes the reads to `dev.coilyco.treehouse` and not to the shell, seat or terminal that ran the verb. The bundle's Go code then lists each folder and reads one byte of its first plain file, and macOS asks once per folder, with the text in the bundle's `NS*FolderUsageDescription` keys. Allow all three. The verb prints `allowed`, `denied`, `no answer` or `missing` per folder and exits 1 unless all are allowed.
 
 * **A denial with no alert** is a stored Don't Allow, which macOS never asks again. Reset it with `tccutil reset SystemPolicyDesktopFolder dev.coilyco.treehouse`, and `SystemPolicyDocumentsFolder` or `SystemPolicyDownloadsFolder` for the others, then run the verb again.
-* **Run it from any shell.** The alert names Treehouse, never the terminal, because of the re-launch.
+* **Run it from any shell, or from the Treehouse app's menu, Allow Folder Access.** The alert names Treehouse, never the terminal, because of the re-launch.
 
 **Proof across upgrades.** A seat on the Mac runs `just treehouse-desktop-proof` before and after each upgrade and the outputs are compared:
 

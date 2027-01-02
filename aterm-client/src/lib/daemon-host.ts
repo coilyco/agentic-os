@@ -4,10 +4,11 @@ import { widgetsReadUrl } from "./home-widgets";
 import { COMPOSE_FEATURE, INPUT_ID_FEATURE, newSendId } from "./compose";
 import { CONN_LOG_FEATURE, closeAs, onShown, recordClose, recordConn, takeConnLog, trackSocket } from "./conn-log";
 import { quietSince } from "./age";
+import { unlockClientKind } from "./open-external";
 import { toUsageLimit } from "./usage-limit";
 import { sameSize, ScreenTails, type Run } from "./screen-tail";
 import { toActivity } from "./seat-activity";
-import { toHarness } from "./harness-state";
+import { toHarness, toNotices } from "./harness-state";
 import { toTimers } from "./seat-timers";
 import { backoffDelay, differentBuild } from "./backoff";
 import { safely } from "./pane-watch";
@@ -20,6 +21,7 @@ import { fileRefusal, IMAGE_UPLOAD_MAX_BYTES, imageRefusal } from "./images";
 import { CANCELLED, type Source } from "./attach";
 import { ImageReadRefused, sniffType } from "./sent-images";
 import { decodePreview, type PreviewChannel } from "./link-preview";
+import { decodeListing, decodeMoved, decodePosted, decodeRead, LINEAR_REASONS, LINEAR_RECORDS_FEATURE, LINEAR_WRITE_FEATURE, LinearRefused, refusalWords, type LinearChannel } from "./linear";
 import { CHUNK_BYTES, decodeMedia, mediaRefusal } from "./media";
 import type { ApprovalChannel, Ask, AskOutcome, BrowserChannel, ContextReading, DeadSeat, DeviceKeyChannel, DiscordChannel, FeedbackChannel, FileChannel, HostConnection, HostEvent, HostNode, ImageChannel, LastReplyChannel, LinkedSeat, MachineKindChannel, MediaChannel, MessageState, OperatorLoginChannel, PageDecision, PasskeyChannel, PeerMessage, PushChannel, ReplyReceipt, Session, TerminalChannel, TranscriptChannel, TuiState, ViewChannel } from "./protocol";
 import { decodeFile, decodeRepos, isSeatFileRefusal, SEAT_FILES_FEATURE, SeatFileRefused, type SeatFileChannel } from "./seat-files";
@@ -41,7 +43,7 @@ import { pinsFrom, type Pins } from "./pins";
 import { decodeNotes } from "./notes";
 import { decodeDrafts } from "./stash";
 import { decodeWidgets } from "./widgets";
-import type { PageStoreChannel, PageStoreEntry, PageViewChannel } from "./protocol";
+import type { Notify, PageStoreChannel, PageStoreEntry, PageViewChannel } from "./protocol";
 import { DIRECT_REDIALS } from "./direct-path";
 
 export const FORMAT = "aterm.daemon.v1";
@@ -137,14 +139,18 @@ interface SessionView {
   seat: string;
   ready: boolean;
   bracketed_paste: boolean;
-  kai_drafting: boolean;
+  operator_drafting?: boolean;
+  /** Sent by a daemon older than COI-4182, which has no operator_drafting. */
+  kai_drafting?: boolean;
   pending: number;
   degraded?: string[];
   context?: { tokens: number; window?: number; source: string };
+  notices?: { text: string; since: string }[];
   harness?: { mode?: string; model?: string; effort?: string };
   timers?: { id?: string; due?: string; note?: string }[];
   /** Set while its last turn stopped on its plan's usage limit (RFC 3339 reset). */
   limit?: { until?: string; over?: boolean };
+  auto_resume?: boolean;
   last_reply?: string;
   /** When that reply ended (RFC 3339). */
   last_reply_at?: string;
@@ -229,6 +235,8 @@ interface Frame {
   type: string;
   /** The reply to `link_preview` (COI-4809), decoded before use. */
   preview?: unknown;
+  /** Every `linear_*` reply nests under this, as `link_preview` does under `preview`. */
+  linear?: unknown;
   /** The reply to `discord_channels` (COI-4811). */
   channels?: DiscordChannel[];
   /** The reply to `seat_hints` (COI-3457). */
@@ -256,7 +264,14 @@ interface Frame {
   image?: string;
   record?: string;
   /** A coordinator seat's ping, on the sessions channel. */
-  notify?: { id?: string; session?: string; role?: string; identity?: string; title?: string; body?: string; at?: string; page?: string };
+  notify?: WireNotify;
+  /** On a `notify_log`, every kept ping newest first, and the ids cleared. */
+  pings?: WireNotify[];
+  seen?: string[];
+  /** On a `notify`, a kept notice sent again to a client that was away. */
+  replay?: boolean;
+  /** On a `notice_seen`, every notice still unseen. */
+  unseen?: { id?: string }[];
   /** A welcome's ref patterns, and the answers to a `link_resolve` request. */
   link_patterns?: unknown;
   links?: unknown;
@@ -301,6 +316,7 @@ interface Frame {
   pins?: unknown;
   widgets?: unknown;
   ask_id?: string;
+  secret_ask?: { id: string; session: string; from?: string; path: string; note?: string; asked?: string };
   picks?: number[];
   state?: string;
   typing?: unknown;
@@ -395,6 +411,27 @@ export const PUSH_FEATURE = "web-push";
 
 /** `welcome.features` names this when the daemon keeps notes (COI-5213). */
 export const NOTES_FEATURE = "notes";
+export const NOTICE_LOG_FEATURE = "notify_replay";
+/** The daemon lists every kept ping on request, for the Notifications page (COI-6416). */
+export const NOTIFY_LOG_FEATURE = "notify_log";
+
+interface WireNotify { id?: string; session?: string; role?: string; identity?: string; title?: string; body?: string; at?: string; page?: string; needs?: boolean; deadline?: string; link?: string; quiet?: boolean }
+
+/** The ping a frame names, or null when it lacks what a row needs. */
+function notifyOf(note: WireNotify | undefined): Notify | null {
+  if (!note?.id || !note.session || !note.title) return null;
+  return { id: note.id, session: note.session, role: note.role ?? "", identity: note.identity ?? "", title: note.title, body: note.body ?? "", at: Date.parse(note.at ?? "") || Date.now(), ...(note.page ? { page: note.page } : {}), ...(note.quiet === true ? { quiet: true as const } : {}), ...askOf(note) };
+}
+
+/** What a ping asks of Kai, when the daemon says (COI-6416). Saying nothing is FYI. */
+function askOf(note: { needs?: boolean; deadline?: string; link?: string }): Pick<Notify, "needs" | "deadline" | "link"> {
+  const deadline = Date.parse(note.deadline ?? "");
+  return {
+    ...(note.needs === true ? { needs: true as const } : {}),
+    ...(note.needs === true && deadline ? { deadline } : {}),
+    ...(typeof note.link === "string" && /^https:\/\//.test(note.link) ? { link: note.link } : {}),
+  };
+}
 /** `welcome.features` names this when the daemon stashes unsent drafts (COI-5489). */
 export const DRAFT_STASH_FEATURE = "draft-stash";
 
@@ -413,6 +450,7 @@ const APPROVAL_FEATURE = "approval";
 /** The daemon runs the AWS and gcloud logins and answers `logins` (COI-4701). */
 const OPERATOR_LOGIN_FEATURE = "operator-login";
 const PING_FEATURE = "ping";
+const AUTO_RESUME_FEATURE = "auto-resume";
 /** The daemon holds a staged screenshot ten minutes. The client trusts it for nine. */
 const FEEDBACK_TOKEN_MS = 9 * 60 * 1000;
 /** `welcome.features` names this when the daemon answers `image_upload` (COI-3239). */
@@ -544,7 +582,7 @@ export function toSession(view: SessionView, busy = false, quiet?: number, recei
     seat: view.seat ?? "",
     state: view.ready && !busy ? "idle" : "working",
     pending: view.pending,
-    drafting: view.kai_drafting,
+    drafting: view.operator_drafting ?? view.kai_drafting ?? false,
     paste: view.bracketed_paste,
     degraded: view.degraded ?? [],
     ...(view.ready ? {} : { starting: true }),
@@ -554,9 +592,11 @@ export function toSession(view: SessionView, busy = false, quiet?: number, recei
     ...(view.ref ? { ref: view.ref } : {}),
     ...(view.origin === "window" || view.origin === "headless" ? { origin: view.origin } : {}),
     ...(view.context ? { context: toContext(view.context) } : {}),
+    ...(Array.isArray(view.notices) && view.notices.length ? { notices: toNotices(view.notices) } : {}),
     ...(view.harness ? { harness: toHarness(view.harness) } : {}),
     ...(view.timers ? { timers: toTimers(view.timers) } : {}),
     ...(view.limit ? { limit: toUsageLimit(view.limit) } : {}),
+    ...(view.auto_resume === true ? { autoResume: true } : {}),
     ...(view.last_reply ? { lastReply: view.last_reply } : {}),
     ...(view.last_reply && Number.isFinite(Date.parse(view.last_reply_at ?? "")) ? { lastReplyAt: Date.parse(view.last_reply_at ?? "") } : {}),
     ...(activity ? { activity } : {}),
@@ -612,7 +652,7 @@ export function launchRefusal(code: number | undefined, error: string | undefine
 
 /** What a person reads when the daemon refuses to open a terminal. */
 export function terminalRefusal(reason: unknown, error: string | undefined): string {
-  if (reason === "remote_terminal") return "This device cannot open a terminal on the host yet. Open one from the host's own browser.";
+  if (reason === "remote_terminal") return "A terminal on the host needs this device's passkey first.";
   return error ?? "The host would not open a terminal.";
 }
 
@@ -649,6 +689,7 @@ export class DaemonHost implements HostConnection {
   private widgetWrites = new Set<string>();
   private reopens = new Map<string, string>();
   private dismisses = new Map<string, string>();
+  private noticeDismisses = new Map<string, { session: string; notice: string }>();
   private reloads = new Map<string, string>();
   private features = new Set<string>();
   private stopShown: () => void;
@@ -707,6 +748,8 @@ export class DaemonHost implements HostConnection {
   // A write awaiting its answer: the page it decided on, or "" for a merge.
   private dismissWrites = new Map<string, string>();
   private noteWrites = new Set<string>();
+  // Secret form answers in flight, by request id, so a refusal finds its card.
+  private secretWrites = new Map<string, string>();
   private draftReads = new Set<string>();
   private draftWrites = new Set<string>();
   private sessionViews: SessionView[] = [];
@@ -863,8 +906,10 @@ export class DaemonHost implements HostConnection {
     // Replies will not come, and keystrokes sent into a dead link must not land later.
     this.pendingOpens.clear();
     this.closes.clear();
+    this.secretWrites.clear();
     this.reopens.clear();
     this.dismisses.clear();
+    this.noticeDismisses.clear();
     this.reloads.clear();
     this.launches.clear();
     this.outbox = [];
@@ -1113,6 +1158,22 @@ export class DaemonHost implements HostConnection {
 
   get previews(): PreviewChannel | undefined {
     return this.features.has("link-preview") ? this.previewChannel : undefined;
+  }
+
+  /** Requests for Linear records, whose refusal reasons are this feature's own. */
+  private linearIds = new Set<string>();
+
+  /** Only a welcome listing `linear-records` has one. `linear-write` adds the writes. */
+  get linear(): LinearChannel | undefined {
+    if (!this.features.has(LINEAR_RECORDS_FEATURE)) return undefined;
+    const ask = async (frame: Record<string, unknown>): Promise<unknown> => (await this.exchange(frame, this.linearIds)).linear;
+    return {
+      write: this.features.has(LINEAR_WRITE_FEATURE),
+      list: async () => decodeListing(await ask({ type: "linear_list", list: "waiting" })),
+      record: async (key) => decodeRead(await ask({ type: "linear_record", key })),
+      comment: async (key, body) => decodePosted(await ask({ type: "linear_comment", key, body })),
+      status: async (key, to) => decodeMoved(await ask({ type: "linear_status", key, to })),
+    };
   }
 
   private linksFrom(frame: Frame): LinkChannel | undefined {
@@ -1602,6 +1663,14 @@ export class DaemonHost implements HostConnection {
     return this.features.has("reopen");
   }
 
+  dismissNotice(session: string, notice: string): void {
+    this.noticeDismisses.set(this.request({ type: "dismiss_notice", session, text: notice }), { session, notice });
+  }
+
+  get canDismissNotice(): boolean {
+    return this.features.has("notices");
+  }
+
   dismissSeat(session: string, ref: string): void {
     this.dismisses.set(this.request({ type: "dismiss", target: `${session}@${ref}` }), session);
   }
@@ -1632,6 +1701,18 @@ export class DaemonHost implements HostConnection {
 
   dismissPage(pageId: string, dismissed: boolean): void {
     this.dismissWrites.set(this.request({ type: "page_dismiss", page_id: pageId, dismissed }), pageId);
+  }
+
+  answerSecret(askId: string, value: string): void {
+    this.secretWrites.set(this.request({ type: "secret_answer", ask_id: askId, secret: value }), askId);
+  }
+
+  cancelSecret(askId: string): void {
+    this.secretWrites.set(this.request({ type: "secret_cancel", ask_id: askId }), askId);
+  }
+
+  markNoticeSeen(notifyId: string): void {
+    if (this.features.has(NOTICE_LOG_FEATURE)) this.request({ type: "notice_seen", notify_id: notifyId });
   }
 
   dismissNote(noteId: string): void {
@@ -1666,6 +1747,14 @@ export class DaemonHost implements HostConnection {
 
   get canReload(): boolean {
     return this.features.has("reload");
+  }
+
+  get canAutoResume(): boolean {
+    return this.features.has(AUTO_RESUME_FEATURE);
+  }
+
+  setAutoResume(session: string, on: boolean): void {
+    this.request({ type: "auto_resume", session, auto_resume: on });
   }
 
   launch(role: string, seat: string): void {
@@ -1842,6 +1931,8 @@ export class DaemonHost implements HostConnection {
         const feedback = this.features.has(FEEDBACK_FEATURE);
         this.last.features = { type: "features", terminals: this.features.has("terminals"), ...(this.features.has("page-dismissals") ? { pageDismissals: true as const } : {}), ...(this.features.has(NOTES_FEATURE) ? { notes: true as const } : {}), ...(this.features.has(PUSH_FEATURE) ? { webPush: true as const } : {}), ...(feedback ? { feedback: true as const } : {}), ...(frame.version ? { daemonVersion: frame.version } : {}) };
         this.emit(this.last.features);
+        if (this.features.has(NOTICE_LOG_FEATURE)) this.emit({ type: "notice_log" });
+        if (this.features.has(NOTIFY_LOG_FEATURE) && this.features.has("notify")) this.request({ type: "notify_log" });
         if (this.features.has("mcp-apps") || this.features.has("artifacts")) this.request({ type: "subscribe", channel: "views" });
         // A client that can show a page subscribes. Without a host browser it stays out,
         // but the Android app takes it: no host's browser opens on a phone (COI-3559).
@@ -1858,6 +1949,19 @@ export class DaemonHost implements HostConnection {
       }
       case "ask":
         if (frame.ask) this.emit({ type: "ask", ask: toAsk(frame.ask) });
+        return;
+      case "secret_ask":
+        if (frame.secret_ask) {
+          const { id, session, from = "", path, note = "", asked } = frame.secret_ask;
+          this.emit({ type: "secret_ask", ask: { id, session, from, path, note, at: Date.parse(asked ?? "") || Date.now() } });
+        }
+        return;
+      case "secret_settled":
+        if (frame.ask_id) this.emit({ type: "secret_settled", id: frame.ask_id });
+        return;
+      case "secret_stored":
+      case "secret_cancelled":
+        if (frame.id) this.secretWrites.delete(frame.id);
         return;
       case "asked":
         if (frame.ask_id) this.emit({ type: "asked", id: frame.ask_id, outcome: (frame.state ?? "answered") as AskOutcome, ...(frame.picks ? { picks: frame.picks } : {}), ...(frame.text ? { text: frame.text } : {}) });
@@ -1987,6 +2091,10 @@ export class DaemonHost implements HostConnection {
       case "logins":
       case "approvals":
       case "link_resolve":
+      case "linear_list":
+      case "linear_record":
+      case "linear_comment":
+      case "linear_status":
       case "discord_channels":
       case "seat_hints":
       case "link_preview":
@@ -2027,6 +2135,7 @@ export class DaemonHost implements HostConnection {
         if (call && frame.id) {
           this.calls.delete(frame.id);
           this.transcriptIds.delete(frame.id);
+          this.linearIds.delete(frame.id);
           this.seatFileIds.delete(frame.id);
           this.imageReadIds.delete(frame.id);
           this.feedbackIds.delete(frame.id);
@@ -2037,10 +2146,22 @@ export class DaemonHost implements HostConnection {
       }
       case "notify": {
         // An older daemon sends none, and one without the feature is not trusted to.
-        const note = frame.notify;
-        if (this.features.has("notify") && note?.id && note.session && note.title) {
-          this.emit({ type: "notify", notify: { id: note.id, session: note.session, role: note.role ?? "", identity: note.identity ?? "", title: note.title, body: note.body ?? "", at: Date.parse(note.at ?? "") || Date.now(), ...(note.page ? { page: note.page } : {}) } });
+        const notify = this.features.has("notify") ? notifyOf(frame.notify) : null;
+        if (notify) {
+          const kept = this.features.has(NOTICE_LOG_FEATURE);
+          this.emit({ type: "notify", notify, ...(kept && frame.replay ? { replay: true as const } : {}), ...(kept ? { kept: true as const } : {}) });
         }
+        return;
+      }
+      case "notify_log": {
+        if (!this.features.has(NOTIFY_LOG_FEATURE)) return;
+        const pings = (frame.pings ?? []).map(notifyOf).filter((each): each is Notify => each !== null);
+        this.emit({ type: "notify_log", pings, seen: (frame.seen ?? []).filter((id): id is string => typeof id === "string") });
+        return;
+      }
+      case "notice_seen": {
+        // The answer to this client's own mark, or the broadcast of another client's.
+        if (this.features.has(NOTICE_LOG_FEATURE)) this.emit({ type: "notice_seen", unseen: (frame.unseen ?? []).map((each) => each.id).filter((id): id is string => typeof id === "string") });
         return;
       }
       case "staged":
@@ -2145,6 +2266,14 @@ export class DaemonHost implements HostConnection {
         }
         return;
       }
+      case "notice_dismissed": {
+        const asked = frame.id ? this.noticeDismisses.get(frame.id) : undefined;
+        if (asked && frame.id) {
+          this.noticeDismisses.delete(frame.id);
+          this.emit({ type: "notice_dismissed", ...asked });
+        }
+        return;
+      }
       case "dismissed": {
         const seat = frame.id ? this.dismisses.get(frame.id) : undefined;
         if (seat !== undefined && frame.id) {
@@ -2170,6 +2299,12 @@ export class DaemonHost implements HostConnection {
         }
         // A refused dismissal goes over again at the next unlock, so nothing is said.
         if (frame.id && this.dismissWrites.delete(frame.id)) return this.emit({ type: "page_dismissals_refused" });
+        const secretAsk = frame.id ? this.secretWrites.get(frame.id) : undefined;
+        if (frame.id && secretAsk) {
+          this.secretWrites.delete(frame.id);
+          this.emit({ type: "secret_refused", id: secretAsk, text: refused ? typingNotice(refused) : (frame.error ?? "The daemon would not store the secret.") });
+          return;
+        }
         if (frame.id && this.noteWrites.delete(frame.id)) {
           this.emit({ type: "note_refused", text: refused ? typingNotice(refused) : `Not dismissed. ${frame.error ?? "The daemon would not put the note away."}` });
           return;
@@ -2201,6 +2336,12 @@ export class DaemonHost implements HostConnection {
         if (reopening !== undefined && frame.id) {
           this.reopens.delete(frame.id);
           this.emit({ type: "seat_reopen_refused", session: reopening, text: refused ? typingNotice(refused) : `Not reopened. ${frame.error ?? "The daemon would not reopen it."}` });
+          return;
+        }
+        const noticeAsked = frame.id ? this.noticeDismisses.get(frame.id) : undefined;
+        if (noticeAsked && frame.id) {
+          this.noticeDismisses.delete(frame.id);
+          this.emit({ type: "notice_dismiss_refused", ...noticeAsked, text: refused ? typingNotice(refused) : `Not dismissed. ${frame.error ?? "The daemon would not close that warning."}` });
           return;
         }
         const dismissing = frame.id ? this.dismisses.get(frame.id) : undefined;
@@ -2245,6 +2386,7 @@ export class DaemonHost implements HostConnection {
           if (frame.id && this.pageStoreIds.delete(frame.id)) call.reject(new PageStoreRefused(typeof frame.reason === "string" ? frame.reason : "refused", pageStoreWords(frame), frame.retry_after));
           else if (frame.id && this.feedbackIds.delete(frame.id)) call.reject(new FeedbackRefused(feedbackRefusal(frame.reason) ?? frame.error ?? "The host refused the feedback.", typeof frame.reason === "string" ? frame.reason : undefined));
           else if (frame.id && this.transcriptIds.delete(frame.id) && typeof frame.reason === "string" && Object.hasOwn(REFUSALS, frame.reason)) call.reject(new TranscriptRefused(frame.reason));
+          else if (frame.id && this.linearIds.delete(frame.id) && typeof frame.reason === "string" && LINEAR_REASONS.has(frame.reason)) call.reject(new LinearRefused(frame.reason, refusalWords(frame.reason)));
           else if (frame.id && this.seatFileIds.delete(frame.id) && isSeatFileRefusal(frame.reason)) call.reject(new SeatFileRefused(frame.reason));
           else if (frame.id && this.imageReadIds.delete(frame.id)) call.reject(new ImageReadRefused(typeof frame.reason === "string" ? frame.reason : ""));
           else if (frame.reason === "media_unknown") call.reject(new Error(mediaRefusal(frame.reason)));
@@ -2257,7 +2399,7 @@ export class DaemonHost implements HostConnection {
         const seat = frame.id ? this.pendingOpens.get(frame.id) : undefined;
         if (seat !== undefined && frame.id) {
           this.pendingOpens.delete(frame.id);
-          this.emit({ type: "terminal_refused", label: seat, text: refused ? typingNotice(refused) : terminalRefusal(frame.reason, frame.error) });
+          this.emit({ type: "terminal_refused", label: seat, text: refused ? typingNotice(refused) : terminalRefusal(frame.reason, frame.error), ...(frame.reason === "remote_terminal" ? { unlock: true as const } : {}) });
           return;
         }
         if (role !== undefined && frame.id) {
@@ -2311,7 +2453,7 @@ export class DaemonHost implements HostConnection {
     }
     // A token is for one channel, so it is never sent down the socket that replaced it.
     if (socket !== this.socket || !this.open || this.channel !== channel) return;
-    this.request({ type: "unlock", unlock_token: token });
+    this.request({ type: "unlock", unlock_token: token, client_kind: unlockClientKind() });
   }
 
   /** Ends this unlock now, which hides the host until its person unlocks again. */
@@ -2453,7 +2595,7 @@ function askOnce(url: string, request: Record<string, unknown>, reply: string, t
       unlocking = true;
       unlock(offer.daemon_id, offer.nonce).then(
         (token) => {
-          if (!settled) socket.send(JSON.stringify({ type: "unlock", unlock_token: token }));
+          if (!settled) socket.send(JSON.stringify({ type: "unlock", unlock_token: token, client_kind: unlockClientKind() }));
         },
         (error: unknown) => finish(new Refusal(error instanceof Error ? error.message : "accounts did not unlock this machine", "unlock_failed")),
       );
@@ -2490,8 +2632,8 @@ function askOnce(url: string, request: Record<string, unknown>, reply: string, t
 
 /** Whether the daemon keeps this hosted page, which a locked device may ask (COI-5509).
  * A daemon too old to say rejects. */
-export function askForPage(url: string, page: string, timeoutMs = DIAL_TIMEOUT_MS): Promise<{ held: boolean; removed: boolean }> {
-  return askOnce(url, { type: "page_find", id: "probe", page_id: page }, "page_found", timeoutMs).then((frame) => ({ held: frame.held === true, removed: frame.gone === true }));
+export function askForPage(url: string, page: string, timeoutMs = DIAL_TIMEOUT_MS, unlock?: UnlockAsk): Promise<{ held: boolean; removed: boolean }> {
+  return askOnce(url, { type: "page_find", id: "probe", page_id: page }, "page_found", timeoutMs, undefined, unlock).then((frame) => ({ held: frame.held === true, removed: frame.gone === true }));
 }
 
 /** One round trip to learn whether a daemon answers and how many sessions it holds. */

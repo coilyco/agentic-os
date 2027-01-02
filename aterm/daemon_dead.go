@@ -97,11 +97,7 @@ func (d *daemon) refreshDead() {
 	if d.ledgerDir == "" {
 		return
 	}
-	refs := map[string]string{}
-	for name, started := range d.liveStarts() {
-		refs[name] = sessionRef(name, started)
-	}
-	dead := deadSeats(readLedger(d.ledgerDir), refs, time.Now())
+	dead := deadSeats(readLedger(d.ledgerDir), d.liveRefs(), time.Now())
 	d.mu.Lock()
 	changed := !slices.Equal(dead, d.dead)
 	d.dead = dead
@@ -120,34 +116,46 @@ func (d *daemon) deadList() []deadSeat {
 // deadSeats is the newest dead records that still have a conversation to resume,
 // leaving out one reopened since, by Treehouse or by a later launch of its conversation.
 func deadSeats(entries []ledgerEntry, liveRefs map[string]string, now time.Time) []deadSeat {
-	resumedAt := map[string]time.Time{}
-	for _, entry := range entries {
-		if entry.Conversation != "" && entry.Started.After(resumedAt[entry.Conversation]) {
-			resumedAt[entry.Conversation] = entry.Started
-		}
-	}
+	resumed := resumedAtOf(entries)
 	var dead []deadSeat
 	for index := len(entries) - 1; index >= 0 && len(dead) < deadSeatCap; index-- {
 		entry := entries[index]
-		if !entry.Lost || entry.Ended == nil || entry.Reopened != nil || entry.Dismissed != nil || now.Sub(entry.Started) > deadSeatWindow {
-			continue
-		}
-		ref := sessionRef(entry.Name, entry.Started)
-		if liveRefs[entry.Name] == ref {
-			continue
-		}
-		if entry.Conversation != "" && resumedAt[entry.Conversation].After(entry.Started) {
-			continue
-		}
-		if _, err := resumeHarnessArgs(entry, entries); err != nil {
+		if now.Sub(entry.Started) > deadSeatWindow || !stillDead(entry, entries, resumed, liveRefs) {
 			continue
 		}
 		dead = append(dead, deadSeat{
-			Name: entry.Name, Ref: ref, Role: entry.Role, Identity: entry.Identity, Seat: entry.Seat,
+			Name: entry.Name, Ref: sessionRef(entry.Name, entry.Started), Role: entry.Role, Identity: entry.Identity, Seat: entry.Seat,
 			Started: entry.Started.UTC(), Ended: entry.Ended.UTC(),
 		})
 	}
 	return dead
+}
+
+// resumedAtOf is the newest start of each conversation, which tells a seat resumed since.
+func resumedAtOf(entries []ledgerEntry) map[string]time.Time {
+	resumed := map[string]time.Time{}
+	for _, entry := range entries {
+		if entry.Conversation != "" && entry.Started.After(resumed[entry.Conversation]) {
+			resumed[entry.Conversation] = entry.Started
+		}
+	}
+	return resumed
+}
+
+// stillDead is whether a record is a lost seat nobody brought back, by Treehouse, by a
+// dismissal, or by a later launch of its conversation, and its harness can resume it.
+func stillDead(entry ledgerEntry, entries []ledgerEntry, resumed map[string]time.Time, liveRefs map[string]string) bool {
+	if !entry.Lost || entry.Ended == nil || entry.Reopened != nil || entry.Dismissed != nil {
+		return false
+	}
+	if liveRefs[entry.Name] == sessionRef(entry.Name, entry.Started) {
+		return false
+	}
+	if entry.Conversation != "" && resumed[entry.Conversation].After(entry.Started) {
+		return false
+	}
+	_, err := resumeHarnessArgs(entry, entries)
+	return err == nil
 }
 
 // stampReopened marks a record reopened, so it leaves the dead list for good.
@@ -179,7 +187,7 @@ func (d *daemon) stampRecord(name string, started time.Time, stamp func(*ledgerE
 }
 
 // dismissSeat takes a dead seat off the dead list for good. Its ledger record stays, so
-// `aterm resume` still finds the conversation (COI-4018). Target is `name` or `name@ref`.
+// `treectl resume` still finds the conversation (COI-4018). Target: `name` or `name@ref`.
 func (d *daemon) dismissSeat(cl *client, message frame) error {
 	if cl.web {
 		if err := d.typingRefusal(cl, "a process inside an aterm session cannot dismiss a seat as the operator"); err != nil {

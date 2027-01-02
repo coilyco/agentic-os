@@ -8,8 +8,6 @@ mirror-remote write. It is a script because umbra's metacharacter gate refuses
 commit. Reference: tooling-aosguard references/git-shim.md.
 """
 import os
-import shutil
-import subprocess
 import sys
 
 # Global options whose value is the next token.
@@ -151,6 +149,8 @@ def hooks_path_escape(real, env, options):
     .git/config. A relative path or one inside the work tree stays, which is how
     husky works. Anything else skips the repo's hooks exactly as --no-verify does.
     """
+    import subprocess  # only a hook-running verb gets here, and the import costs 5 ms
+
     def ask(*argv):
         try:
             done = subprocess.run([real, *options, *argv], env=env, capture_output=True,
@@ -168,6 +168,18 @@ def hooks_path_escape(real, env, options):
     return None if os.path.commonpath([where, top]) == top else value
 
 
+def which_git(path):
+    """The first executable file named git on path, as shutil.which finds it.
+
+    shutil is 8 ms of import for a lookup this short, paid on every git call.
+    """
+    for directory in path.split(os.pathsep) if path else ():
+        candidate = os.path.join(directory, "git")
+        if os.path.exists(candidate) and os.access(candidate, os.X_OK) and not os.path.isdir(candidate):
+            return candidate
+    return None
+
+
 def real_git():
     """git and the PATH to run it with: only what follows this guard's own directory.
 
@@ -179,7 +191,7 @@ def real_git():
     at = [i for i, p in enumerate(parts) if os.path.realpath(p) == shim_dir]
     rest = parts[at[0] + 1:] if at else parts
     kept = os.pathsep.join(p for p in rest if os.path.realpath(p) != shim_dir)
-    found = shutil.which("git", path=kept)
+    found = which_git(kept)
     if found is None:
         found = next((p for p in FALLBACKS if os.access(p, os.X_OK)
                       and os.path.realpath(os.path.dirname(p)) != shim_dir), None)

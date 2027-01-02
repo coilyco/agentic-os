@@ -42,10 +42,6 @@ aos-clean *ARGS:
 aos-container-smoke *ARGS:
     @go run -C aos-cli . --role eng-platform --layout codex --image agentic-os:aos-local acompose -- sh testdata/codex-smoke.sh "$@"
 
-# Launch the full local image as the frontend Codex variant and verify its projected AGENTS.md briefing, selected composed skill, entry-point promotion, and role isolation.
-aos-frontend-smoke *ARGS:
-    @./aos-cli/aos --role frontend-eng --layout codex --image agentic-os:aos-local --auth=false --no-substrate acompose -- sh scripts/aos-frontend-smoke.sh "$@"
-
 # Render the default standalone composed-container launch without starting Docker.
 aos-dry-run *ARGS:
     @./aos-cli/aos --role eng-platform --dry-run acompose -- codex --version "$@"
@@ -195,6 +191,10 @@ aterm-client-test *ARGS:
 aterm-client-vendor-emoji:
     @uv run aterm-client/scripts/vendor_emoji.py
 
+# Run the Treehouse bad-network lane: the real client in jsdom against a real daemon behind a lossy link, results in aterm-client/badnet-out/. Pass --conditions a,b, --budget S, --cap S, or --aterm BIN. See the aterm-client skill's bad-network reference (COI-5890).
+aterm-client-badnet *ARGS:
+    @bash scripts/aterm-client-badnet.sh "$@"
+
 # Read only: wait for a tailnet device (`--peer <its tailnet name>`) to reach this host's aterm daemon, then log its connections every second for 10 minutes, up to 3 times in 24 hours, into ~/Library/Logs/aterm-conn-watch.log. See the aterm-client skill's bad-network reference.
 aterm-conn-watch *ARGS:
     @uv run scripts/aterm_conn_watch.py "$@"
@@ -210,6 +210,10 @@ web-mcp-test *ARGS:
 # Move web-mcp to the newest Playwright release and SearXNG tag. --dry-run only reports. See docs/web-mcp.md.
 web-mcp-bump *ARGS:
     @python3 scripts/web_mcp_bump.py "$@"
+
+# Prove the MCP image publisher skips a tag that already exists, against a stub docker.
+mcp-image-publish-test:
+    @bash scripts/ci/mcp-image-publish-test.sh
 
 # Build both web-mcp images and check they boot under the pod's restrictions.
 web-mcp-boot:
@@ -263,6 +267,10 @@ aterm-android-lock:
 # Run one Treehouse app plugin's Rust tests on this machine, for example `just aterm-android-plugin-test push`.
 aterm-android-plugin-test NAME:
     @cd "aterm-android/plugins/tauri-plugin-{{NAME}}" && cargo test
+
+# Run every Treehouse app plugin crate's Rust tests, as CI does. Needs the Tauri system libraries.
+aterm-android-plugins-test:
+    @bash scripts/ci/aterm-plugin-tests.sh
 
 # Install the JDK, Android SDK, NDK and Rust target the aterm APK build needs. Run as root, as the CI container does.
 aterm-android-toolchain:
@@ -400,13 +408,9 @@ gen-caps-reference *ARGS:
 gen-repo-pointer-skill *ARGS:
     @uv run python -m agentic_os.generators.generate_repo_pointer_skill "$@"
 
-# Regenerate agentic_os/seed_skills_data.py from seed: frontmatter on the composed coding-<lang> sources. Run after editing a seed block; check-seed-skills-drift fails on staleness. See docs/skill-discipline-authoring.md.
+# Regenerate agentic_os/seed_skills_data.py from seed: frontmatter on the coding-<lang> skills. Run after editing a seed block; check-seed-skills-drift fails on staleness. See docs/skill-discipline-authoring.md.
 gen-seed-skills *ARGS:
     @uv run python -m agentic_os.generators.generate_seed_skills "$@"
-
-# Fail when this change deletes a composed source another repo's roles.kdl still selects. Reads every repo of the owner with GH_TOKEN. Pass --base REF to judge against another ref (default origin/main).
-composed-consumers *ARGS:
-    @uv run python -m agentic_os.composed_consumers "$@"
 
 # Run all pre-commit hooks against all files in the current repo.
 pre-commit-all *ARGS:
@@ -426,7 +430,7 @@ pre-commit-documentation-layout *ARGS:
 
 # Run only the issue-reference-guard hook across all files. Check issue-reference cleanup at author time instead of waiting for the full commit gate.
 pre-commit-issue-reference-guard *ARGS:
-    @pre-commit run issue-reference-guard --all-files --hook-stage manual "$@"
+    @pre-commit run issue-reference-guard --all-files "$@"
 
 # Run only the ruff-check hook across all files. Check-only (no --fix).
 pre-commit-ruff *ARGS:

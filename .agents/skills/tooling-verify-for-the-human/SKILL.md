@@ -68,6 +68,9 @@ unfixed state and paste the failing output beside the passing one.
    observes neither, so write a sharper one and report that.
 4. **A state that cannot be reproduced** (the defect lived in a live system
    since repaired) is named as such, and the claim is marked `unproven`.
+5. **Before trusting an empty search, run it once against a string you know is
+   present,** since `-E` with `\b`, an escaped pipe, or a wrong path all
+   return nothing silently (COI-1178).
 
 ## A clean report names its baseline
 

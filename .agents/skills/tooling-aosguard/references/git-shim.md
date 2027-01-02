@@ -20,7 +20,7 @@ Refusal is exit 2 naming the spelling. It reads argv, so it holds for every remo
 
 The first version was an umbra replacement (`deny-flag ... aliases="-n"`), and it broke every attributed commit (COI-2738). umbra's shell-metacharacter gate checks every argument of a **named grant** (`can run commit`) and refuses `` ` $ ; & | < > ( ) { } \ `` plus newline and tab. The attribution wrapper passes `--author "Claude <noreply@anthropic.com>"`, and an ordinary `-m "feat(x): y"` carries parentheses. The exec dialect has no opt-out: `allow-metacharacters` exists only for HTTP guardfiles, and only unnamed `default-allow` forwards skip the gate. The only flag-aware refusals umbra can express are named grants, and `never pass` globs match a token in any verb, which would refuse `git clean -f` and `git log -n`.
 
-umbra pinned below v0.254.0 also ignored `aliases=`, so `commit -n` and `push -f` passed. The lock and `ARG UMBRA_VERSION` stay at v0.254.0 for the `gh` shim.
+umbra pinned below v0.254.0 also ignored `aliases=`, so `commit -n` and `push -f` passed. The pin is now v0.324.0 (`ARG UMBRA_VERSION`, the lock's `cliGuard`), because the `aosguard` kubectl guardfile still uses `aliases=`. No `gh` shim exists: seats run the real `gh` on the stored login (COI-3072).
 
 ## Resolving the real git
 
@@ -28,7 +28,7 @@ The guard runs the first `git` after its own `PATH` entry and hands that git a `
 
 ## In the dev-base image
 
-The full image installs the stubs into `/opt/agentic-os/shims` and puts that directory first on `PATH` with an image `ENV` as the last step before `WORKDIR`. It is last because every earlier `RUN` needs the real `git`, `rm` and `mv`. `ENV` reaches every process started from the image, and the same layer proves `command -v` resolves each tool there and that `git commit --no-verify` is refused, so a build that loses the shims fails. CI jobs run in this image too (COI-2731), and run the guard the image holds, not the checkout's, so a change under `scripts/fs-shims` takes effect in CI only after the image republishes. Both `dev-base-pr` and `dev-base-publish` list that directory in their path filters for that reason.
+The full image installs the stubs into `/opt/agentic-os/shims` and leaves its own `PATH` plain, so a `docker run` and a CI job in it get the real `git`, `rm`, `find`, `mv` and `aws` (COI-5450). A seat leads its `PATH` with that directory, which the aterm daemon does through `ATERM_GUARD_SHIMS`. The last image layer proves both: the plain `command -v` is no shim, the seat-led one is, and `git commit --no-verify` is refused under it, so a build that loses the shims fails. `verify-full.sh` repeats the plain and seat-led checks on each published architecture. A change under `scripts/fs-shims` reaches a seat only after the image republishes, so `dev-base-pr` and `dev-base-publish` list that directory in their path filters.
 
 ## What it does not stop
 
@@ -37,4 +37,4 @@ The full image installs the stubs into `/opt/agentic-os/shims` and puts that dir
 * **A persistent alias** already in a config file that expands to `commit` or `push` is not resolved, so `git ci -n` passes when `alias.ci` is `commit`.
 * **`GIT_DIR` or `--git-dir`** pointing at a repo with no hooks.
 * **Server side.** GitHub branch protection is the only layer that holds against a remote force-push from a caller who skips the shim. Whether `main` is protected against it was not checked here.
-* **Cost.** Each git call starts a Python interpreter first.
+* **Cost.** Each git call starts a Python interpreter first, about 9 ms over bare git, and a hook-running verb also asks git twice (COI-6204).

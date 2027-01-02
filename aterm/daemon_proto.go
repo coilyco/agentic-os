@@ -8,7 +8,6 @@ import (
 	"fmt"
 	"net"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strconv"
 	"sync"
@@ -48,13 +47,22 @@ type frame struct {
 	// Event is the kind a watch_add names, and Watches what the watch frames answer.
 	Event   string      `json:"event,omitempty"`
 	Watches []watchView `json:"watches,omitempty"`
+	// WatchToken is the registering seat's own GitHub token, which the daemon reads an
+	// event with and holds in memory only (COI-6180).
+	WatchToken string `json:"watch_token,omitempty"`
 
 	// link_resolve, and in welcome the patterns a client finds refs with.
 	Refs         []string      `json:"refs,omitempty"`
 	Links        []linkResult  `json:"links,omitempty"`
 	LinkPatterns []linkPattern `json:"link_patterns,omitempty"`
+	// linear_list, linear_record, linear_comment and linear_status ask with List (a view
+	// name), Key (the record), Body (a comment) and To (a status), and answer in Linear.
+	List   string       `json:"list,omitempty"`
+	Linear *linearReply `json:"linear,omitempty"`
 	// discord_channels answers. It points, so an empty list is still sent.
 	Channels *[]discordChannel `json:"channels,omitempty"`
+	// seat_hints answers with the slash commands the composer completes.
+	Hints *seatHints `json:"hints,omitempty"`
 	// link_preview answers. The request names one address in url.
 	Preview *linkPreview `json:"preview,omitempty"`
 
@@ -110,6 +118,8 @@ type frame struct {
 	FileBudgetBytes int64 `json:"file_budget_bytes,omitempty"`
 	// HTML is a page_publish sent inline, for a seat that cannot write the file (COI-4677).
 	HTML string `json:"html,omitempty"`
+	// PublicAsk rides a page_publish that also asks for a public link (COI-5733).
+	PublicAsk *publicAsk `json:"public,omitempty"`
 	// Full asks an image_thumb for the bytes as uploaded rather than a thumbnail.
 	Full bool `json:"full,omitempty"`
 	// feedback: Image and Images are screenshot tokens, Screen the client's display text
@@ -159,8 +169,10 @@ type frame struct {
 	Form     json.RawMessage `json:"form,omitempty"`
 	PageKind string          `json:"page_kind,omitempty"`
 	// Pins (daemon_pins.go): Pinned is one pin frame's choice, Pins the whole set.
-	Pinned *bool   `json:"pinned,omitempty"`
-	Pins   *pinSet `json:"pins,omitempty"`
+	Pinned *bool `json:"pinned,omitempty"`
+	// AutoResume is an auto_resume frame's choice, see auto_resume.go.
+	AutoResume *bool   `json:"auto_resume,omitempty"`
+	Pins       *pinSet `json:"pins,omitempty"`
 	// page_dismiss restores on Dismissed false. Dismissals points, so none is still sent.
 	Dismissed  *bool            `json:"dismissed,omitempty"`
 	Dismissals *[]pageDismissal `json:"dismissals,omitempty"`
@@ -191,6 +203,9 @@ type frame struct {
 	Launch bool   `json:"launch,omitempty"`
 	// New opens a fresh instance of the role even when one is live.
 	New bool `json:"new,omitempty"`
+	// Effort is the level a launching send opens its seat at, or the level an effort
+	// frame sets on a live one. Empty on a send is the role's own. See effort.go.
+	Effort string `json:"effort,omitempty"`
 	// compose: SendID is the client's id for one send, repeated by a retry. Paths are
 	// uploaded images, Duplicate says the send was already held. See references/compose.md.
 	SendID string `json:"send_id,omitempty"`
@@ -294,9 +309,16 @@ type frame struct {
 	// ask_choice
 	Ask *choiceAsk `json:"ask,omitempty"`
 	// Asks is a multi-question call, shown one at a time.
-	Asks   []choiceAsk   `json:"asks,omitempty"`
-	AskID  string        `json:"ask_id,omitempty"`
-	Picks  []int         `json:"picks,omitempty"`
+	Asks  []choiceAsk `json:"asks,omitempty"`
+	AskID string      `json:"ask_id,omitempty"`
+	Picks []int       `json:"picks,omitempty"`
+	// Menu is a seat's select menu on the menus channel, MenuID its id for one session,
+	// and Note the note that goes with a previewed pick (COI-5892).
+	Menu   *menu  `json:"menu,omitempty"`
+	MenuID string `json:"menu_id,omitempty"`
+	Note   string `json:"note,omitempty"`
+	// Chart is what chart_show asks a view of, and chart_shown answers with its ViewID.
+	Chart  *chartSpec    `json:"chart,omitempty"`
 	Text   string        `json:"text,omitempty"`
 	State  string        `json:"state,omitempty"`
 	Answer *choiceAnswer `json:"answer,omitempty"`
@@ -321,15 +343,23 @@ type frame struct {
 	PasskeyChecks []passkeyCheck `json:"passkey_checks,omitempty"`
 	// Unlock rides the welcome of a brokered channel only, and UnlockToken is the accounts
 	// token an unlock frame presents. Token stays a seat's session token.
-	Unlock      *unlockOffer    `json:"unlock,omitempty"`
-	UnlockToken string          `json:"unlock_token,omitempty"`
-	Options     json.RawMessage `json:"options,omitempty"`
-	Credential  json.RawMessage `json:"credential,omitempty"`
+	Unlock      *unlockOffer `json:"unlock,omitempty"`
+	UnlockToken string       `json:"unlock_token,omitempty"`
+	// ClientKind says what unlocked: the Android app, another app or a browser. It rides the
+	// unlock frame and only the log reads it.
+	ClientKind string          `json:"client_kind,omitempty"`
+	Options    json.RawMessage `json:"options,omitempty"`
+	Credential json.RawMessage `json:"credential,omitempty"`
 	// Device key ceremonies. The binary fields are base64url, no padding, and
 	// Attestation is an array of DER certificates, leaf first.
 	Challenge string `json:"challenge,omitempty"`
 	PublicKey string `json:"public_key,omitempty"`
 	KeyID     string `json:"key_id,omitempty"`
+	// SecretPath is where a secret form's value is stored. Secret is the typed value, set on
+	// one secret_answer from a client and on no frame the daemon sends (COI-5710).
+	SecretPath string     `json:"secret_path,omitempty"`
+	Secret     string     `json:"secret,omitempty"`
+	SecretAsk  *secretAsk `json:"secret_ask,omitempty"`
 	// Passkeys is the reply to passkey_list.
 	Passkeys    []passkeyEntry  `json:"passkeys,omitempty"`
 	Signature   string          `json:"signature,omitempty"`
@@ -359,6 +389,19 @@ type frame struct {
 	// Notify is a `notify` event for clients, and NotifyID the id a `notified` reply names.
 	Notify   *notifyEvent `json:"notify,omitempty"`
 	NotifyID string       `json:"notify_id,omitempty"`
+	// Unseen is every notice a person has not opened, answering a notice_seen.
+	Unseen []notifyEvent `json:"unseen,omitempty"`
+	// NeedsYou and Link ride a notify, and Deadline (above) with them. Pings and SeenIDs
+	// answer a notify_log. See daemon_notify_log.go.
+	NeedsYou bool           `json:"needs_you,omitempty"`
+	Quiet    bool           `json:"quiet,omitempty"`
+	Asked    bool           `json:"asked,omitempty"`
+	Link     string         `json:"link,omitempty"`
+	Pings    *[]notifyEvent `json:"pings,omitempty"`
+	SeenIDs  *[]string      `json:"seen,omitempty"`
+	// Broker and PushLeg are the other two legs of a `notified` reply. See pushReport.
+	Broker  string      `json:"broker,omitempty"`
+	PushLeg *pushReport `json:"push_leg,omitempty"`
 	// Notes is the whole set of notes a `notes` frame carries, newest first, and NoteID the
 	// note a `noted` reply or a `note_dismiss` names. See daemon_notes.go.
 	Notes  *[]noteRecord `json:"notes,omitempty"`
@@ -410,7 +453,7 @@ type frame struct {
 	Told bool `json:"told,omitempty"`
 	// SeatLimit caps live seats, on a welcome and a list reply, 0 for none (COI-4110).
 	SeatLimit int `json:"seat_limit,omitempty"`
-	// SeatRoles names the only roles this host runs, on a list reply (COI-4764).
+	// SeatRoles names the only roles this host runs, on a welcome and a list (COI-4764).
 	SeatRoles []string `json:"seat_roles,omitempty"`
 	// Kept answers host_keep, one entry per role this host keeps (COI-5052).
 	Kept []keptSeat `json:"kept,omitempty"`
@@ -423,6 +466,8 @@ type frame struct {
 	Approvals  []approvalView `json:"approvals,omitempty"`
 	// HostName is this host's Treehouse display name, on a host_name frame.
 	HostName string `json:"host_name,omitempty"`
+	// HostRoute answers a host_resolve with where the target goes.
+	HostRoute *hostRoute `json:"host_route,omitempty"`
 	// Tailnet is this device's tailnet, up, down or unknown, on a loopback welcome.
 	Tailnet string `json:"tailnet,omitempty"`
 
@@ -452,7 +497,7 @@ type sessionView struct {
 	// how a message is typed into it.
 	Paste   bool `json:"bracketed_paste"`
 	Ready   bool `json:"ready"`
-	Drafted bool `json:"kai_drafting"`
+	Drafted bool `json:"operator_drafting"`
 	Pending int  `json:"pending"`
 	// PendingFrom names who sent the queued messages, once each, oldest first.
 	PendingFrom []string `json:"pending_from,omitempty"`
@@ -473,6 +518,8 @@ type sessionView struct {
 	Context *contextView `json:"context,omitempty"`
 	// Limit is set while a codex seat's last turn stopped on its plan's usage limit.
 	Limit *limitView `json:"limit,omitempty"`
+	// AutoResume is the seat's opt-in to resuming itself once its limit is over (COI-4042).
+	AutoResume bool `json:"auto_resume,omitempty"`
 	// LastReply is the first line of the seat's last finished reply. Absent until a
 	// transcript has shown one, and from a daemon that predates the field.
 	LastReply string `json:"last_reply,omitempty"`
@@ -499,6 +546,9 @@ type sessionView struct {
 	// both absent when unread. See references/seat-state.md.
 	Notices []noticeView `json:"notices,omitempty"`
 	Harness *harnessView `json:"harness,omitempty"`
+	// Reported is what the seat's program said it is doing over OSC 7501, absent until it
+	// does. State above already reads it. See references/seat-state.md.
+	Reported *reportedView `json:"reported,omitempty"`
 	// Timers are the seat's pending daemon timers, soonest first (COI-4886).
 	Timers []timerView `json:"timers,omitempty"`
 }
@@ -600,6 +650,10 @@ const (
 	originHeadless = "headless"
 )
 
+// launchGateFeature is how a client knows the daemon answers a launch_check frame, the
+// cross-role launch decision (COI-6487).
+const launchGateFeature = "launch-gate"
+
 // originFeature is how a client knows a view may carry `origin`.
 const originFeature = "origin"
 
@@ -622,6 +676,10 @@ const statusFeature = "status"
 
 // clearFeature is how a client knows the daemon answers a clear frame.
 const clearFeature = "clear"
+
+// effortFeature is how a client knows the daemon answers an effort frame and reads
+// Effort on a send. A daemon without it would open the seat at the role's own level.
+const effortFeature = "effort"
 
 // claimFeature is how a client knows the daemon grants pool names atomically. A
 // client facing one without it picks from a list, which two launches at once can race.
@@ -827,7 +885,7 @@ func startDaemon(socket string) error {
 		return err
 	}
 	defer log.Close()
-	command := exec.Command(self, append([]string{"daemon", "--socket", socket}, daemonStartArgs...)...)
+	command := selfCommand(self, append([]string{"daemon", "--socket", socket}, daemonStartArgs...)...)
 	command.Stdout = log
 	command.Stderr = log
 	command.Dir = "/"

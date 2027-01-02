@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { inAndroidApp, inApp, isArtifactUrl, openExternal } from "./open-external";
+import { inAndroidApp, inApp, isArtifactUrl, openExternal, unlockClientKind } from "./open-external";
 
 const ARTIFACT = "https://claude.ai/artifact/LfwfhS4hgtHYSAB5gXhKsj";
 
@@ -65,5 +65,13 @@ describe("inApp", () => {
   it("is whether the page has the app's bridge", () => {
     expect(inApp({ invoke: vi.fn() })).toBe(true);
     expect(inApp({ invoke: null })).toBe(false);
+  });
+});
+
+describe("unlockClientKind", () => {
+  it("names the Android app, another app and a browser", () => {
+    expect(unlockClientKind({ invoke: vi.fn() }, "Mozilla/5.0 (Linux; Android 15)")).toBe("android-app");
+    expect(unlockClientKind({ invoke: vi.fn() }, "Mozilla/5.0 (Macintosh)")).toBe("app");
+    expect(unlockClientKind({ invoke: null }, "Mozilla/5.0 (Linux; Android 15)")).toBe("web");
   });
 });

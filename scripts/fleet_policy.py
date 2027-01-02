@@ -19,7 +19,9 @@ CLAUDE = {
     # Plugin ids written false under enabledPlugins. A builtin ships inside the
     # claude binary, so settings are the only switch (COI-5614).
     "disabled_plugins": ["cc-plugin-easel@builtin"],
-    "denied_permissions": ["Edit(**/.claude/projects/**/memory/**)"],
+    # The memory-path deny is per role, in the native launch (COI-6470). A host-global
+    # one would beat the allow the director roles need.
+    "denied_permissions": [],
 }
 
 # Keys as the infrastructure codex-config role writes them to ~/.codex/config.toml.

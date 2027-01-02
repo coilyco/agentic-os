@@ -26,9 +26,9 @@ var errNotSeen = errors.New("its screen never showed the message, in the prompt 
 
 // confirmClaude returns once claude's transcript shows the typed message, pressing Enter
 // again while the text sits in the box.
-func (s *ptySession) confirmClaude(t *delivery, text string, before int) error {
+func (s *ptySession) confirmClaude(t *delivery, text string, before int, began time.Time) error {
 	start := time.Now()
-	lastEnter, holdsSince := start, time.Time{}
+	lastEnter, holdsSince, lookedAt := start, time.Time{}, start
 	retries, clean, seen := 0, 0, false
 	for ; ; time.Sleep(submitPoll) {
 		select {
@@ -82,7 +82,18 @@ func (s *ptySession) confirmClaude(t *delivery, text string, before int) error {
 		default:
 			holdsSince, clean = time.Time{}, 0
 		}
-		if now.Sub(start) > arrivalWindow {
+		// A screen is a viewport, so a message can scroll out of it, or an older echo leave as
+		// the new one arrives and the count stay level. The seat's own transcript cannot.
+		last := now.Sub(start) > arrivalWindow
+		if !holds && (last || (now.Sub(start) >= witnessAfter && now.Sub(lookedAt) >= witnessEvery)) {
+			lookedAt = now
+			if s.transcriptHolds(text, began) {
+				t.note = "its screen never showed the message, but its transcript records it"
+				s.d.logf("delivery to %s: %s", s.name, t.note)
+				return nil
+			}
+		}
+		if last {
 			if holds && t.edited() {
 				return errTypedOver
 			}

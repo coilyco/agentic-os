@@ -54,12 +54,6 @@ roles:
       claude:
         model: claude-opus-5-5
         effort: high
-  dev-advocate:
-    agent: claude
-    harnesses:
-      claude:
-        model: claude-opus-5-5
-        effort: medium
   prod-manager:
     agent: claude
     harnesses:
@@ -67,6 +61,24 @@ roles:
         model: claude-sonnet-5-5
         effort: high
   biz-ops:
+    agent: claude
+    harnesses:
+      claude:
+        model: claude-sonnet-5-5
+        effort: high
+  researcher:
+    agent: claude
+    harnesses:
+      claude:
+        model: claude-sonnet-5-5
+        effort: high
+  game-design:
+    agent: claude
+    harnesses:
+      claude:
+        model: claude-sonnet-5-5
+        effort: high
+  frontend-design:
     agent: claude
     harnesses:
       claude:

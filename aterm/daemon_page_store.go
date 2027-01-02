@@ -120,7 +120,7 @@ func checkArtifactSize(view *artifactView) error {
 func (d *daemon) pageHost(cl *client, message frame) error {
 	s := d.byToken(message.Token)
 	if s == nil {
-		return withExit(exitUsage, errors.New("treehouse page speaks for a session treehouse launched, and this token names no live one"))
+		return withExit(exitUsage, errors.New("treectl page speaks for a session treehouse launched, and this token names no live one"))
 	}
 	if err := d.requireDurable(); err != nil {
 		return err
@@ -153,7 +153,7 @@ func hostedSource(s *ptySession, message frame) (string, error) {
 func (d *daemon) pageAsk(cl *client, message frame) error {
 	s := d.byToken(message.Token)
 	if s == nil {
-		return withExit(exitUsage, errors.New("treehouse page speaks for a session treehouse launched, and this token names no live one"))
+		return withExit(exitUsage, errors.New("treectl page speaks for a session treehouse launched, and this token names no live one"))
 	}
 	if err := d.requireDurable(); err != nil {
 		return err
@@ -631,7 +631,7 @@ func (d *daemon) scheduleNoticeLocked(entry *artifactEntry, store *pageStore, ke
 func (d *daemon) pageStoreSeat(cl *client, message frame) error {
 	s := d.byToken(message.Token)
 	if s == nil {
-		return withExit(exitUsage, errors.New("treehouse page speaks for a session treehouse launched, and this token names no live one"))
+		return withExit(exitUsage, errors.New("treectl page speaks for a session treehouse launched, and this token names no live one"))
 	}
 	if message.Type == "page_store_read" {
 		return d.pageStoreRead(cl, s, message)

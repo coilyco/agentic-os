@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-SCRIPT = Path(__file__).resolve().parent.parent / ".agents/composed/coding-core-git/scripts/wait-ci.py"
+SCRIPT = Path(__file__).resolve().parent.parent / ".agents/skills/coding-core-git/scripts/wait-ci.py"
 spec = importlib.util.spec_from_file_location("wait_ci", SCRIPT)
 assert spec and spec.loader
 wait_ci = importlib.util.module_from_spec(spec)

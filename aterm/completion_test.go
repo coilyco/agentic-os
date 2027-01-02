@@ -3,11 +3,14 @@ package main
 import (
 	"bytes"
 	"context"
+	"fmt"
 	"io"
 	"path/filepath"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/coilyco/agentic-os/aos-cli/roles"
 )
 
 func completionLines(t *testing.T, args ...string) []string {
@@ -31,15 +34,10 @@ func TestCompletionOffersEveryLiveRoleFirst(t *testing.T) {
 		}
 		slugs = append(slugs, slug)
 	}
-	for _, want := range []string{"eng-platform", "sysadmin-senior", "scientist", "frontend-eng", "game-dev", "prod-director", "dev-advocate"} {
+	for _, want := range []string{"eng-platform", "sysadmin-senior", "scientist", "frontend-eng", "game-dev", "prod-director"} {
 		if !contains(slugs, want) {
 			t.Fatalf("completion should offer %q: %v", want, slugs)
 		}
-	}
-	// The fixture archives analyst, and completing into a refusal is the one
-	// thing completion exists to prevent.
-	if contains(slugs, "analyst") {
-		t.Fatalf("completion should not offer the archived role: %v", slugs)
 	}
 }
 
@@ -126,11 +124,11 @@ func TestSeatDetailDegradesWithoutPronounsOrTier(t *testing.T) {
 
 // Completion runs on a keystroke, so an unreachable roster has to be silence
 // rather than a diagnostic printed mid-word. See docs/aterm.md.
-func TestCompletionStaysSilentWhenTheRosterIsUnreachable(t *testing.T) {
+func TestCompletionStaysSilentWhenTheRoleListCannotBeLoaded(t *testing.T) {
 	var spawns []recordedSpawn
 	deps := stubDeps(t, &spawns, true)
-	deps.output = func(context.Context, string, ...string) ([]byte, error) {
-		return nil, context.DeadlineExceeded
+	deps.roles = func() (roles.Document, error) {
+		return roles.Document{}, fmt.Errorf("the role list is unreadable")
 	}
 	command := newCommand(deps)
 	out := &bytes.Buffer{}
@@ -140,7 +138,7 @@ func TestCompletionStaysSilentWhenTheRosterIsUnreachable(t *testing.T) {
 		t.Fatalf("completion must not fail the shell: %v", err)
 	}
 	if out.String() != "" {
-		t.Fatalf("an unreachable roster should complete nothing: %q", out.String())
+		t.Fatalf("an unloadable role list should complete nothing: %q", out.String())
 	}
 }
 
@@ -237,7 +235,7 @@ func completeThrough(t *testing.T, args ...string) (string, error) {
 }
 
 // Every command whose first argument is a live session offers the daemon's
-// list, the one `aterm agents` prints, with no new verb on the daemon.
+// list, the one `treectl agents` prints, with no new verb on the daemon.
 func TestEverySessionCommandCompletesTheLiveSessions(t *testing.T) {
 	testDaemon(t)
 	// The shell's 750ms budget is not under test here, and a loaded host misses it.

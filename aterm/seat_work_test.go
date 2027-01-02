@@ -203,6 +203,13 @@ func writeAndCommit(t *testing.T, dir, name, body string) {
 func squashedThenMoved(t *testing.T, later ...string) string {
 	t.Helper()
 	root := t.TempDir()
+	squashedAt(t, root, later...)
+	return root
+}
+
+// squashedAt is squashedThenMoved in the checkout root, which it creates.
+func squashedAt(t *testing.T, root string, later ...string) {
+	t.Helper()
 	pushedRepo(t, root)
 	writeAndCommit(t, root, "one", "1\n2\n3\n4\n5\n6\n7\n8\n9\n")
 	runGit(t, root, "push", "-q", "origin", "main")
@@ -217,7 +224,6 @@ func squashedThenMoved(t *testing.T, later ...string) string {
 	}
 	runGit(t, root, "push", "-q", "origin", "main")
 	runGit(t, root, "switch", "-q", "task")
-	return root
 }
 
 // COI-4824: main moving on after a squash merge does not make the branch unpushed.
@@ -290,6 +296,81 @@ func TestCloseRefusesASeatWhoseShadowHoldsAnUnpushedCommit(t *testing.T) {
 		if err == nil || !strings.Contains(err.Error(), repo) || !strings.Contains(err.Error(), "1 commit(s) on no remote") {
 			t.Errorf("launcher %s: close = %v, want a refusal naming %s", name, err, repo)
 		}
+	}
+}
+
+// scratchpadOf is the scratchpad a Claude seat gets beside its shadow's projects.
+func scratchpadOf(projects string) string {
+	return filepath.Join(filepath.Dir(projects), "tmp", "claude-1000", "s", "ab12", "scratchpad")
+}
+
+// COI-6052: a worktree the seat made under its scratchpad holds the close like a clone in
+// the shadow, and a pushed clean one does not.
+func TestCloseRefusesASeatWhoseScratchpadHoldsUncommittedWork(t *testing.T) {
+	projects := customShadow(t)
+	pushedRepo(t, filepath.Join(projects, "coilyco", "agentic-os"))
+	clean := filepath.Join(scratchpadOf(projects), "wt-clean")
+	pushedRepo(t, clean)
+	if err := closeUnpushed(seatProcess(t, t.TempDir(), projects), false); err != nil {
+		t.Fatalf("a clean pushed scratch clone refused the close: %v", err)
+	}
+	dirty := filepath.Join(scratchpadOf(projects), "wt-dirty")
+	pushedRepo(t, dirty)
+	if err := os.WriteFile(filepath.Join(dirty, "new"), []byte("x"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	err := closeUnpushed(seatProcess(t, t.TempDir(), projects), false)
+	if err == nil || !strings.Contains(err.Error(), dirty) || !strings.Contains(err.Error(), "1 changed file(s)") {
+		t.Fatalf("close = %v, want a refusal naming %s", err, dirty)
+	}
+	if err := closeUnpushed(seatProcess(t, t.TempDir(), projects), true); err != nil {
+		t.Fatalf("force still refused: %v", err)
+	}
+}
+
+func TestCloseRefusesASeatWhoseScratchpadHoldsAnUnpushedCommit(t *testing.T) {
+	projects := customShadow(t)
+	if err := os.MkdirAll(projects, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	nested := filepath.Join(scratchpadOf(projects), "clones", "infrastructure")
+	pushedRepo(t, nested)
+	runGit(t, nested, "commit", "-q", "--allow-empty", "-m", "local only")
+	err := closeUnpushed(seatProcess(t, t.TempDir(), projects), false)
+	if err == nil || !strings.Contains(err.Error(), nested) || !strings.Contains(err.Error(), "1 commit(s) on no remote") {
+		t.Fatalf("close = %v, want a refusal naming %s", err, nested)
+	}
+}
+
+// COI-3639: a seat whose only branches were squash-merged closes without --force, even
+// with another seat's local-only branch in the same repository.
+func TestCloseLetsASeatGoWhoseOnlyBranchesWereSquashMerged(t *testing.T) {
+	projects := customShadow(t)
+	repo := filepath.Join(projects, "coilyco", "agentic-os")
+	squashedAt(t, repo, "main\n2\n3\n4\n5\n6\n7\n8\n9\n")
+	runGit(t, repo, "switch", "-q", "-c", "stray", "main")
+	runGit(t, repo, "commit", "-q", "--allow-empty", "-m", "another seat's local work")
+	runGit(t, repo, "switch", "-q", "task")
+	if err := closeUnpushed(seatProcess(t, t.TempDir(), projects), false); err != nil {
+		t.Fatalf("a shadow of squash-merged branches refused the close: %v", err)
+	}
+}
+
+// COI-3639: the refusal for real local-only work says which branch holds it.
+func TestCloseRefusalNamesTheBranchHoldingTheWork(t *testing.T) {
+	projects := customShadow(t)
+	repo := filepath.Join(projects, "coilyco", "agentic-os")
+	pushedRepo(t, repo)
+	runGit(t, repo, "switch", "-q", "-c", "eng-platform/real-work")
+	runGit(t, repo, "commit", "-q", "--allow-empty", "-m", "local only")
+	err := closeUnpushed(seatProcess(t, t.TempDir(), projects), false)
+	if err == nil || !strings.Contains(err.Error(), "branch eng-platform/real-work") {
+		t.Fatalf("close = %v, want a refusal naming branch eng-platform/real-work", err)
+	}
+	runGit(t, repo, "switch", "-q", "--detach", "HEAD")
+	err = closeUnpushed(seatProcess(t, t.TempDir(), projects), false)
+	if err == nil || !strings.Contains(err.Error(), "a detached HEAD") {
+		t.Fatalf("close = %v, want a refusal naming a detached HEAD", err)
 	}
 }
 

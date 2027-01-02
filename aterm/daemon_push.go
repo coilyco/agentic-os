@@ -42,6 +42,8 @@ type pushPayload struct {
 	Tag      string `json:"tag"`
 	// Page is the Treehouse page a tap opens, in place of the seat.
 	Page string `json:"page,omitempty"`
+	// Note is the notify id, so a tap opens its own row in the notification log.
+	Note string `json:"note,omitempty"`
 }
 
 // pushStore keeps subscriptions across a restart, since a browser subscribes
@@ -196,6 +198,8 @@ type waitEvent struct {
 	Question string
 	// Title, Body and Page are set for a notify alone.
 	Title, Body, Page string
+	// Note is a notify's id, which the broker reads only when it lists notify-note.
+	Note string
 }
 
 type watchedSeat struct {
@@ -286,7 +290,7 @@ func (u *localUsers) watchWaiting(done <-chan struct{}, every time.Duration) {
 			return
 		case now := <-ticker.C:
 			for _, event := range u.push.tracker.observe(u.host.views(), now) {
-				if !u.mayPing(event.Role) {
+				if !u.mayPing(event.Role) || event.Kind == "done" {
 					continue
 				}
 				u.pushWaiting(waitPayload(event, ""))
@@ -317,11 +321,15 @@ func askerName(ask choiceAsk) string {
 
 // pushWaiting sends to every subscription without blocking, page open or not,
 // since a sleeping phone's socket looks live. docs/aterm-daemon.md
-func (u *localUsers) pushWaiting(payload pushPayload) {
+func (u *localUsers) pushWaiting(payload pushPayload) pushLeg {
 	if !u.push.enabled() {
-		return
+		return pushLeg{State: pushDisabled}
 	}
-	u.pushFanOut(payload, nil)
+	settled := make(chan pushCount, 1)
+	if !u.pushFanOut(payload, func(accepted, tried int) { settled <- pushCount{Accepted: accepted, Tried: tried} }) {
+		return pushLeg{State: pushNoSubscriptions}
+	}
+	return pushLeg{State: pushSending, Settled: settled}
 }
 
 // pushFanOut sends to every subscription in the background and hands done the count
@@ -396,7 +404,7 @@ func (u *localUsers) notifyEnrollment(e enrollEvent) {
 	payload := pushPayload{
 		Kind:  "enroll",
 		Title: host + ": " + event,
-		Body:  fmt.Sprintf("%s on %s at %s. If it was not you, run `treehouse passkey revoke` there.", event, host, at.Format("15:04:05Z")),
+		Body:  fmt.Sprintf("%s on %s at %s. If it was not you, run `treectl passkey revoke` there.", event, host, at.Format("15:04:05Z")),
 		// A tag of its own, so a second event never replaces the first in the tray.
 		Tag: fmt.Sprintf("aterm-enroll-%d", at.UnixNano()),
 	}
@@ -408,7 +416,7 @@ func (u *localUsers) notifyEnrollment(e enrollEvent) {
 	}
 }
 
-// newVAPIDCommand is `treehouse vapid`: make the key the daemon signs push with.
+// newVAPIDCommand is `treectl vapid`: make the key the daemon signs push with.
 func newVAPIDCommand() *cli.Command {
 	return &cli.Command{
 		Name:  "vapid",

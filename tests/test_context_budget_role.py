@@ -59,23 +59,15 @@ def component_rows(snapshot: dict[str, object]) -> list[dict[str, object]]:
 def provider_fixture(root: Path) -> Path:
     provider = root / "provider"
     write(
-        provider / ".agents" / "roles.kdl",
-        "roles {\n"
-        "    role sysadmin {\n"
-        "        composed-skill tooling-sysadmin-live-remediation\n"
-        "    }\n"
-        "}\n",
-    )
-    write(
         provider / ".agents" / "skills" / "alpha" / "SKILL.md",
         "---\nname: alpha\ndescription: Alpha capability.\n---\n# Alpha body\n",
     )
     write(
         provider
         / ".agents"
-        / "composed"
+        / "skills"
         / "tooling-sysadmin-live-remediation"
-        / "COMPOSED.md",
+        / "SKILL.md",
         "---\n"
         "name: tooling-sysadmin-live-remediation\n"
         "description: Bounded remediation.\n"
@@ -251,7 +243,7 @@ def test_agents_inventory_measures_harness_neutral_repo_cascade(
     monkeypatch.setattr(
         context,
         "repository_identity",
-        lambda _repo: "coilyco-flight-deck/agentic-os",
+        lambda _repo: "coilyco/agentic-os",
     )
 
     snapshot = context.build_snapshot(
@@ -271,8 +263,8 @@ def test_agents_inventory_measures_harness_neutral_repo_cascade(
         "repo-cascade",
     ]
     assert [item["source"] for item in components] == [
-        "coilyco-flight-deck/agentic-os:AGENTS.md",
-        "coilyco-flight-deck/agentic-os:nested/AGENTS.md",
+        "coilyco/agentic-os:AGENTS.md",
+        "coilyco/agentic-os:nested/AGENTS.md",
     ]
 
 
@@ -349,7 +341,7 @@ def test_build_snapshot_separates_eager_and_lazy_components(tmp_path: Path) -> N
     assert alpha["lazy"] > 0
     assert alpha["body"] + alpha["resource"] == alpha["lazy"]
     assert alpha["resources"] == 1
-    assert skills["aos/tooling-sysadmin-live-remediation"]["class"] == "role-composed"
+    assert skills["aos/tooling-sysadmin-live-remediation"]["class"] == "ordinary"
     assert skills["roster:core/role-sysadmin"]["class"] == "role"
     assert all(
         skills[skill_id]["class"] == "personality"
@@ -383,9 +375,9 @@ def test_build_snapshot_attributes_additional_provider_skills(
     write(
         private_provider
         / ".agents"
-        / "composed"
+        / "skills"
         / "private-role-method"
-        / "COMPOSED.md",
+        / "SKILL.md",
         "---\n"
         "name: private-role-method\n"
         "description: Private role method.\n"
@@ -433,10 +425,7 @@ def test_build_snapshot_attributes_additional_provider_skills(
     assert snapshot["bundle"]["sources"] == ["roster:core", "aos", "aosk"]
     assert list(snapshot["providers"]) == ["aos", "aosk"]
     assert snapshot["skills"]["aosk/private-routing"]["class"] == "ordinary"
-    assert (
-        snapshot["skills"]["aosk/private-role-method"]["class"]
-        == "role-composed"
-    )
+    assert snapshot["skills"]["aosk/private-role-method"]["class"] == "ordinary"
 
 
 def test_snapshot_rejects_wrong_bundle_role(tmp_path: Path) -> None:
@@ -728,7 +717,7 @@ def test_operating_base_does_not_double_count_the_active_repository(
     monkeypatch.setattr(
         context,
         "repository_identity",
-        lambda _repo: "coilyco-flight-deck/agentic-os",
+        lambda _repo: "coilyco/agentic-os",
     )
 
     snapshot = context.build_snapshot(

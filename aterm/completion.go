@@ -26,11 +26,7 @@ func completeInvocation(ctx context.Context, deps commandDeps, cmd *cli.Command)
 	}
 	// Completion runs on a keystroke, so every failure here is silence. A shell
 	// that prints an error mid-word is worse than one offering nothing.
-	agentCompose, err := requireBinary(deps.lookPath, cmd.String("agent-compose-bin"))
-	if err != nil {
-		return
-	}
-	roster, err := loadRoster(ctx, deps, agentCompose)
+	roster, err := loadRoster(deps)
 	if err != nil {
 		return
 	}
@@ -89,7 +85,7 @@ func seatDetail(seat rosterSeat) string {
 var sessionCompletionTimeout = 750 * time.Millisecond
 
 // completeSessionName offers the live sessions the daemon holds, the list
-// `treehouse agents` prints, for the commands whose first argument names one.
+// `treectl agents` prints, for the commands whose first argument names one.
 func completeSessionName(ctx context.Context, cmd *cli.Command) {
 	args := cmd.Args().Slice()
 	if len(args) > 0 && strings.HasPrefix(args[len(args)-1], "-") {

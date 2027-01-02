@@ -25,8 +25,7 @@ Windows.
 - `aos-cli/` - the Go composition root for standalone agent launches.
 - `karabiner/` - Karabiner-Elements complex modification assets (`brew install --cask karabiner-elements`), symlinked into the local Karabiner config tree.
 - `scripts/` - portable utilities (gpg-ssm wrapper, session-name hooks, aws-config lint).
-- `.agents/skills/` - ordinary `SKILL.md` sources that every composed role can discover.
-- `.agents/composed/` - role-scoped `COMPOSED.md` sources that agent-compose promotes only for allowlisted roles.
+- `.agents/skills/` - `SKILL.md` sources that every seat can discover.
 - `.umbra/guardfiles/` - recursive umbra project for AOSguard policy and
   reproducible build locks.
 - `agentic_os/` - the `aos-precommit` package, generators, shared config/data, and hygiene guardrails behind the independently released hook suite.
@@ -40,7 +39,7 @@ and consumed by every repo in the fleet through
 [`.pre-commit-config.yaml`](.pre-commit-config.yaml) rather than forked. It
 validates repository layout and documentation shape (`documentation-layout`), the README, AGENTS, and FEATURES trifecta plus its
 cross-links (`catalog-trifecta`, `dead-cross-links`, `source-doc-refs`), skill
-and composed-skill conventions (`check-skills`, `check-composed-skills`),
+and skill conventions (`check-skills`),
 comment density (`code-comments`), and an offline secret scan.
 
 Size caps come from a declared band. A repo picks `small` or `large` and there
@@ -133,9 +132,8 @@ acompose frontend codex
 ```
 
 The shared shell places that launch in a leased native workspace, then Agent
-Compose supplies only the selected role, its full personality meld, and its
-role-composed capability slice. Claude, Codex, Goose, and OpenCode share this
-grammar.
+Compose supplies only the selected role and its full personality meld.
+Claude, Codex, Goose, and OpenCode share this grammar.
 
 ## Credits
 

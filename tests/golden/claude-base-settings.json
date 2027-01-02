@@ -10,9 +10,7 @@
     "cc-plugin-easel@builtin": false
   },
   "permissions": {
-    "deny": [
-      "Edit(**/.claude/projects/**/memory/**)"
-    ],
+    "deny": [],
     "allow": [
       "Bash(ssh coilysiren@ser8:*)",
       "Bash(ssh firem@kai-tower-3026:*)",
@@ -61,6 +59,15 @@
           {
             "type": "command",
             "command": "<scripts>/seat_key_guard.py"
+          }
+        ]
+      },
+      {
+        "matcher": "SendUserFile",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "<scripts>/seat_native_tool_guard.py"
           }
         ]
       }

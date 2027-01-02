@@ -8,6 +8,19 @@ export interface PageEntry {
   bytes: number;
   created: string;
   updated: string;
+  /** Who last published the page, absent on an older one (COI-6390). */
+  seat?: string;
+  daemon?: string;
+  /** Reading text at publish, and the host guess that script writes it (COI-6407). */
+  text_chars?: number;
+  script_written?: boolean;
+}
+
+/** A page's reading text, empty with no words, and `truncated` when more was left out. */
+export interface PageText {
+  page: string;
+  text: string;
+  truncated: boolean;
 }
 
 export interface PageView {
@@ -37,6 +50,23 @@ export interface PublicLink {
   bytes: number;
   digest: string;
   findings?: PageFinding[];
+}
+
+/** A seat's request for a public link (treehouse.pages.share.v1). */
+export interface ShareRequest {
+  id: string;
+  page: string;
+  title: string;
+  digest: string;
+  /** How long the link lives once approved: 7d, another number of days, or never. */
+  expires: string;
+  paths: string[];
+  files: number;
+  bytes: number;
+  state: "pending" | "approved" | "denied" | "withdrawn" | "superseded" | "lapsed" | "revoked" | "expired";
+  created: number;
+  decided: number | null;
+  findings: PageFinding[];
 }
 
 /** A treehouse.error.v1 reply, or a network failure with status 0. */
@@ -104,6 +134,11 @@ export class PagesClient {
     return view;
   }
 
+  /** The words in the page's index.html, for reading aloud (treehouse.pages.text.v1). */
+  async text(page: string): Promise<PageText> {
+    return this.#request<PageText>("GET", `/v1/pages/${encodeURIComponent(page)}/text`);
+  }
+
   /** The page's live public links. A 403 `forbidden` means they are off here. */
   async publicLinks(page: string): Promise<PublicLink[]> {
     return (await this.#request<{ links: PublicLink[] }>("GET", this.#public(page), undefined, this.#readToken)).links;
@@ -112,6 +147,21 @@ export class PagesClient {
   /** Copies the page and returns its link. A refusal carries the scan's findings. */
   makePublic(page: string, body: { expires?: string; acknowledge?: boolean } = {}): Promise<PublicLink> {
     return this.#request<PublicLink>("POST", this.#public(page), body, this.#shareToken ?? null);
+  }
+
+  /** The account's pending link requests, newest first. A 403 means links are off. */
+  async shareRequests(): Promise<ShareRequest[]> {
+    return (await this.#request<{ requests: ShareRequest[] }>("GET", "/v1/share-requests?state=pending", undefined, this.#readToken)).requests;
+  }
+
+  /** Approves a request and returns the link. The request fixes the digest and expiry. */
+  approveShare(page: string, request: string, options: { acknowledge?: boolean } = {}): Promise<PublicLink> {
+    return this.#request<PublicLink>("POST", this.#public(page), { request, acknowledge: options.acknowledge }, this.#shareToken ?? null);
+  }
+
+  /** Declines a request. The seat reads that it was refused. */
+  async denyShare(request: string): Promise<void> {
+    await this.#request("POST", `/v1/share-requests/${encodeURIComponent(request)}/deny`, {}, this.#shareToken ?? null);
   }
 
   /** Ends a link. The copy is gone on the next request to it. */

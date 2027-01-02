@@ -58,10 +58,12 @@ function endPage(left: LeftPage): void {
 }
 
 // jsdom's own socket delivers no event, so Node's stands in. It throws an unheard error.
-const NodeSocket = createRequire(`${import.meta.dirname}/bed`)("ws").WebSocket as typeof WebSocket;
+const NodeSocket = createRequire(`${import.meta.dirname}/bed`)("ws").WebSocket as new (url: string, protocols?: string | string[], options?: { origin?: string }) => WebSocket;
 class MockOnlySocket extends NodeSocket {
   constructor(address: string | URL, protocols?: string | string[]) {
-    super(reach(String(address)), protocols);
+    // A real daemon refuses a socket with no Origin, as a browser page always sends one.
+    const url = reach(String(address));
+    super(url, protocols, { origin: new URL(url).origin.replace(/^ws/, "http") });
     this.addEventListener("error", () => {});
     page?.sockets.push(this as unknown as LeftPage["sockets"][number]);
   }
@@ -173,6 +175,9 @@ export function typeInto(field: HTMLTextAreaElement, value: string): void {
   fireEvent.input(field);
 }
 /** Everything the mock heard typed into the seat. */
+/** A Seats page's seat rows, without the Waiting on you card's own (COI-6385). */
+export const seatRows = (root: HTMLElement): HTMLElement[] => within(root).queryAllByRole("listitem").filter((row) => !row.closest("[aria-labelledby='waiting-title']"));
+
 export const sentTo = (bed: Bed, seat: Seat = SEATS.imp) => bed.mock.typed(seat.id).join("");
 
 /** Typing, then waiting for the device to hold the words, as a person's pause would. */
@@ -213,11 +218,14 @@ export async function openCard(): Promise<HTMLElement> {
   return until(() => document.querySelector<HTMLElement>("[data-card='daemon'] section.card, aside.panel section.card"), "the opened card");
 }
 
+// How long a wait lasts unless it says. A bad link lane lengthens it (COI-5890).
+let patience = 5000;
+
 /** Waits real time, so the socket can speak, whatever the clock is doing. */
 export const pause = (ms: number) => new Promise<void>((resolve) => realTimeout(resolve, ms));
 
 /** Waits until `find` returns something, and returns it. */
-export async function until<T>(find: () => T | null | undefined | false, what: string, timeout = 5000): Promise<T> {
+export async function until<T>(find: () => T | null | undefined | false, what: string, timeout = patience): Promise<T> {
   for (let spent = 0; ; spent += 20) {
     const found = find();
     if (found) return found;
@@ -259,12 +267,28 @@ function recordLeftovers(): () => void {
   };
 }
 
+/** Turns opt-in features on as Settings does, then reloads the app (COI-6268). */
+export async function enableFeatures(bed: Pick<Bed, "reload">, ...ids: string[]): Promise<void> {
+  localStorage.setItem("aterm.features.v1", JSON.stringify(Object.fromEntries(ids.map((id) => [id, true]))));
+  await bed.reload();
+}
+
 export async function startBed(options: MockOptions & { device?: Device } = {}): Promise<Bed> {
   const { device = "desktop", ...mockOptions } = options;
   const mock = await startMock(mockOptions);
-  const { host } = new URL(mock.url);
+  return buildBed(mock.url, mock, device);
+}
+
+/** The same app against a daemon already listening at `url`, with no mock (COI-5890). */
+export async function startBedAt(url: string, device: Device = "desktop", waitMs = patience): Promise<Omit<Bed, "mock" | "another">> {
+  patience = waitMs;
+  return buildBed(url, undefined, device);
+}
+
+async function buildBed(url: string, mock: Mock | undefined, device: Device): Promise<Bed> {
+  const { host } = new URL(url);
   allowed.add(host);
-  jsdom.reconfigure({ url: `${mock.url}/` });
+  jsdom.reconfigure({ url: `${url}/` });
   vi.stubEnv("VITE_ATERM_DAEMON_WS", `ws://${host}/`);
   stubBrowser(device);
   // A device of its own: drafts and sent pictures live here, and outlast a reload.
@@ -273,6 +297,8 @@ export async function startBed(options: MockOptions & { device?: Device } = {}):
   sessionStorage.clear();
   // This Mac's seat fold starts open, so other journeys find every seat (COI-5263).
   localStorage.setItem("aterm.seat-folds.v1", JSON.stringify(["local"]));
+  // Seats lists pinned seats until a person asks for all, so journeys ask (COI-6385).
+  localStorage.setItem("aterm.overview-all.v1", "1");
   let leave: (() => Promise<void>) | undefined;
   const others: Mock[] = [];
 
@@ -301,7 +327,7 @@ export async function startBed(options: MockOptions & { device?: Device } = {}):
   const toggle = () => document.querySelector<HTMLElement>("#side-toggle")!;
 
   const bed: Bed = {
-    mock,
+    mock: mock as Mock,
     device,
     async another(more) {
       const second = await startMock({ ...more });
@@ -389,7 +415,8 @@ export async function startBed(options: MockOptions & { device?: Device } = {}):
       await (await import("../lib/draft-words")).mirrorIdle();
       await leave?.();
       leave = undefined;
-      await Promise.all([mock, ...others.splice(0)].map((each) => each.stop()));
+      patience = 5000;
+      await Promise.all([mock, ...others.splice(0)].flatMap((each) => (each ? [each.stop()] : [])));
     },
   };
   return bed;

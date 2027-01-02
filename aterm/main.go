@@ -16,6 +16,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/coilyco/agentic-os/aos-cli/roles"
 	"github.com/urfave/cli/v3"
 )
 
@@ -26,7 +27,7 @@ const (
 	defaultOverlayBin  = "agent-compose"
 	defaultAOSBin      = "aos"
 	defaultTerminalBin = "kitty"
-	defaultATermBin    = "aterm"
+	defaultATermBin    = commandName
 	// An agent session is the window's whole job, so it opens at the size that
 	// job needs. kitty's own default font is 11.0. See docs/aterm.md.
 	defaultStartAs       = "fullscreen"
@@ -50,7 +51,10 @@ type commandDeps struct {
 	// ledger is the resume records a new seat's name must not collide with, nil for none.
 	ledger func() []ledgerEntry
 	// roles is the role list. Nil reads the embedded roles.json.
-	roles func() ([]registryRole, error)
+	roles func() (roles.Document, error)
+	// authorize asks the daemon whether this seat may open a seat of the role (COI-6487).
+	// Nil asks nothing.
+	authorize func(role string) error
 	// notice carries the slow-call line. A nil writer stays silent, which is
 	// what a test wants unless it is asserting on the notice itself.
 	notice io.Writer
@@ -90,10 +94,14 @@ func systemDeps() commandDeps {
 		claim:  claimPoolName,
 		ledger: func() []ledgerEntry { return readLedger(ledgerDir()) },
 		notice: os.Stderr,
+
+		authorize: authorizeLaunch,
 	}
 }
 
 func main() {
+	// First, since several verbs below exit without reaching the parser.
+	noteAlias(os.Args, aliasLogPath(), os.Stderr)
 	if len(os.Args) > 1 && os.Args[1] == sessionCommand {
 		options, err := parseSessionArgs(os.Args[2:])
 		if err != nil {
@@ -116,7 +124,6 @@ func main() {
 	if len(os.Args) > 1 && os.Args[1] == holdCommand {
 		os.Exit(runHoldVerb(os.Args[2:]))
 	}
-	aliasNote(os.Args[0], os.Stderr)
 	if err := newCommand(systemDeps()).Run(context.Background(), os.Args); err != nil {
 		fmt.Fprintln(os.Stderr, "treehouse:", err)
 		os.Exit(exitCodeFor(err))
@@ -141,10 +148,10 @@ func defaultWorkingDirectory() string {
 
 func newCommand(deps commandDeps) *cli.Command {
 	return &cli.Command{
-		Name:      "treehouse",
+		Name:      commandName,
 		Usage:     "launch one composed agent session in its own branded window",
 		ArgsUsage: "[role] [seat] [-- harness arguments...]",
-		Description: "With no role, treehouse asks. It validates the role and seat against the\n" +
+		Description: "With no role, treectl asks. It validates the role and seat against the\n" +
 			"live Agent Compose roster before opening anything, and the window it\n" +
 			"opens runs the same native session `acompose` runs in place.",
 		Version:               version,
@@ -192,7 +199,11 @@ func newCommand(deps commandDeps) *cli.Command {
 			},
 			&cli.BoolFlag{
 				Name:  "headless",
-				Usage: "run the session in the treehouse daemon with no window, to type into from a client or `treehouse attach`. Defaults to ATERM_HEADLESS, from the environment or daemon.env",
+				Usage: "run the session in the treehouse daemon with no window, to type into from a client or `treectl attach`. Defaults to ATERM_HEADLESS, from the environment or daemon.env",
+			},
+			&cli.StringFlag{
+				Name:  "effort",
+				Usage: "open the seat at this effort level (" + strings.Join(effortLevels, ", ") + ") for this session only, over the role's own. claude only",
 			},
 			&cli.StringFlag{
 				Name:  "identity",
@@ -260,6 +271,7 @@ func newCommand(deps commandDeps) *cli.Command {
 			newReplyCommand(),
 			newTranscriptCommand(),
 			newClearCommand(),
+			newEffortCommand(),
 			newDropCommand(),
 			newDraftCommand(),
 			newQueueCommand(),
@@ -300,7 +312,7 @@ func runLaunch(ctx context.Context, deps commandDeps, cmd *cli.Command) error {
 	if err != nil {
 		return fmt.Errorf("agent-compose binary: %w", err)
 	}
-	roster, err := loadRoster(ctx, deps, agentCompose)
+	roster, err := loadRoster(deps)
 	if err != nil {
 		return err
 	}
@@ -337,6 +349,11 @@ func runLaunch(ctx context.Context, deps commandDeps, cmd *cli.Command) error {
 	)
 	if err != nil {
 		return err
+	}
+	if level := strings.TrimSpace(cmd.String("effort")); level != "" {
+		if extra, err = withLaunchEffort(seat, level, extra); err != nil {
+			return withExit(exitUsage, err)
+		}
 	}
 	if !cmd.Bool("dry-run") {
 		if err := seatRoomOnDaemon(role); err != nil {
@@ -487,7 +504,7 @@ func resolveInvocation(
 	if role == "" {
 		if !deps.tty() {
 			return "", "", nil, withExit(exitUsage, fmt.Errorf(
-				"a role is required when treehouse is not attached to a terminal. `treehouse --list` names them",
+				"a role is required when treehouse is not attached to a terminal. `treectl --list` names them",
 			))
 		}
 		picked, pickedSeat, err := deps.pick(document)
@@ -506,6 +523,11 @@ func resolveInvocation(
 	native := selected.nativeSeats()
 	if len(native) == 0 {
 		return "", "", nil, withExit(exitOffRoster, fmt.Errorf("role %s has no launchable native seat", role))
+	}
+	if deps.authorize != nil {
+		if err := deps.authorize(role); err != nil {
+			return "", "", nil, err
+		}
 	}
 	if seat == "" {
 		picked, err := defaultSeat(ctx, deps, aosBin, selected)
@@ -537,7 +559,7 @@ func defaultSeat(ctx context.Context, deps commandDeps, aosBin string, role rost
 			return "", err
 		}
 	}
-	// An aos too old for the verb still launches, on the catalogue's own order
+	// An aos too old for the verb still launches, on roles.json's own order
 	// whose first native entry is the frontier seat.
 	return role.nativeSeats()[0].Harness, nil
 }

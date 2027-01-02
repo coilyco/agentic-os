@@ -17,7 +17,7 @@ import (
 func newMCPCommand() *cli.Command {
 	return &cli.Command{
 		Name:  "mcp",
-		Usage: "serve list_agents, send_message, read_messages, session_status, clear_session, close_session, stash_draft, stage_command, ask_choice, send_user_question and withdraw_question over MCP stdio",
+		Usage: "serve list_agents, send_message, read_messages, session_status, clear_session, set_effort, close_session, stash_draft, stage_command, ask_secret, ask_choice, send_user_question and withdraw_question over MCP stdio",
 		Action: func(ctx context.Context, cmd *cli.Command) error {
 			return serveMCP(ctx, os.Stdin, cmd.Root().Writer)
 		},
@@ -33,17 +33,21 @@ type mcpBackend struct {
 	send         func(target, body string, opts sendOptions) (peerMessage, error)
 	status       func(target string, lines int) (sessionStatus, error)
 	clear        func(target string, force bool) (string, string, error)
+	effort       func(target, level string) (string, string, error)
 	stashDraft   func(target string) (string, string, error)
 	close        func(target string, force bool) (string, int, string, error)
 	closeSelf    func(force bool) (string, string, error)
 	stage        func(command, note string) (stageResult, error)
+	askSecret    func(ctx context.Context, path, note string) (secretOutcome, error)
 	// artifactAdd registers a page, and artifact changes or removes one by request.
 	artifactAdd func(address, title, source string, waiting, standing, focus bool) (frame, error)
 	artifact    func(frame) (frame, error)
 	showMedia   func(path, title string, focus bool) (frame, error)
-	focusMedia  func(id string) (frame, error)
+	// showChart draws a chart under the seat's step, and answers its data as a text table.
+	showChart  func(chartSpec) (frame, error)
+	focusMedia func(id string) (frame, error)
 	// publishPage and page reach the Treehouse pages host through the daemon.
-	publishPage func(title, path, html, page string) (frame, error)
+	publishPage func(title, path, html, page string, public *publicAsk, needs pageNeeds) (frame, error)
 	page        func(frame) (frame, error)
 	// hostPage and pageStore reach a durable daemon's own pages and answer stores.
 	hostPage  func(title, source, html, page string, waiting, standing bool) (frame, error)
@@ -56,7 +60,7 @@ type mcpBackend struct {
 	// withdraw takes back the seat's waiting questions, the named one or all.
 	withdraw func(id string) (string, error)
 	inbox    func(all bool) ([]inboxMessage, error)
-	notify   func(title, body, page string) (notifyResult, error)
+	notify   func(args notifyArgs) (notifyResult, error)
 	// note leaves Kai a sticky note, kept until a person dismisses it.
 	note func(text string) (noteResult, error)
 }
@@ -73,13 +77,16 @@ var liveBackend = mcpBackend{
 	send:        sendMessage,
 	status:      sessionStatusOf,
 	clear:       clearTarget,
+	effort:      effortTarget,
 	stashDraft:  stashDraftTarget,
 	close:       closeSession,
 	closeSelf:   closeSelf,
 	stage:       stageCommand,
+	askSecret:   askSecret,
 	artifactAdd: addArtifact,
 	artifact:    artifactCall,
 	showMedia:   showMedia,
+	showChart:   chartRequest,
 	focusMedia:  focusMedia,
 	publishPage: publishPage,
 	page:        pageCall,
@@ -109,6 +116,7 @@ type sendMessageInput struct {
 	Idle    bool   `json:"notify_when_idle,omitempty" jsonschema:"type one line into your session when the recipient next goes idle after the message lands"`
 	New     bool   `json:"new,omitempty" jsonschema:"open a new instance of the role even when one is live, deliver into it, and return its session name. to must be a role slug"`
 	Seat    string `json:"seat,omitempty" jsonschema:"the harness launch or new opens, such as claude or goose, the role's own when absent"`
+	Effort  string `json:"effort,omitempty" jsonschema:"with launch or new, the effort level the seat opens at for its session only: low, medium, high, xhigh or max. claude only, and the role's own when absent"`
 	Urgent  bool   `json:"urgent,omitempty" jsonschema:"alert the operator if the recipient is waiting at a permission or question card, instead of only queueing"`
 	// A string, since a seat writes 16:31Z or 15m, not only a full time.
 	Deadline string `json:"deadline,omitempty" jsonschema:"when the message stops being useful: 15m, 16:31Z, or a full time. It alerts as urgent does"`
@@ -128,6 +136,11 @@ type sessionStatusInput struct {
 type clearSessionInput struct {
 	To    string `json:"to" jsonschema:"session name from list_agents, or role, identity, or harness"`
 	Force bool   `json:"force,omitempty" jsonschema:"clear even a busy session, or one holding undelivered messages. The operator's draft and their typing still hold it"`
+}
+
+type setEffortInput struct {
+	To    string `json:"to" jsonschema:"self for your own seat, or a session name from list_agents, or a role or identity. Only the director role may name another seat"`
+	Level string `json:"level" jsonschema:"low, medium, high, xhigh or max"`
 }
 
 type stashDraftInput struct {
@@ -154,9 +167,15 @@ type sendNoteInput struct {
 }
 
 type notifyKaiInput struct {
-	Title string `json:"title" jsonschema:"what happened, one line, at most 60 characters"`
-	Body  string `json:"body" jsonschema:"what Kai needs to decide or know, at most 140 characters"`
-	Page  string `json:"page,omitempty" jsonschema:"a published page id, when the tap should open that page instead of your seat"`
+	Title    string `json:"title" jsonschema:"what happened, one line, at most 60 characters"`
+	Body     string `json:"body" jsonschema:"what Kai needs to decide or know, at most 140 characters"`
+	Page     string `json:"page,omitempty" jsonschema:"a published page id, when the tap should open that page instead of your seat"`
+	NeedsYou bool   `json:"needs_you,omitempty" jsonschema:"true when this asks something of Kai (a question, a page waiting on her, a gate), which lists it under Needs you and pushes it. False is FYI"`
+	Asked    bool   `json:"asked,omitempty" jsonschema:"true for a result Kai requested (an answer to her question, a number she asked for), which pushes it. Set it when she asked for this ping and needs_you does not fit"`
+	// A string, since a seat writes the time out and the client parses it.
+	Deadline string `json:"deadline,omitempty" jsonschema:"RFC 3339 time the ask must be answered by, such as 2026-12-31T17:00:00Z. Only with needs_you"`
+	Link     string `json:"link,omitempty" jsonschema:"an https URL of the record the ping is about, which her Open link follows"`
+	Quiet    bool   `json:"quiet,omitempty" jsonschema:"optional, since a ping with neither needs_you nor asked is already quiet. Not with needs_you or asked"`
 }
 
 type showMediaInput struct {
@@ -170,10 +189,13 @@ type focusMediaInput struct {
 }
 
 type publishPageInput struct {
-	Title string `json:"title" jsonschema:"the name shown in the page list, one line"`
-	HTML  string `json:"html,omitempty" jsonschema:"the whole page as one self-contained HTML document, at most 2 MiB, needing no file. Give html or path, not both"`
-	Path  string `json:"path,omitempty" jsonschema:"instead of html: an .html file, or a directory holding index.html and its assets, under your working directory or scratchpad, at most 8 MiB and 64 files"`
-	Page  string `json:"page,omitempty" jsonschema:"the id of a page you published before, to replace it and keep its id"`
+	Title    string     `json:"title" jsonschema:"the name shown in the page list, one line"`
+	HTML     string     `json:"html,omitempty" jsonschema:"the whole page as one self-contained HTML document, at most 2 MiB, needing no file. Give html or path, not both"`
+	Path     string     `json:"path,omitempty" jsonschema:"instead of html: an .html file, or a directory holding index.html and its assets, under your working directory or scratchpad, at most 8 MiB and 64 files"`
+	Page     string     `json:"page,omitempty" jsonschema:"the id of a page you published before, to replace it and keep its id"`
+	Public   *publicAsk `json:"public,omitempty" jsonschema:"also ask the owner for a public link, {expires: 7d, another number of days, or never}. The page stays private and the publish succeeds, and the link exists only if the owner approves on a card"`
+	NeedsYou bool       `json:"needs_you,omitempty" jsonschema:"true when the page asks something of Kai, which pushes it to her phone and lists it under Needs you. A new page is otherwise kept quietly on her Notifications page"`
+	Deadline string     `json:"deadline,omitempty" jsonschema:"RFC 3339 time the ask must be answered by. Only with needs_you"`
 }
 
 type hostPageInput struct {
@@ -227,6 +249,11 @@ type artifactRefInput struct {
 type artifactWaitingInput struct {
 	artifactRefInput
 	Waiting bool `json:"waiting" jsonschema:"true while the page waits on the owner, false once it does not"`
+}
+
+type askSecretInput struct {
+	SSMPath string `json:"ssm_path" jsonschema:"where the secret is stored, under the prefix the daemon allows"`
+	Note    string `json:"note,omitempty" jsonschema:"one line shown on the form saying what the secret is for"`
 }
 
 type stageCommandInput struct {
@@ -312,12 +339,21 @@ func newMCPServer(backend mcpBackend) *mcp.Server {
 		Name: "notify_kai",
 		Description: "Ping Kai on her Treehouse client: a chime and a desktop notification, and a push on her phone " +
 			"when the app is closed. Only a coordinator seat may call it, and any other is refused. Use it " +
-			"for a real decision or a result that needs her, never for routine status, progress, or a step " +
-			"that finished. One per ten seconds per seat. Tapping it opens your seat, or the page `page` names, " +
-			"which is how another seat's page reaches the owner. Your own new page pings by itself. Give a `title` of at " +
-			"most 60 characters and a `body` of at most 140. Returns the notify id and how many clients were offered it.",
+			"for a real decision or a result that needs her, or the answer to a question of hers that fits a " +
+			"title and body (a URL, a path, a short fact), never for routine status, progress, or a step " +
+			"that finished. A ping pushes to her phone and watch only when you set `needs_you` (something only she can do) " +
+			"or `asked` (a result she requested), and every other ping is kept quietly on her Notifications page. One per ten seconds per seat. Tapping it opens your seat, or the page `page` names, " +
+			"which is how another seat's page reaches the owner. Set `needs_you` when it " +
+			"asks something of her, with a `deadline` if one exists, and `link` to the record it is about. Send an overview only when it names each item that needs her. Every ping is kept 7 days " +
+			"on her Notifications page. Give a `title` of at " +
+			"most 60 characters and a `body` of at most 140, both with content. Returns the notify id and three legs. " +
+			"`offered` is the attached clients that were sent it, and says nothing of display. `broker` is sent " +
+			"(handed to the broker link, which sends no receipt), no_link, unsupported, or off. `push` is the daemon's " +
+			"Web Push: disabled, no_subscriptions, pending, or settled with how many subscriptions it tried and the " +
+			"push services accepted. Report only what those say, never that Kai saw it.",
 	}, func(_ context.Context, _ *mcp.CallToolRequest, input notifyKaiInput) (*mcp.CallToolResult, any, error) {
-		result, err := backend.notify(input.Title, input.Body, input.Page)
+		result, err := backend.notify(notifyArgs{Title: input.Title, Body: input.Body, Page: input.Page,
+			Link: input.Link, Deadline: input.Deadline, NeedsYou: input.NeedsYou, Quiet: input.Quiet})
 		if err != nil {
 			return textResult(err.Error(), true)
 		}
@@ -382,7 +418,8 @@ func newMCPServer(backend mcpBackend) *mcp.Server {
 		}
 		state, err := backend.send(input.To, input.Message, sendOptions{Urgent: input.Urgent, Deadline: deadline, Ack: ack,
 			Launch: input.Launch, Fresh: input.New,
-			NotifyIdle: input.Idle, Wait: time.Duration(input.Wait) * time.Second, Seat: input.Seat})
+			NotifyIdle: input.Idle, Wait: time.Duration(input.Wait) * time.Second, Seat: input.Seat,
+			Effort: strings.TrimSpace(input.Effort)})
 		if err != nil {
 			return nil, nil, err
 		}
@@ -391,8 +428,8 @@ func newMCPServer(backend mcpBackend) *mcp.Server {
 
 	mcp.AddTool(server, &mcp.Tool{
 		Name: "read_messages",
-		Description: "Read the messages other sessions sent you with send_message or `treehouse send`, and the " +
-			"delivery receipts from `treehouse daemon` for yours. Each carries its id, `from` (`<role> <identity>`, " +
+		Description: "Read the messages other sessions sent you with send_message or `treectl send`, and the " +
+			"delivery receipts from `aterm daemon` for yours. Each carries its id, `from` (`<role> <identity>`, " +
 			"stamped by the daemon), `text` (the stamped line, typed into your session too unless it is a receipt), " +
 			"and when it was received. Returns the unread ones, oldest first, and " +
 			"marks them read, so a second call returns only what arrived since. `all` also returns the ones " +
@@ -433,6 +470,23 @@ func newMCPServer(backend mcpBackend) *mcp.Server {
 			return nil, nil, err
 		}
 		return textResult(fmt.Sprintf("typed %s into %s", command, name), false)
+	})
+
+	mcp.AddTool(server, &mcp.Tool{
+		Name: "set_effort",
+		Description: "Set a live claude seat's effort level for its current session only. `to` is self for your own seat, " +
+			"which any seat may do, or another seat that only the director role may name. The daemon drives claude's own " +
+			"/effort slider and its session-only key as input, never as a stamped message, so the level stays out of the " +
+			"user settings, and every other seat and the role's next launch keep their own. It reads claude's answer back and " +
+			"errors when the level did not take. It refuses a seat on a prompt, one holding the operator's draft, and any " +
+			"harness but claude. list_agents then shows the level as harness.effort. send_message with launch or new and " +
+			"effort opens a seat at a level instead.",
+	}, func(_ context.Context, _ *mcp.CallToolRequest, input setEffortInput) (*mcp.CallToolResult, any, error) {
+		name, level, err := backend.effort(input.To, input.Level)
+		if err != nil {
+			return nil, nil, err
+		}
+		return textResult(fmt.Sprintf("set %s to %s for this session only", name, level), false)
 	})
 
 	mcp.AddTool(server, &mcp.Tool{
@@ -501,6 +555,20 @@ func newMCPServer(backend mcpBackend) *mcp.Server {
 	})
 
 	mcp.AddTool(server, &mcp.Tool{
+		Name: "ask_secret",
+		Description: "Ask Kai for a secret on a form, which the daemon writes to SSM at `ssm_path` without it " +
+			"ever entering your session, the terminal or a transcript. The path must sit under the prefix the daemon " +
+			"allows and not exist yet. Blocks until it is stored, cancelled or timed out, and returns that state and the " +
+			"path, never the value. Read it back from SSM by that path where you need it.",
+	}, func(ctx context.Context, _ *mcp.CallToolRequest, input askSecretInput) (*mcp.CallToolResult, any, error) {
+		result, err := backend.askSecret(ctx, input.SSMPath, input.Note)
+		if err != nil {
+			return nil, nil, err
+		}
+		return textResult(describeSecret(result), result.State != "stored")
+	})
+
+	mcp.AddTool(server, &mcp.Tool{
 		Name: "add_artifact",
 		Description: "The secondary path, for a page that lives on claude.ai: host_page is the first. Show a claude.ai " +
 			"artifact's source in the owner's Treehouse client, labeled with your session, so they can read it there. claude.ai refuses to be framed, so the client shows your own source file and links out to " +
@@ -529,6 +597,23 @@ func newMCPServer(backend mcpBackend) *mcp.Server {
 			return nil, nil, err
 		}
 		return textResult(describeShown(reply), false)
+	})
+
+	mcp.AddTool(server, &mcp.Tool{
+		Name: "show_chart",
+		Description: "Show a chart inline in Kai's Treehouse transcript, under this step, from data you send and never " +
+			"markup. Kind bar (columns, grouped for up to 4 series), line (up to 4 series) or stat (1 to 6 headline " +
+			"numbers). A bar or line takes series of {name, points: [{x, y}]}, at most 200 points a series and 800 in all, " +
+			"with a title, a source line, axis labels and a unit. The client draws one fixed renderer, light and dark, " +
+			"with a readout on each mark and a table view. A client that cannot draw it shows the text table this " +
+			"returns, so the data is in the step either way. Use it for numbers a person should see at a glance, " +
+			"not for a page that needs markup.",
+	}, func(_ context.Context, _ *mcp.CallToolRequest, input chartSpec) (*mcp.CallToolResult, any, error) {
+		reply, err := backend.showChart(input)
+		if err != nil {
+			return nil, nil, err
+		}
+		return textResult(reply.Text, false)
 	})
 
 	mcp.AddTool(server, &mcp.Tool{
@@ -586,13 +671,14 @@ func newMCPServer(backend mcpBackend) *mcp.Server {
 			"png, jpg, webp, gif, woff2, txt), under your working directory or scratchpad, at most 8 MiB and 64 files. The page runs sandboxed with no network: it may load " +
 			"its own files and common CDN hosts, and cannot call any API. Pass `page` to replace a page you published " +
 			"and keep its id. A file holding a session token is refused. Returns the page id, and the URL that opens " +
-			"it when this host names a client. Cite the page by that full URL, never a bare pg_ id. A coordinator seat's new page pings the owner by itself.",
+			"it when this host names a client. Cite the page by that full URL, never a bare pg_ id. A coordinator seat's new page lands quietly on the owner's Notifications page, and pushes only with `needs_you`.",
 	}, func(_ context.Context, _ *mcp.CallToolRequest, input publishPageInput) (*mcp.CallToolResult, any, error) {
-		reply, err := backend.publishPage(input.Title, input.Path, input.HTML, input.Page)
+		reply, err := backend.publishPage(input.Title, input.Path, input.HTML, input.Page, input.Public,
+			pageNeeds{NeedsYou: input.NeedsYou, Deadline: input.Deadline})
 		if err != nil {
 			return nil, nil, err
 		}
-		return textResult(publishedLine(*reply.Page), false)
+		return textResult(publishedLine(*reply.Page, reply.Text), false)
 	})
 
 	mcp.AddTool(server, &mcp.Tool{
@@ -626,6 +712,18 @@ func newMCPServer(backend mcpBackend) *mcp.Server {
 				return textResult(pageListLine(*reply.Page), false)
 			})
 	}
+
+	mcp.AddTool(server, &mcp.Tool{
+		Name: "unshare_page",
+		Description: "End a published page's public links and withdraw any request for one still waiting on the owner. " +
+			"The page itself stays, private. Takes the page id publish_page returned.",
+	}, func(_ context.Context, _ *mcp.CallToolRequest, input pageRefInput) (*mcp.CallToolResult, any, error) {
+		reply, err := backend.page(frame{Type: "page_unshare", PageID: input.Page})
+		if err != nil {
+			return nil, nil, err
+		}
+		return textResult(reply.Text, false)
+	})
 
 	mcp.AddTool(server, &mcp.Tool{
 		Name: "remove_page",

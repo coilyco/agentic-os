@@ -49,8 +49,7 @@ stripped first, so a doc narrating a rename backticks the retired name and one
 still **using** it does not. That exemption is why paths keeping a pre-rename
 spelling, such as SSM parameters, pass with no allowlist. Liveness is
 `check-link-liveness`, a report-only CLI rather than a hook, and its scheduled
-job is not built yet. `check-composed-consumers` is a second network CLI, run by
-CI on pull requests: it fails a deleted composed source another repo's `roles.kdl` still selects. Page-shape validation is deferred until the format has
+job is not built yet. Page-shape validation is deferred until the format has
 more than one instance: its only draft is
 a record in the inbox repo.
 
@@ -60,16 +59,16 @@ a record in the inbox repo.
   lower drama for the current shell style.
 - `unresolved-placeholder-guard` - manual stage only. Use it once the repo has
   enough allowlists for examples and quoted snippets.
-- `issue-reference-guard` - manual stage, local-only in agentic-os since COI-4990.
-  It skips fenced code, inline code, quoted command examples, and test
-  fixtures, and it leaves external upstream issue links alone.
+- `issue-reference-guard` - not shipped, local to agentic-os (COI-4990), which runs
+  it at pre-commit (COI-934). It skips fenced code, inline code, quoted command
+  examples, and test fixtures, and it leaves external upstream issue links alone.
 
 Opting one in means adding it at `stages: [manual]` and supplying repo-local
 config under `[tool.agentic-os.<hook>]` in `pyproject.toml`: `enabled = true`
 plus optional `excludes` and `allow_globs` path lists. Both guards scan the files
 pre-commit passes, so `--all-files` covers every tracked path (COI-2460). The issue
-guard is for durable prose breadcrumbs like `See #337 for the draft`. Manual-only
-hooks stay out of the fleet coverage audit until they roll out as active checks.
+guard is for durable prose breadcrumbs like `See #337 for the draft`, and `COI-<n>`, `teable:`
+and hex colour tokens never match. Manual-only hooks stay out of the fleet coverage audit until they roll out as active checks.
 
 ## Encoded leak guard
 

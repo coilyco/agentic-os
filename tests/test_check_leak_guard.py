@@ -75,7 +75,7 @@ def _repo(tmp_path: Path, remote: str = "agentic-os") -> Path:
     _git(tmp_path, "config", "user.email", "t@t")
     _git(tmp_path, "config", "user.name", "t")
     _git(tmp_path, "remote", "add", "origin",
-         f"https://forgejo.coilysiren.me/coilyco-flight-deck/{remote}.git")
+         f"https://forgejo.coilysiren.me/coilyco/{remote}.git")
     return tmp_path
 
 

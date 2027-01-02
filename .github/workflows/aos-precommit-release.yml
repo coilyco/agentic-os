@@ -73,3 +73,10 @@ jobs:
           name: aos-precommit ${{ steps.tag.outputs.new_tag }}
           body: ${{ steps.tag.outputs.changelog }}
           make_latest: "false"
+
+      - name: Alert Sentry on release failure
+        if: ${{ failure() && github.ref == 'refs/heads/release' }}
+        continue-on-error: true
+        env:
+          SENTRY_DSN: ${{ secrets.SENTRY_CI_DSN }}
+        uses: coilyco/.github/actions/alert-sentry@f21386d063a6b7acf8fff11b4b06ad22255e1bda

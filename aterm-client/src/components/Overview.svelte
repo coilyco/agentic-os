@@ -1,6 +1,8 @@
 <script lang="ts">
   import { daemonsOf, machineRows, routeOf, type MachineRow } from "../lib/machine-rows";
-  import { atPrompt, machineKey, otherSeats, withoutHidden } from "../lib/machine-seats";
+  import { atPrompt, machineKey, otherSeats, rolePinned, withoutHidden, type SeatGroup } from "../lib/machine-seats";
+  import { onlyPinned } from "../lib/overview-scope";
+  import { scope, setShowAll } from "../lib/overview-scope.svelte";
   import { hasOtherMachines, machineSections, type MachineSection } from "../lib/machine-pins";
   import { machinePins, toggleMachinePin } from "../lib/machine-pins.svelte";
   import MachineFold from "./MachineFold.svelte";
@@ -17,13 +19,16 @@
   import PagesList from "./PagesList.svelte";
   import SeatSearch from "./SeatSearch.svelte";
   import Widgets from "./Widgets.svelte";
-  import { app, askLineFor, openByPerson, openConfiguration, openSeatOn, openSettings, pinnedNow, seatsOverview, selectedHost, showAllRoles, showLogo } from "../lib/app.svelte";
+  import WaitingOnYou from "./WaitingOnYou.svelte";
+  import RetryLaunch from "./RetryLaunch.svelte";
+  import { app, askLineFor, askTitleFor, openByPerson, openConfiguration, openLinear, openNotifications, openSeatOn, openSettings, openWaiting, pinnedNow, seatsOverview, selectedHost, showAllRoles, showLogo } from "../lib/app.svelte";
   import { ageText, stalledAtStart, stalledText } from "../lib/age";
   import { limitText } from "../lib/usage-limit";
   import { groupOf, type StateKey } from "../lib/overview";
   import type { Session } from "../lib/protocol";
   import { tip } from "../lib/tip";
   import { activityFlag } from "../lib/seat-activity";
+  import { pushSections } from "../lib/pushlog-view.svelte";
   import { seatSummary, type Summary } from "../lib/seat-summary";
   import SeatCard from "./SeatCard.svelte";
   import { orderSessions, roleFor, sessionLabel, splitSessions } from "../lib/sessions";
@@ -41,11 +46,21 @@
   });
   // Shared with keyboard paging, so the two orders never drift.
   const view = $derived(seatsOverview(now));
+  // Only a host whose welcome lists `linear-records` offers the screen, and `arrived` says the welcome came.
+  const needsYou = $derived(pushSections().needs.length);
+  const linearOffered = $derived(app.feedbackHost.arrived && !!app.connection?.linear);
   const needs = $derived(view.needs);
   const split = $derived(view.split);
   // A pinned row still says what its seat wants of Kai.
   const context = $derived(view.context);
-  const groups = $derived(view.groups);
+  // Pinned is the rest state (COI-6385). A waiting seat that is not pinned is in Waiting on you, not here.
+  const groups = $derived(scope.all ? view.groups : onlyPinned(view.groups, pinnedNow));
+  const roles = $derived(app.roles.length ? app.roles : app.knownRoles);
+  // Another machine's pins go unread, so its role's own default is what pins its seats (see pins.md).
+  const showOthers = (list: SeatGroup[]): SeatGroup[] =>
+    scope.all ? list : list.map((group) => ({ ...group, sessions: group.sessions.filter((seat) => rolePinned(seat, roles) || seat.state === "failed") })).filter((group) => group.listing !== "listed" || group.sessions.length > 0);
+  // A failed launch stays listed on pinned, but it is not a pinned seat, so it is not counted as one.
+  const pinnedCount = $derived(view.groups.reduce((sum, group) => sum + group.seats.filter(pinnedNow).length, 0) + others.reduce((sum, group) => sum + group.sessions.filter((seat) => rolePinned(seat, roles)).length, 0));
   // The attached machine's other daemons list under this page's own name for it.
   const here = $derived(machineRows(app.hosts, app.attachedHostId, app.selectedHostId).find((row) => row.ids.includes(app.attachedHostId ?? "")));
   const beside = $derived(here ? others.filter((group) => group.machine === machineKey(here)) : []);
@@ -54,6 +69,7 @@
   const answering = (row: MachineRow): boolean => daemonsOf(row).some((daemon) => [daemon.host, ...daemon.also].some((each) => each.kind === "daemon" && each.status.kind === "online"));
   const sections = $derived(machineSections(machineRows(app.hosts, app.attachedHostId, app.selectedHostId), app.attachedHostId, machinePins.list, answering));
   const multi = $derived(hasOtherMachines(sections));
+  // A machine's fold flips the page's own default: while only pinned seats are listed, a machine that has some is open.
   let unfolded = $state<string[]>([]);
   const flipFold = (key: string): void => {
     unfolded = unfolded.includes(key) ? unfolded.filter((each) => each !== key) : [...unfolded, key];
@@ -103,10 +119,12 @@
 
   /** The summary under the name: what it says it is doing, else its last reply, else its state. */
   function summary(session: Session, key: StateKey): Summary {
+    const title = key === "needs" ? askTitleFor(session.id) : null;
     const asking = key === "needs" ? askLineFor(session.id) : null;
     return seatSummary({
       failure: session.state === "failed" ? (session.failure ?? "It did not start.") : undefined,
-      blocked: key !== "needs" && session.limit ? limitText(session.limit, now) : undefined,
+      // The ask title outranks the seat's own line, so Waiting says what the seat waits for.
+      blocked: title ?? (key !== "needs" && session.limit ? limitText(session.limit, now) : undefined),
       said: session.activity && { text: session.activity.text, old: activityFlag(session.activity, now, session.stateSince) },
       lastReply: session.lastReply,
       state: asking ?? (key === "working" ? `working ${since(session)}`.trim() : status(session, key)),
@@ -124,8 +142,10 @@
 </script>
 
 {#snippet attached()}
-  {#if groups.length === 0 && split.hidden.length === 0}
+  {#if groups.length === 0 && split.hidden.length === 0 && view.groups.length === 0}
     <EmptyCanopy line="No one is up in the tree yet." detail={`Nothing is running on ${host?.label ?? "this host"}. Start a seat from the roles in the list.`} />
+  {:else if groups.length === 0 && !scope.all && view.groups.length > 0}
+    <p class="note" role="status">No pinned seat is up on {host?.label ?? "this host"}. <button type="button" class="button entry" onclick={() => setShowAll(true)}>Show all seats</button></p>
   {/if}
 
   <!-- A phone has no sidebar list beside this, so a Close's answer is said here. -->
@@ -139,18 +159,19 @@
           {@const role = roleFor(session, app.roles)}
           {@const key = group.key === "pinned" ? groupOf(session, context) : group.key}
           <li class="row" data-group={key} data-seat={session.id} style:--accent={role.color}>
-            <button type="button" class="open" aria-label={name(session, key, group.title)} use:tip={about(session, key)} onclick={() => openByPerson(session.id)}>
-              <SeatCard name={session.identity} summary={summary(session, key)} waiting={key === "needs"}>
+            <button type="button" class="open" aria-label={name(session, key, group.title)} use:tip={about(session, key)} onclick={() => (key === "needs" ? openWaiting(session.id) : openByPerson(session.id))}>
+              <SeatCard name={session.identity} machine={multi ? (machine?.label ?? host?.label ?? "") : ""} summary={summary(session, key)} waiting={key === "needs"}>
                 {#snippet creature()}<Creature role={role.slug} color={role.color} size={36} />{/snippet}
               </SeatCard>
             </button>
             {#if key === "done"}<CloseSeat {session} needsKai={needs.has(session.id)} where="row" />{/if}
+            {#if session.state === "failed"}<div class="retry-line"><RetryLaunch {session} /></div>{/if}
           </li>
         {/each}
       </ul>
     </section>
   {/each}
-  {#if split.hidden.length}
+  {#if scope.all && split.hidden.length}
     <p class="hidden-note" role="status">{split.hidden.length} {split.hidden.length === 1 ? "seat is" : "seats are"} hidden. <button type="button" class="button primary entry" onclick={showAllRoles}>Show them</button></p>
   {/if}
 {/snippet}
@@ -166,6 +187,8 @@
     </div>
     <!-- One row, and the row wraps whole under the title when 320px has no room beside it. -->
     <div class="entries">
+      {#if linearOffered}<button type="button" class="button entry" onclick={openLinear}>Linear</button>{/if}
+      <button type="button" class="button entry" onclick={() => openNotifications()}>Notifications{#if needsYou}<span class="count" aria-label={`, ${needsYou} need you`}> {needsYou}</span>{/if}</button>
       <button type="button" class="button entry" onclick={openConfiguration}>Roles</button>
       <button type="button" class="button entry" onclick={openSettings}>Settings</button>
     </div>
@@ -173,6 +196,14 @@
   </header>
 
   {#if app.notice}<p class="note" role="status">{app.notice}</p>{/if}
+
+  <WaitingOnYou {now} />
+
+  <!-- Pinned is the rest state. All is one tap away and stays chosen on this device (COI-6385). -->
+  <div class="scope" role="group" aria-label="Seats to list">
+    <button type="button" class="button" aria-pressed={!scope.all} onclick={() => setShowAll(false)}>Pinned <span class="n">{pinnedCount}</span></button>
+    <button type="button" class="button" aria-pressed={scope.all} onclick={() => setShowAll(true)}>All <span class="n">{total}</span></button>
+  </div>
 
   <SeatSearch />
 
@@ -188,17 +219,17 @@
         waiting={section.attached ? needs.size + waitingOn(section.key) : waitingOn(section.key)}
         pinned={section.pinned}
         locked={section.expanded}
-        open={unfolded.includes(section.key)}
+        open={unfolded.includes(section.key) !== (!scope.all && showOthers(seatsOf(section.key)).some((group) => group.sessions.length > 0))}
         ontoggle={() => flipFold(section.key)}
         onpin={() => toggleMachinePin(section.row)}
       >
         {#if section.attached}
           {@render attached()}
-          {#if beside.length}<RemoteSeats groups={beside} under={section.key} onopen={(group, session) => openSeatOn(group.host, session.id)} />{/if}
-        {:else if seatsOf(section.key).length}
-          <RemoteSeats groups={seatsOf(section.key)} under={section.key} onopen={(group, session) => openSeatOn(group.host, session.id)} />
+          {#if showOthers(beside).length}<RemoteSeats groups={showOthers(beside)} under={section.key} onopen={(group, session) => openSeatOn(group.host, session.id)} />{/if}
+        {:else if showOthers(seatsOf(section.key)).length}
+          <RemoteSeats groups={showOthers(seatsOf(section.key))} under={section.key} onopen={(group, session) => openSeatOn(group.host, session.id)} />
         {:else}
-          <p class="note">{answering(section.row) ? "No one is up here." : "This machine is not answering."}</p>
+          <p class="note">{answering(section.row) ? (seatsOf(section.key).length ? "No pinned seat is up here." : "No one is up here.") : "This machine is not answering."}</p>
         {/if}
       </MachineFold>
     {/each}
@@ -207,8 +238,8 @@
   {/if}
   <!-- Signed in, published pages are in "Pages for you" above, so this is only the way in. -->
   {#if app.accounts.status !== "signed-in"}<HostedPagesList compact />{/if}
-  {#if !multi && narrow && others.length}
-    <div><RemoteSeats groups={others} under={here && machineKey(here)} onopen={(group, session) => openSeatOn(group.host, session.id)} /></div>
+  {#if !multi && narrow && showOthers(others).length}
+    <div><RemoteSeats groups={showOthers(others)} under={here && machineKey(here)} onopen={(group, session) => openSeatOn(group.host, session.id)} /></div>
   {/if}
 </section>
 
@@ -227,6 +258,9 @@
   .entries { flex: none; margin-left: auto; display: flex; gap: 8px; }
   .logo:focus-visible, .open:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
   .note { margin: 0; color: var(--text-soft); font-size: 14px; }
+  .scope { display: flex; gap: 8px; }
+  .scope .button[aria-pressed="true"] { border-color: var(--brand); box-shadow: inset 0 0 0 1px var(--brand); }
+  .scope .n { font-weight: 400; color: var(--muted); }
   .hidden-note { margin: 0; font-size: 14px; color: var(--muted); display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
   .group { display: flex; flex-direction: column; gap: 6px; }
   h2 { margin: 0 4px; font-family: var(--font-display); font-size: 13px; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); }
@@ -240,6 +274,8 @@
   .row:has(> :global(.icon-button)) .open :global(.title) { padding-right: 44px; }
   .open { flex: 1; min-width: 0; min-height: 54px; display: flex; padding: 8px 12px; border: none; border-radius: 9px; background: transparent; color: var(--text); text-align: left; font: inherit; }
   /* The same faint tint and thin outline a waiting seat gets in the list, so the two read as one thing. */
+  /* Retry sits under the reason, at the right, so the reason keeps the card's width. */
+  .retry-line { flex: 1 0 100%; display: flex; justify-content: flex-end; padding: 0 8px 8px; }
   .row[data-group="needs"] { background: var(--warn-fill); box-shadow: inset 0 0 0 1px var(--warn); }
   .row[data-group="needs"] :global(.summary[data-tone="quiet"] .words) { color: var(--warn-text); }
   /* On a phone the host and role rows follow straight on, so the list does not end in a hole. */

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -72,7 +73,7 @@ ALLOWED = [
     "aosguard ops aws ssm get-parameter --name /coilysiren/x",
     "systemctl --user start linux-converge-apply.service",
     "linux-converge aos-native",
-    "treehouse send ops 'check ~/.ssh later for a stale key'",
+    "treectl send ops 'check ~/.ssh later for a stale key'",
     "git push origin task-branch",
     "git commit -m 'document ~/.ssh handling'",
     "cat ~/.config/treehouse/checkout-key.pub",
@@ -95,6 +96,11 @@ def test_refuses_a_read_of_a_key_or_the_aws_credentials(command: str) -> None:
 @pytest.mark.parametrize("command", ALLOWED)
 def test_passes_what_names_no_secret_to_read(command: str) -> None:
     assert block(command) == "", command
+
+
+def test_the_hook_script_is_executable() -> None:
+    # Registered as a bare path, so a 0644 file fails open with "permission denied".
+    assert os.access(SCRIPT, os.X_OK)
 
 
 def test_the_reason_names_the_path_it_matched() -> None:

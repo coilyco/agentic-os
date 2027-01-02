@@ -19,8 +19,8 @@ yq|4.53.3|amd64|https://github.com/mikefarah/yq/releases/download/v4.53.3/yq_lin
 yq|4.53.3|arm64|https://github.com/mikefarah/yq/releases/download/v4.53.3/yq_linux_arm64|578648e463a11c1b6db6010cbf41eafed6bee79466fcffa1bb446672cf7945ea|-
 umbra|0.324.0|amd64|https://github.com/coilyco/umbra/releases/download/v0.324.0/umbra-linux-amd64|c2f1d35d20c92a9e9c915ebf15bd2d6b005bfd43bf3526655316f771ec6868a7|-
 umbra|0.324.0|arm64|https://github.com/coilyco/umbra/releases/download/v0.324.0/umbra-linux-arm64|87e255a22d9a755d198503760f0f4228efabdbb5467ada134a847b64c7f7884a|-
-codex|0.146.0|amd64|https://github.com/openai/codex/releases/download/rust-v0.146.0/codex-x86_64-unknown-linux-musl.tar.gz|5ba3b9405543953081f661d0854d266f76e2abbe51d41349355a36de7673776a|codex-x86_64-unknown-linux-musl>codex
-codex|0.146.0|arm64|https://github.com/openai/codex/releases/download/rust-v0.146.0/codex-aarch64-unknown-linux-musl.tar.gz|975bac91562abeedeb8f79636d51a86649b31f34a9de6a3bcb059565b6cf1f87|codex-aarch64-unknown-linux-musl>codex
+codex|0.180.0|amd64|https://github.com/openai/codex/releases/download/rust-v0.180.0/codex-x86_64-unknown-linux-musl.tar.gz|5e71d014a798f154f0bf569f7b3b580b6506ddc3981fadbe8c7947c9bb8ea008|codex-x86_64-unknown-linux-musl>codex
+codex|0.180.0|arm64|https://github.com/openai/codex/releases/download/rust-v0.180.0/codex-aarch64-unknown-linux-musl.tar.gz|4ed8e88d543f90fb5d695303f739f3ec50a515cf1d8cf04f6c24e3d5c9b7409c|codex-aarch64-unknown-linux-musl>codex
 goose|1.63.0|amd64|https://github.com/block/goose/releases/download/v1.63.0/goose-x86_64-unknown-linux-musl.tar.gz|802eb4904901987f5e1729dcc71af9c40be4f4adc42c26d17b8f2551cb7d80f6|goose
 goose|1.63.0|arm64|https://github.com/block/goose/releases/download/v1.63.0/goose-aarch64-unknown-linux-musl.tar.gz|57a07d3ab07b18437fa2f85ad3a92157976564b6492f1e22bafcd494fa33bd77|goose
 PINS

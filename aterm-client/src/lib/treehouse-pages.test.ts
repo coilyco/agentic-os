@@ -9,9 +9,10 @@ const PAGE = VIEW.page as string;
 const NOW = VIEW.expires * 1000 - 15 * 60_000;
 
 vi.mock("./app.svelte", () => ({
-  app: { hosts: [], hostedPages: { open: { page: "pg_abcdefghijklmnopqrst", title: "Pick a launch date", url: "https://pages.example/s/1/sig/pg_abcdefghijklmnopqrst/index.html", expires: 1, load: 1 }, opening: "", openError: "", share: { available: false, links: [], findings: [], expires: "7d" } } },
+  app: { hosts: [], hostedPages: { list: [], open: { page: "pg_abcdefghijklmnopqrst", title: "Pick a launch date", url: "https://pages.example/s/1/sig/pg_abcdefghijklmnopqrst/index.html", expires: 1, load: 1 }, opening: "", openError: "", share: { available: false, links: [], findings: [], expires: "7d" } } },
   closeHostedPage: () => {},
   openHostedPage: () => {},
+  openSeatOn: () => {},
   publishedPageAddress: () => null,
   attachForReply: () => {},
   replyMachineNear: () => false,
@@ -50,6 +51,13 @@ describe("PagesClient", () => {
     const { pages, calls } = client([{ status: 200, body: LIST }]);
     expect(await pages.list()).toEqual(LIST.pages);
     expect(calls).toEqual([{ method: "GET", path: "/v1/pages", auth: "Bearer read-1" }]);
+  });
+
+  it("reads a page's text with a read token", async () => {
+    const TEXT = { page: PAGE, text: "Plan\n\nOne & two", truncated: false };
+    const { pages, calls } = client([{ status: 200, body: TEXT }]);
+    expect(await pages.text(PAGE)).toEqual(TEXT);
+    expect(calls).toEqual([{ method: "GET", path: `/v1/pages/${PAGE}/text`, auth: "Bearer read-1" }]);
   });
 
   it("reuses a view URL while it has more than a minute left", async () => {
@@ -147,6 +155,40 @@ describe("public links", () => {
     const found = [{ rule: "email address", kind: "personal", file: "index.html", line: 12 }];
     const { pages } = sharing([{ status: 409, body: { error: "needs_ack", message: "personal data", findings: found } }], share);
     await expect(pages.makePublic(PAGE)).rejects.toMatchObject({ code: "needs_ack", status: 409, findings: found });
+  });
+});
+
+describe("seat requests for a public link", () => {
+  const share = async (fresh: boolean) => (fresh ? "share-2" : "share-1");
+  const REQUEST = { id: "rq_abcdefghijklmnopqrst", page: PAGE, title: "Pick a launch date", digest: "0".repeat(64), expires: "7d", paths: ["index.html"], files: 1, bytes: 1, state: "pending", created: 1793827200, decided: null, findings: [] };
+
+  it("lists pending ones with a read token and answers them with a share token", async () => {
+    const { pages, calls } = sharing([{ status: 200, body: { requests: [REQUEST] } }, { status: 201, body: LINK }, { status: 200, body: { ...REQUEST, state: "denied" } }], share);
+    expect(await pages.shareRequests()).toEqual([REQUEST]);
+    expect(await pages.approveShare(PAGE, REQUEST.id, { acknowledge: true })).toEqual(LINK);
+    await pages.denyShare(REQUEST.id);
+    expect(calls).toEqual([
+      { method: "GET", path: "/v1/share-requests", auth: "Bearer read-1" },
+      { method: "POST", path: `/v1/pages/${PAGE}/public`, auth: "Bearer share-1" },
+      { method: "POST", path: `/v1/share-requests/${REQUEST.id}/deny`, auth: "Bearer share-1" },
+    ]);
+  });
+
+  it("approves by request id alone, so the digest and expiry the seat scanned are the ones used", async () => {
+    const server = fake([{ status: 201, body: LINK }]);
+    const pages = new PagesClient({ baseUrl: "https://pages-api.example/", fetch: server.fetch, readToken: async () => "read-1", shareToken: share });
+    await pages.approveShare(PAGE, REQUEST.id);
+    const sent = JSON.parse(String(vi.mocked(server.fetch).mock.calls[0]?.[1]?.body));
+    expect(sent).toEqual({ request: REQUEST.id });
+  });
+
+  it("carries a changed page as digest_changed and sends nothing without a share token", async () => {
+    const changed = sharing([{ status: 409, body: { error: "digest_changed", message: "the page changed" } }], share);
+    await expect(changed.pages.approveShare(PAGE, REQUEST.id)).rejects.toMatchObject({ code: "digest_changed", status: 409 });
+    const none = sharing([], undefined);
+    await expect(none.pages.approveShare(PAGE, REQUEST.id)).rejects.toMatchObject({ code: "forbidden" });
+    await expect(none.pages.denyShare(REQUEST.id)).rejects.toMatchObject({ code: "forbidden" });
+    expect(none.calls).toEqual([]);
   });
 });
 

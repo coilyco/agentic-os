@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"sync"
 	"time"
 )
 
@@ -14,6 +15,11 @@ import (
 const pageViewsFeature = "page-views"
 
 const (
+	// meshPageView counts a view on the peer that published the page, and
+	// meshPageViews reads that peer's counts. See references/mesh.md.
+	meshPageView  = "mesh_page_view"
+	meshPageViews = "mesh_page_views"
+
 	// viewDedupe is the window in which a page opened again is the same view.
 	viewDedupe    = time.Minute
 	viewsDirName  = "views"
@@ -132,7 +138,7 @@ func (d *daemon) viewsOf(page string) pageViews {
 }
 
 // tracksPage says whether this daemon counts the page: one it hosts, or one a seat
-// here published. A page published from another host is that host's to count.
+// here published. A view of a page another host published is routed to that host.
 func (d *daemon) tracksPage(page string) bool {
 	d.publishedMu.Lock()
 	_, published := d.published[page]
@@ -168,11 +174,80 @@ func (d *daemon) pageViewed(cl *client, message frame) error {
 		return withExit(exitUsage, errors.New("a page id is pg_ and 20 lowercase base32 characters"))
 	}
 	if !d.tracksPage(message.PageID) {
-		return withReason(reasonNoPage, fmt.Errorf("this daemon counts no views of %q", message.PageID))
+		if len(d.mesh.links()) == 0 {
+			return withReason(reasonNoPage, fmt.Errorf("this daemon counts no views of %q", message.PageID))
+		}
+		// Off the client's read loop, since a peer may take the whole call limit.
+		go func() {
+			defer d.guard("page view")
+			answer, err := d.routeView(message.PageID)
+			if err != nil {
+				_ = cl.c.write(frame{Type: "error", ID: message.ID, PageID: message.PageID, Error: err.Error(), Code: exitCodeFor(err), Reason: reasonFor(err)})
+				return
+			}
+			answer.Type, answer.ID, answer.PageID = "page_viewed", message.ID, message.PageID
+			_ = cl.c.write(answer)
+		}()
+		return nil
 	}
 	views, counted := d.countView(message.PageID, time.Now())
 	info := views.info()
 	return cl.c.write(frame{Type: "page_viewed", ID: message.ID, PageID: message.PageID, Views: &info.Views, LastViewed: info.LastViewed, Counted: &counted})
+}
+
+// routeView has the host that published a page count a view of it. The owner's client
+// is attached here, and the count belongs to the publisher's daemon, which lists it.
+func (d *daemon) routeView(page string) (frame, error) {
+	found := d.findPublisher(page)
+	if found.host == "" {
+		return frame{}, withReason(reasonNoPage, fmt.Errorf("no linked daemon published %q, so no daemon counts its views", page))
+	}
+	link := d.mesh.replyLink(found.host)
+	if link == nil {
+		return frame{}, withReason(reasonNoPage, fmt.Errorf("%s published this page and its link just closed, so the view was not counted", found.host))
+	}
+	answer, err := link.call(frame{Type: meshPageView, PageID: page}, replyAsk)
+	if err != nil {
+		return frame{}, withReason(reasonNoPage, fmt.Errorf("%s published this page and did not count the view: %w", found.host, err))
+	}
+	return frame{Views: answer.Views, LastViewed: answer.LastViewed, Counted: answer.Counted}, nil
+}
+
+// meshCountView counts a view for a client attached to the peer, which checked it was a
+// person's. A view is the owner's act, so it rides a link as the owner's words do.
+func (d *daemon) meshCountView(link *meshLink, message frame) frame {
+	refuse := func(err error) frame {
+		return frame{Error: err.Error(), Code: exitCodeFor(err), Reason: reasonFor(err)}
+	}
+	if !d.mesh.mayRelayOwner(link) {
+		d.logf("refused a view %s relayed over a link it dialed, with one to it open", link.host)
+		return refuse(withExit(exitUsage, errors.New("a view comes over the link this daemon dialed")))
+	}
+	if _, ok := d.publishedOwner(message.PageID); !ok || !pageIDPattern.MatchString(message.PageID) {
+		return refuse(withReason(reasonNoPage, fmt.Errorf("this daemon published no page %q", clip(message.PageID))))
+	}
+	views, counted := d.countView(message.PageID, time.Now())
+	info := views.info()
+	return frame{Views: &info.Views, LastViewed: info.LastViewed, Counted: &counted}
+}
+
+// meshServeViews answers the counts of the pages this daemon published.
+func (d *daemon) meshServeViews(link *meshLink) frame {
+	if !d.mesh.mayRelayOwner(link) {
+		return frame{Error: "the counts come over the link this daemon dialed", Code: exitUsage}
+	}
+	return frame{PageViews: d.publishedViews()}
+}
+
+// publishedViews is the count of every page a seat here published.
+func (d *daemon) publishedViews() map[string]pageViewInfo {
+	counts := map[string]pageViewInfo{}
+	d.publishedMu.Lock()
+	defer d.publishedMu.Unlock()
+	for page := range d.published {
+		counts[page] = d.viewsOf(page).info()
+	}
+	return counts
 }
 
 // pageViewsGet is every page this daemon counts, for the client's list to mark the
@@ -181,12 +256,7 @@ func (d *daemon) pageViewsGet(cl *client, message frame) error {
 	if err := d.viewerRefusal(cl); err != nil {
 		return err
 	}
-	counts := map[string]pageViewInfo{}
-	d.publishedMu.Lock()
-	for page := range d.published {
-		counts[page] = d.viewsOf(page).info()
-	}
-	d.publishedMu.Unlock()
+	counts := d.publishedViews()
 	d.apps.mu.Lock()
 	for id, entry := range d.apps.artifacts {
 		if entry.Origin == originTreehouse {
@@ -194,7 +264,43 @@ func (d *daemon) pageViewsGet(cl *client, message frame) error {
 		}
 	}
 	d.apps.mu.Unlock()
-	return cl.c.write(frame{Type: "page_views", ID: message.ID, PageViews: counts})
+	links := d.mesh.links()
+	if len(links) == 0 {
+		return cl.c.write(frame{Type: "page_views", ID: message.ID, PageViews: counts})
+	}
+	// Off the client's read loop, since a peer may take the whole call limit.
+	go func() {
+		defer d.guard("page views")
+		d.addPeerViews(counts, links)
+		_ = cl.c.write(frame{Type: "page_views", ID: message.ID, PageViews: counts})
+	}()
+	return nil
+}
+
+// addPeerViews adds the counts of pages the linked daemons published. A page this daemon
+// counts keeps its own entry, and a peer that cannot answer leaves its pages out.
+func (d *daemon) addPeerViews(counts map[string]pageViewInfo, links []*meshLink) {
+	answers, failures := make([]frame, len(links)), make([]error, len(links))
+	var group sync.WaitGroup
+	for index, link := range links {
+		group.Add(1)
+		go func() {
+			defer group.Done()
+			answers[index], failures[index] = link.call(frame{Type: meshPageViews}, replyAsk)
+		}()
+	}
+	group.Wait()
+	for index, link := range links {
+		if failures[index] != nil {
+			d.logf("could not read the view counts of %s: %v", link.host, failures[index])
+			continue
+		}
+		for page, info := range answers[index].PageViews {
+			if _, mine := counts[page]; !mine && pageIDPattern.MatchString(page) {
+				counts[page] = info
+			}
+		}
+	}
 }
 
 // withViews adds the count to a published page this daemon tracks, and appends the
@@ -226,8 +332,8 @@ func (d *daemon) viewed(item pageItem) pageItem {
 	return item
 }
 
-// pageListLine is one page as list_pages and `treehouse page list` print it. The counts
-// follow the title, so a reader of the first three columns is unaffected.
+// pageListLine is one page as list_pages and `treectl page list` print it. Everything
+// after the title is optional, so a reader of the first three columns is unaffected.
 func pageListLine(p pageItem) string {
 	line := fmt.Sprintf("%s  %s  %s", p.Page, p.Updated, p.Title)
 	switch {
@@ -235,6 +341,12 @@ func pageListLine(p pageItem) string {
 		line += "  pinned"
 	case p.Expires != "":
 		line += "  expires=" + p.Expires
+	}
+	if p.Seat != "" {
+		line += "  seat=" + p.Seat
+	}
+	if p.Daemon != "" {
+		line += "  daemon=" + p.Daemon
 	}
 	if p.Views == nil {
 		return line

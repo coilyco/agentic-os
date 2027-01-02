@@ -359,7 +359,8 @@ func mustKey(t *testing.T) string {
 	return encoded
 }
 
-func TestWatchWaitingPushesWhenALiveSeatEndsItsTurn(t *testing.T) {
+// COI-6371: a finished turn is progress, not an ask, so it never reaches the phone.
+func TestWatchWaitingDoesNotPushWhenALiveSeatEndsItsTurn(t *testing.T) {
 	notifyRoster(t, "eng-platform")
 	d := newDaemon(func(string, ...any) {})
 	store, _ := loadPushStore("")
@@ -392,11 +393,7 @@ func TestWatchWaitingPushesWhenALiveSeatEndsItsTurn(t *testing.T) {
 	seat.mu.Unlock()
 	select {
 	case payload := <-sent:
-		var got pushPayload
-		if err := json.Unmarshal(payload, &got); err != nil || got.Kind != "done" || got.Session != seat.name {
-			t.Fatalf("the watcher should push the finished turn: %s %v", payload, err)
-		}
-	case <-time.After(5 * time.Second):
-		t.Fatal("a live seat that went quiet never pushed")
+		t.Fatalf("a finished turn is not pushed: %s", payload)
+	case <-time.After(500 * time.Millisecond):
 	}
 }

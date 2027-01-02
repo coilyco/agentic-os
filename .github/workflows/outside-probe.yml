@@ -1,0 +1,25 @@
+# Reach public names from a GitHub-hosted runner, outside every home network (COI-6054).
+name: outside-probe
+
+on:
+  workflow_dispatch:
+    inputs:
+      urls:
+        description: Space-separated https URLs to probe
+        default: "https://eco.coilyco.ai/healthz https://seed-mcp.coilyco.ai/mcp"
+  pull_request:
+    paths: [.github/workflows/outside-probe.yml, scripts/ci/outside-probe.sh]
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - name: Probe each URL three times
+        env:
+          URLS: ${{ inputs.urls || 'https://eco.coilyco.ai/healthz https://seed-mcp.coilyco.ai/mcp' }}
+        run: read -ra u <<< "$URLS" && scripts/ci/outside-probe.sh "${u[@]}"

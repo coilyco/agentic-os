@@ -19,7 +19,17 @@ An `artifact` view carries `updated_at`, when the page was added or last replace
 
 ## Scope
 
-The set is one daemon's. An artifact exists only on its daemon, so that is exact for artifacts. A pages host page shows on every host, and its dismissal reaches another daemon only when a device carries it there.
+The set is one daemon's. An artifact exists only on its daemon, so that is exact for artifacts. A pages host page shows on every host, so a daemon with a pages host also syncs its `pg_` decisions with the account's set there (COI-4822): at start, every 2 minutes, and right after a local change. The merge is the one above, and `aterm.daemon.v1` frames are unchanged. A host without `/v1/dismissals` leaves the daemon's own set as it was, and a device carrying decisions over still works. Host side: `treehouse-servers` `docs/pages-dismissals.md`.
+
+## Expiry
+
+A dismissed page is removed 48 hours after its dismissal (COI-6270). `--dismissed-expiry` (`ATERM_DISMISSED_EXPIRY`) sets the window, 48h unless set, `0` for never. The client reads no window, so a page simply stops being listed.
+
+* **When.** The daemon looks at start and every 10 minutes, so a page goes at most that long after its window ends. A daemon restarted onto this version removes every page already dismissed past the window on its first look.
+* **What goes.** A page this daemon holds, with its answers, and for a daemon with a pages host the published `pg_` pages the host still lists. A pinned page on the host stays, since pinning is the person's word to keep it.
+* **Restore.** A restore is a newer decision, so a page restored before the window ends never expires. The decisions stay in the set after the page is gone, so another device holding the page cannot bring it back.
+* **A waiting page** follows the same rule. Its seat, if still live, is typed a line naming the page and the window, on the delivery a settled question uses.
+* **Scope.** Each daemon removes the pages it holds. A daemon with no pages host sees only its own artifacts' decisions, so a `pg_` page published elsewhere goes when a daemon with that host runs its sweep.
 
 ## The client
 

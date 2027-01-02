@@ -21,7 +21,7 @@ from tests.aterm_reaper import throwaway_daemon
 
 SCRIPT = Path(__file__).resolve().parent.parent / "scripts" / "aterm_test_rig_proxy.py"
 APP = "https://tauri.localhost"
-needs_aterm = pytest.mark.skipif(shutil.which("aterm") is None, reason="needs the aterm binary on PATH")
+needs_aterm = pytest.mark.skipif(shutil.which("treectl") is None and shutil.which("treehouse") is None, reason="needs treectl or treehouse on PATH")
 
 
 def load():

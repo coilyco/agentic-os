@@ -13,7 +13,7 @@ const items = [
   { id: "p1", kind: "prompt", text: "Ask Beetle-Ox whether the frame is fixed.", at: "2026-12-01T21:00:00Z" },
   { id: "t1", kind: "tool", tool: { name: "mcp__treehouse__send_message", class: "mcp", summary: "Called treehouse.send_message", output: SENT, ok: true } },
   { id: "x1", kind: "peer", text: "[from eng-platform Beetle-Ox] Yes, the frame is fixed.", from: { role: "eng-platform", identity: "Beetle-Ox" } },
-  { id: "t2", kind: "tool", tool: { name: "Bash", class: "shell", summary: "Ran treehouse send gone-seat done", output: "queued m2 to gone-seat", ok: true } },
+  { id: "t2", kind: "tool", tool: { name: "Bash", class: "shell", summary: "Ran treectl send gone-seat done", output: "queued m2 to gone-seat", ok: true } },
   { id: "t3", kind: "tool", tool: { name: "mcp__treehouse__send_message", class: "mcp", summary: "Called treehouse.send_message" } },
   { id: "x2", kind: "peer", text: "[from eng-platform Extraordinarily-Long-Seat-Identity-Beetle-Ox] A long name.", from: { role: "eng-platform", identity: "Extraordinarily-Long-Seat-Identity-Beetle-Ox" } },
   { id: "r1", kind: "reply", text: "Beetle-Ox says the frame is fixed.", complete: true },

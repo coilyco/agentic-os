@@ -140,7 +140,7 @@ def take_refusal() -> str:
 def seat_above(pid: int) -> str:
     """The treehouse seat whose process tree holds pid, empty when none does."""
     try:
-        sessions = json.loads(output_of("treehouse", "agents", "--json"))["sessions"]
+        sessions = json.loads(output_of("treectl", "agents", "--json"))["sessions"]
         seats = {view["pid"]: view["name"] for view in sessions}
         parents = parent_table()
     except (ValueError, KeyError, TypeError):
@@ -180,7 +180,7 @@ def watch(event: str, profile: str, holder_pid: int, poll: float = POLL_SECONDS)
 
 def holder_hint(holder: str, holder_pid: int, role: str = "") -> str:
     who = holder or (f"process {holder_pid}" if holder_pid else "a process that has since exited")
-    command = f"treehouse browser holders {role}".strip()
+    command = f"treectl browser holders {role}".strip()
     return (
         f"{HINT_START} {who}. `{command}` says since when and whether that seat is idle."
         " Ask the holding seat to run browser_close. A retry before then fails the same way."

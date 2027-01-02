@@ -26,6 +26,14 @@ for platform in "${platforms[@]}"; do
       python --version
       pipenv --version
       aosguard --version
+      # A plain run gets the real tools. A seat leads its PATH with the shims, or sources
+      # claude-env.sh as CLAUDE_ENV_FILE does, and gets the guards (COI-5450).
+      test -z "${CLAUDE_ENV_FILE:-}"
+      for t in git rm find mv aws; do
+        case "$(command -v "$t")" in /opt/agentic-os/shims/*) echo "plain $t is a shim"; exit 1;; esac
+        test "$(PATH="/opt/agentic-os/shims:$PATH" command -v "$t")" = "/opt/agentic-os/shims/$t"
+      done
+      test "$(bash -c ". /opt/agentic-os/shims/claude-env.sh; command -v find")" = /opt/agentic-os/shims/find
       test -s /opt/agentic-os/aosguard-skill/aosguard/SKILL.md
       test -s /opt/agentic-os/aosguard-skill/aosguard/references/commands.yaml
       pkg-config --exists wayland-client xkbcommon

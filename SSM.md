@@ -12,7 +12,7 @@ id or DSN into a tracked file.
 - `/coilysiren/gpg-secret-key` - shared armored GPG secret key imported on demand by `scripts/gpg-ssm` when the configured signing key is not yet local.
 - `/coilysiren/gpg-passphrase` - shared GPG signing passphrase fetched on demand by `scripts/gpg-ssm` at sign time.
 
-- `/coilysiren/aterm/vapid-key` - VAPID private key for treehouse Web Push, made by `treehouse vapid` and fed to the daemon as `ATERM_VAPID_KEY`. See `.agents/skills/tooling-aterm-client/references/web-push.md`. Created when push is turned on.
+- `/coilysiren/aterm/vapid-key` - VAPID private key for treehouse Web Push, made by `treectl vapid` and fed to the daemon as `ATERM_VAPID_KEY`. See `.agents/skills/tooling-aterm-client/references/web-push.md`. Created when push is turned on.
 
 - `/coilysiren/aterm/write/android-keystore-b64` - base64 PKCS12 release keystore for the treehouse Android APK, SecureString. Synced to the `ATERM_ANDROID_KEYSTORE_B64` Actions secret by `just sync-actions-secrets`. Losing it means the next build cannot update the installed app in place.
 - `/coilysiren/aterm/write/android-keystore-password` - store and key password for that keystore, SecureString, synced to `ATERM_ANDROID_KEYSTORE_PASSWORD`.

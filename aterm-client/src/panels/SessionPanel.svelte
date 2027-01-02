@@ -10,6 +10,8 @@
   import ChoiceCard from "../components/ChoiceCard.svelte";
   import LoginCard from "../components/LoginCard.svelte";
   import MenuCard from "../components/MenuCard.svelte";
+  import FormCard from "../components/FormCard.svelte";
+  import { readScreenForm, type ScreenForm } from "../lib/screen-form";
   import CloseSheet from "../components/CloseSheet.svelte";
   import SeatSettings from "../components/SeatSettings.svelte";
   import NoticeStack from "../components/NoticeStack.svelte";
@@ -27,6 +29,7 @@
   import SplitHandle from "../components/SplitHandle.svelte";
   import { viewChoice } from "../lib/view-choice.svelte";
   import { pageRef } from "../lib/page-ref.svelte";
+  import { takeSeatHint } from "../lib/spot.svelte";
   import { focusSidebarButton, seatSidebar } from "../lib/seat-sidebar.svelte";
   import Terminal from "../components/Terminal.svelte";
   import Transcript from "../components/Transcript.svelte";
@@ -40,6 +43,7 @@
   import { CONTINUE_KEYS, codeKeys, detectLogin, loginKey, methodKeys, RETRY_KEYS, type Login } from "../lib/login";
   import { openExternal } from "../lib/open-external";
   import { isBlank } from "../lib/screen";
+  import { readPermission } from "../lib/permission";
   import { readScreenMenu, screenChoiceAllowed, type ScreenMenu } from "../lib/screen-menu";
   import type { Ask, Session } from "../lib/protocol";
   import type { Role } from "../lib/roster";
@@ -58,6 +62,10 @@
   import { wantsFind } from "../lib/terminal-extras";
   import { wantsTranscriptFind } from "../lib/transcript-search";
   import { searchJump } from "../lib/search-jump.svelte";
+  import { featureOn } from "../lib/features.svelte";
+  import ReadAloud from "../components/ReadAloud.svelte";
+  import VoiceMode from "../components/VoiceMode.svelte";
+  import SeatNotices from "../components/SeatNotices.svelte";
 
   let { role, session }: { role: Role; session: Session } = $props();
   // Every loading vine below this seat counts here, so the header's rule can echo them.
@@ -255,7 +263,7 @@
   // The panel is keyed by session, so the role it starts with is the role it keeps.
   // svelte-ignore state_referenced_locally
   // A browser nobody has opened a page in is an empty state, so it is not what a seat opens on.
-  let side = $state<SideTab>(sideTabFor(role.slug, loadOverrides(), { browser: !!app.connection?.browser && (app.browsers[session.id]?.state ?? "none") !== "none", views: viewsFor(session.id).length > 0 }));
+  let side = $state<SideTab>(sideTabFor(role, loadOverrides(), { browser: !!app.connection?.browser && (app.browsers[session.id]?.state ?? "none") !== "none", views: viewsFor(session.id).length > 0 }));
   // Null is the panel's own width, which the browser widens to half.
   let sideWidth = $state<number | null>(loadSide());
   function resize(width: number | null): void {
@@ -264,6 +272,12 @@
   }
   // Below 1000px the side panel is a bottom sheet over the seat's terminal, and starts put away.
   let raised = $state(false);
+  // A seat the app reopens after the system discarded it opens its sheet as it was (COI-6279).
+  untrack(() => {
+    const hint = takeSeatHint(session.id);
+    if (hint?.tab) side = hint.tab;
+    if (hint?.sheet && !split) raised = true;
+  });
   // A rail button opens its view, and the one already showing closes the panel (COI-4717).
   function railPick(tab: SideTab): void {
     if ((split ? sideOpen : raised) && side === tab) {
@@ -311,11 +325,13 @@
   const sidebarOpen = $derived(split ? sideOpen : raised);
   $effect(() => {
     seatSidebar.open = sidebarOpen;
+    seatSidebar.tab = side;
     seatSidebar.identity = session.identity;
     seatSidebar.toggle = toggleSidebar;
     return () => {
       seatSidebar.toggle = null;
       seatSidebar.open = false;
+      seatSidebar.tab = null;
     };
   });
   // On a phone the sheet covers what Find and feedback open over, so those put it away first.
@@ -450,6 +466,9 @@
   let choice = $state<Choice | null>(null);
   // A harness menu the daemon names and the choice reader misreads (COI-3788).
   let screenMenu = $state<ScreenMenu | null>(null);
+  // A harness form no card reader knows, shown as its text with the keys its footer names (COI-6368).
+  let screenForm = $state<ScreenForm | null>(null);
+  let formTimer: ReturnType<typeof setTimeout> | undefined;
   // The last screen read, so a new daemon reading redraws the cards without waiting on output.
   let lastRead: { rows: string[]; tabBar: TabBarCells | null } | null = null;
   // A seat with no Claude login draws its own sign-in screens, and the card stands in for them (COI-3678, COI-3679).
@@ -462,10 +481,12 @@
   let openWhenLinked = $state(false);
   // The composer holds its send, and focus no longer hides the strip: leaving the field would bring it back and move the card under a tap.
   // The seat's own dialog on screen, which blocks it now. A daemon ask does not (COI-5008).
-  const native = $derived(!plain && !!(choice || login || screenMenu));
+  const native = $derived(!plain && !!(choice || login || screenMenu || screenForm));
   const dialogOpen = $derived(!!ask || native);
   // A menu is on the screen, card or not. The composer never types into it (COI-3689).
   let menuUp = $state(false);
+  // Voice mode speaks each reply itself, so the read-aloud toggle holds still meanwhile (COI-6045).
+  let voiceOn = $state(false);
   let menuTimer: ReturnType<typeof setTimeout> | undefined;
   let shownKey = $state("");
   // A seat that is still starting has printed nothing, so the pane says so instead of sitting empty.
@@ -535,7 +556,10 @@
     readLogin(detectLogin(rows));
     screenMenu = readScreenMenu(session.tui, rows);
     const found = screenChoiceAllowed(session.tui, screenMenu) ? detectChoice(rows) : null;
+    const laid = found && session.tui === "permission" ? readPermission(rows) : null;
+    if (found && laid) found.permission = laid;
     lastFound = found;
+    readForm(!found && !screenMenu && !detectLogin(rows) ? readScreenForm(session.tui, rows) : null);
     if (found || screenMenu || menuFooterShowing(rows)) {
       clearTimeout(menuTimer);
       menuTimer = undefined;
@@ -585,6 +609,17 @@
     untrack(() => setSigningIn(id, up));
     return () => untrack(() => setSigningIn(id, false));
   });
+
+  // A redraw arrives in pieces, so one frame without the form is not it closing.
+  function readForm(seen: ScreenForm | null): void {
+    if (seen) {
+      clearTimeout(formTimer);
+      formTimer = undefined;
+      screenForm = seen;
+      return;
+    }
+    formTimer ??= setTimeout(() => ((screenForm = null), (formTimer = undefined)), HIDE_AFTER_MS);
+  }
 
   // A redraw arrives in pieces, so a frame without the sign-in screen is not it closing.
   function readLogin(seen: Login | null): void {
@@ -760,6 +795,12 @@
           <p class="degraded">Started without {session.degraded.join(", ")}. agent-compose skipped these steps at launch, so this seat may be missing what they set up.</p>
         {/if}
       </header>
+      <!-- Outside the band, which ask cards fill and cover, so Dismiss is never under one (COI-4116). -->
+      <SeatNotices {session} />
+      {#if app.connection}
+        {#if featureOn("read-aloud")}<ReadAloud {session} connection={app.connection} paused={voiceOn} />{/if}
+        {#if featureOn("voice-mode")}{#key session.id}<VoiceMode {session} connection={app.connection} blocked={native || menuUp} bind:on={voiceOn} />{/key}{/if}
+      {/if}
       <!-- The rule under the header grows while anything in this seat's view is still loading (COI-4104). A phone folds the header away, so it has no rule. -->
       {#if !phone}<Vine seed={spotSeed(2)} shape="rule" sides="start" growing={waits.count > 0} counted={false} />{/if}
       {#if app.connection}
@@ -769,7 +810,7 @@
             {#if transcripts && fallback}<p class="fallback" role="status">{refusalText(fallback)} Showing the screen.</p>{/if}
             <div class="stage">
               <div class="rawscreen" inert={!showRaw || sheet} aria-hidden={!showRaw}>
-                <Terminal bind:this={seatTerminal} connection={app.connection} sessionId={session.id} label={session.identity} accent={role.color} {messages} {colorOf} onscreen={readScreen} hushed={startingUp} onoverdue={(next) => (overdue = next)} onwrap={(next) => (wrapping = next)} cropHarness covered={!!((ask && !askInPanel) || choice || login || screenMenu)} locked={!app.typing.allowed || reconnecting()} />
+                <Terminal bind:this={seatTerminal} connection={app.connection} sessionId={session.id} label={session.identity} accent={role.color} {messages} {colorOf} onscreen={readScreen} hushed={startingUp} onoverdue={(next) => (overdue = next)} onwrap={(next) => (wrapping = next)} cropHarness covered={!!((ask && !askInPanel) || choice || login || screenMenu || screenForm)} locked={!app.typing.allowed || reconnecting()} />
               </div>
               {#if transcripts && (!showRaw || emptyFocus)}
                 <!-- An empty Focus keeps reading out of sight, so the first row brings it back. -->
@@ -835,11 +876,19 @@
                   app.connection?.input(session.id, key);
                 }} />
               </div>
+            {:else if screenForm && !choice && !plain}
+              {@const current = screenForm}
+              <div class="overlay" data-card="form">
+                <FormCard form={current} identity={session.identity} locked={!app.typing.allowed || reconnecting()} lockedLabel={reconnecting() ? "Reconnecting" : "Read only"} onkey={(key) => {
+                  mark("answer", "form");
+                  app.connection?.input(session.id, key);
+                }} />
+              </div>
             {:else if choice && !plain}
               {@const current = choice}
               {#key shownKey}
                 <div class="overlay" data-card="screen" data-sheet={sheet} role={sheet ? "dialog" : undefined} aria-label={sheet ? `${session.identity} is asking` : undefined} use:fitsViewport={sheet}>
-                  <ChoiceCard {sheet} also={alsoWaiting} choice={current} tabs={dialogTabs} ontab={goToTab} onmove={() => app.connection?.input(session.id, "\x1b[B")} onpreview={(index) => press(keysToPreview(current, index))} memo={cardMemo(memoKey(screenScope(session.id), current?.options ?? []), tickedRows(current?.options ?? []))} identity={session.identity} locked={!app.typing.allowed || reconnecting()} lockedLabel={reconnecting() ? "Reconnecting" : "Read only"} onanswer={(picks, text, note) => answer(current.multi ? keysForPicks(current, picks, text) : keysFor(current, picks[0] ?? 0, text, note))} oncancel={() => answer(CANCEL)} />
+                  <ChoiceCard {sheet} since={session.stateSince} also={alsoWaiting} choice={current} tabs={dialogTabs} ontab={goToTab} onmove={() => app.connection?.input(session.id, "\x1b[B")} onpreview={(index) => press(keysToPreview(current, index))} memo={cardMemo(memoKey(screenScope(session.id), current?.options ?? []), tickedRows(current?.options ?? []))} identity={session.identity} locked={!app.typing.allowed || reconnecting()} lockedLabel={reconnecting() ? "Reconnecting" : "Read only"} onanswer={(picks, text, note) => answer(current.multi ? keysForPicks(current, picks, text) : keysFor(current, picks[0] ?? 0, text, note))} oncancel={() => answer(CANCEL)} />
                 </div>
               {/key}
             {/if}

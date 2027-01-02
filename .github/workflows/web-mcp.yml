@@ -8,11 +8,13 @@ on:
     paths:
       - "web-mcp/**"
       - "scripts/ci/web-mcp-*.sh"
+      - "scripts/ci/mcp-image-publish*.sh"
       - ".github/workflows/web-mcp.yml"
   pull_request:
     paths:
       - "web-mcp/**"
       - "scripts/ci/web-mcp-*.sh"
+      - "scripts/ci/mcp-image-publish*.sh"
       - ".github/workflows/web-mcp.yml"
 
 permissions:
@@ -35,6 +37,7 @@ jobs:
         with:
           tools: just uv
       - run: just web-mcp-test
+      - run: just mcp-image-publish-test
       - run: just web-mcp-boot
 
   publish:
@@ -52,6 +55,7 @@ jobs:
         with:
           tools: just uv
       - run: just web-mcp-test
+      - run: just mcp-image-publish-test
       - run: just web-mcp-boot
       - run: bash scripts/ci/web-mcp-publish.sh
         env:

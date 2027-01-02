@@ -20,7 +20,7 @@ describe("where a send step went", () => {
     }
   });
 
-  it("reads the receipt of `treehouse send` run in a shell, with or without a reason", () => {
+  it("reads the receipt of `treectl send` run in a shell, with or without a reason", () => {
     expect(sendTarget({ name: "Bash", class: "shell", output: "queued 9f to frontend-eng-earnest-imp" })).toBe("frontend-eng-earnest-imp");
     expect(sendTarget({ name: "Bash", class: "shell", output: "held 9f to frontend-eng-earnest-imp: seat is at a permission card" })).toBe("frontend-eng-earnest-imp");
   });
@@ -34,12 +34,12 @@ describe("where a send step went", () => {
 
   it("knows a send is a send before its receipt lands", () => {
     expect(isSend({ name: "mcp__treehouse__send_message", class: "mcp", summary: "Called treehouse.send_message" })).toBe(true);
-    expect(isSend({ name: "Bash", class: "shell", summary: "Ran treehouse send eng-platform hello" })).toBe(true);
+    expect(isSend({ name: "Bash", class: "shell", summary: "Ran treectl send eng-platform hello" })).toBe(true);
     expect(isSend({ name: "Bash", class: "shell", summary: "Ran git status" })).toBe(false);
   });
 
   it("puts the recipient on the row, in every level", () => {
-    const items = [tool("mcp__treehouse__send_message", "mcp", "Called treehouse.send_message", "delivered 7 to prod-director-eager-griffin"), tool("Bash", "shell", "Ran treehouse send x hi")];
+    const items = [tool("mcp__treehouse__send_message", "mcp", "Called treehouse.send_message", "delivered 7 to prod-director-eager-griffin"), tool("Bash", "shell", "Ran treectl send x hi")];
     for (const level of ["focus", "default", "verbose"] as const) {
       const rows = rowsFor(items, level);
       expect(rows[0]).toMatchObject({ kind: "tool", send: { to: "prod-director-eager-griffin" } });

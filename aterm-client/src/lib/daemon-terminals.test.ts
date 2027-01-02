@@ -173,9 +173,9 @@ describe("a refused spawn", () => {
     const { host, events, socket } = connect(["terminals"]);
     host.terminals.open("seat");
     socket.receive({ type: "error", id: socket.lastSent().id, code: 6, error: "refused", reason: "remote_terminal" });
-    expect(ofType(events, "terminal_refused")).toEqual([{ type: "terminal_refused", label: "seat", text: terminalRefusal("remote_terminal", "refused") }]);
+    expect(ofType(events, "terminal_refused")).toEqual([{ type: "terminal_refused", label: "seat", text: terminalRefusal("remote_terminal", "refused"), unlock: true }]);
     expect(ofType(events, "notice")).toEqual([]);
-    expect(terminalRefusal("remote_terminal", undefined)).toMatch(/host's own browser/);
+    expect(terminalRefusal("remote_terminal", undefined)).toMatch(/needs this device's passkey/);
     host.close();
   });
 

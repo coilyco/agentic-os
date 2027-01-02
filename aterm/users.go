@@ -21,6 +21,9 @@ type userManagement interface {
 
 	// Unlocked is true when cl has proved it is the owner on this connection.
 	Unlocked(cl *client) bool
+	// ProofAge is how old cl's user-verified passkey assertion is, and whether that is
+	// inside the window a remote shell may open in (COI-6224).
+	ProofAge(cl *client) (time.Duration, bool)
 	// Standing is whether a passkey and a device key are enrolled, for the
 	// welcome and the typing frame.
 	Standing(cl *client) (passkey, deviceKey string)
@@ -48,7 +51,7 @@ type userManagement interface {
 	// same for a seat that starts waiting, until done closes.
 	NotifyAsk(ask choiceAsk)
 	// NotifyPush wakes subscribed devices with a coordinator's notify.
-	NotifyPush(payload pushPayload)
+	NotifyPush(payload pushPayload) pushOutcome
 	WatchWaiting(done <-chan struct{}, every time.Duration)
 }
 
@@ -104,6 +107,8 @@ type localUsers struct {
 	brokered *brokeredGate
 	// brokerEvent tells the broker a seat is waiting, nil when the brokered path is off.
 	brokerEvent func(waitEvent)
+	// brokerState says what brokerEvent will do with an event of this kind.
+	brokerState func(kind string) string
 	// brokerEnroll tells the broker of a passkey store change, nil when brokering is off.
 	brokerEnroll func(event string, at time.Time)
 	// name labels this host in an enrollment push: the Treehouse name, else the host name.
@@ -197,6 +202,10 @@ func (u *localUsers) Admits(node tailnetNode) string {
 
 func (u *localUsers) Unlocked(cl *client) bool { return cl.asserted }
 
+func (u *localUsers) ProofAge(cl *client) (time.Duration, bool) {
+	return remoteProofAge(cl, u.passkeys.now())
+}
+
 func (u *localUsers) Standing(cl *client) (passkey, deviceKey string) {
 	if cl.brokered {
 		return "", ""
@@ -234,11 +243,15 @@ func (u *localUsers) Handles(frameType string) bool {
 	return false
 }
 
+// brokeredAssert are the only passkey frames an unlocked brokered channel runs. The
+// assertion is the proof a remote shell asks for beyond the accounts token (COI-6224).
+var brokeredAssert = map[string]bool{"passkey_assert_begin": true, "passkey_assert_finish": true}
+
 func (u *localUsers) Frame(cl *client, message frame) error {
 	if message.Type == "unlock" {
 		return u.brokered.unlockFrame(cl, message)
 	}
-	if cl.brokered {
+	if cl.brokered && !(cl.asserted && brokeredAssert[message.Type]) {
 		return withExit(exitUsage, errors.New("a brokered channel unlocks with an accounts token, not "+message.Type))
 	}
 	switch message.Type {
@@ -272,13 +285,19 @@ func (u *localUsers) NotifyAsk(ask choiceAsk) {
 	u.pushAsk(ask)
 }
 
-func (u *localUsers) NotifyPush(payload pushPayload) {
+func (u *localUsers) NotifyPush(payload pushPayload) pushOutcome {
+	out := pushOutcome{Broker: brokerOff}
 	// A phone behind the broker has no subscription here.
 	if u.brokerEvent != nil {
+		out.Broker = brokerSent
+		if u.brokerState != nil {
+			out.Broker = u.brokerState(payload.Kind)
+		}
 		u.brokerEvent(waitEvent{Kind: payload.Kind, Session: payload.Session, Role: payload.Role, Identity: payload.Identity,
-			Title: payload.Title, Body: payload.Body, Page: payload.Page})
+			Title: payload.Title, Body: payload.Body, Page: payload.Page, Note: payload.Note})
 	}
-	u.pushWaiting(payload)
+	out.Push = u.pushWaiting(payload)
+	return out
 }
 
 func (u *localUsers) WatchWaiting(done <-chan struct{}, every time.Duration) {

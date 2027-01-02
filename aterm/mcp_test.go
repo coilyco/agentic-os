@@ -16,7 +16,7 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
-var mcpToolNames = []string{"add_artifact", "ask_choice", "ask_page", "clear_session", "close_session", "focus_artifact", "focus_media", "host_page", "list_agents", "list_pages", "list_widgets", "notify_kai", "pin_page", "publish_page", "read_messages", "read_page_store", "read_typed_page", "remove_artifact", "remove_page", "remove_widget", "save_widget", "send_message", "send_note", "send_user_question", "session_status", "set_artifact_waiting", "set_widget_data", "show_media", "stage_command", "stash_draft", "typed_page", "unpin_page", "withdraw_question", "write_page_store"}
+var mcpToolNames = []string{"add_artifact", "ask_choice", "ask_page", "ask_secret", "clear_session", "close_session", "focus_artifact", "focus_media", "host_page", "list_agents", "list_pages", "list_widgets", "notify_kai", "pin_page", "publish_page", "read_messages", "read_page_store", "read_typed_page", "remove_artifact", "remove_page", "remove_widget", "save_widget", "send_message", "send_note", "send_user_question", "session_status", "set_artifact_waiting", "set_effort", "set_widget_data", "show_chart", "show_media", "stage_command", "stash_draft", "typed_page", "unpin_page", "unshare_page", "withdraw_question", "write_page_store"}
 
 func fakeBackend() mcpBackend {
 	return mcpBackend{
@@ -45,6 +45,9 @@ func fakeBackend() mcpBackend {
 		clear: func(target string, force bool) (string, string, error) {
 			return target, "/clear", nil
 		},
+		effort: func(target, level string) (string, string, error) {
+			return target, level, nil
+		},
 		close: func(target string, force bool) (string, int, string, error) {
 			return target, 0, "", nil
 		},
@@ -72,6 +75,12 @@ func fakeBackend() mcpBackend {
 			}
 			return frame{Media: &mediaView{ID: "m2", Kind: "image", Name: filepath.Base(path), Size: 2048}, Delivered: 1}, nil
 		},
+		showChart: func(spec chartSpec) (frame, error) {
+			if err := spec.validate(); err != nil {
+				return frame{}, err
+			}
+			return frame{Type: "chart_shown", ViewID: "v1", Text: spec.text()}, nil
+		},
 		focusMedia: func(id string) (frame, error) {
 			if id != "m1" {
 				return frame{}, withReason(reasonMediaUnknown, errors.New("no shared file"))
@@ -87,11 +96,11 @@ func fakeBackend() mcpBackend {
 			}
 			return frame{}, nil
 		},
-		notify: func(title, body, page string) (notifyResult, error) {
-			if title == "refused" {
+		notify: func(args notifyArgs) (notifyResult, error) {
+			if args.Title == "refused" {
 				return notifyResult{}, errors.New("not_coordinator: only a coordinator role may notify Kai")
 			}
-			return notifyResult{ID: "n1", Session: "prod-director-griffin-goose", Delivered: 2}, nil
+			return notifyResult{ID: "n1", Session: "prod-director-griffin-goose", Offered: 2, Broker: brokerSent, Push: pushReport{State: pushSettled, Tried: 1, Accepted: 1}}, nil
 		},
 		note: func(text string) (noteResult, error) {
 			if len(text) > maxNoteUnits {
@@ -212,9 +221,11 @@ func TestMCPCallsEveryTool(t *testing.T) {
 	}{
 		{"list_agents", map[string]any{}, `"name": "eng-platform-beetle-ox"`},
 		{"send_message", map[string]any{"to": "ox", "message": "hi", "wait_seconds": 2}, "delivered m1 to ox: 2s"},
+		{"send_message", map[string]any{"to": "frontend-eng", "message": "hi", "new": true, "effort": "xhigh"}, "delivered m1 to frontend-eng"},
 		{"session_status", map[string]any{"to": "beetle", "lines": 5}, `"beetle"`},
 		{"read_messages", map[string]any{}, `"text": "[from eng-platform Beetle-Ox] hi"`},
 		{"clear_session", map[string]any{"to": "ox"}, "typed /clear into ox"},
+		{"set_effort", map[string]any{"to": "self", "level": "xhigh"}, "set self to xhigh for this session only"},
 		{"close_session", map[string]any{"to": "ox", "force": true}, "closed ox (exit 0)"},
 		{"close_session", map[string]any{"self": true}, "closing eng-platform-beetle-ox"},
 		{"stage_command", map[string]any{"command": "ls", "note": "check"}, "staged in terminal-abc. Nothing ran"},
@@ -225,6 +236,9 @@ func TestMCPCallsEveryTool(t *testing.T) {
 		{"show_media", map[string]any{"path": "/work/frame.png", "title": "T"}, `image "frame.png", 2048 bytes, shown to 2 clients, id m1`},
 		{"show_media", map[string]any{"path": "/work/frame.png", "focus": true}, `shown to 1 clients, id m2`},
 		{"focus_media", map[string]any{"media_id": "m1"}, "focused m1, shown to 1 clients"},
+		{"show_chart", map[string]any{"kind": "bar", "title": "Logins by hour", "x_label": "Hour", "unit": "logins",
+			"series": []any{map[string]any{"name": "Logins", "points": []any{map[string]any{"x": "00", "y": 3}, map[string]any{"x": "01", "y": 5.5}}}}},
+			"Logins by hour (bar)\nHour | Logins\n00 | 3 logins\n01 | 5.5 logins"},
 		{"set_artifact_waiting", map[string]any{"artifact": "abc", "waiting": true}, "waiting true"},
 		{"remove_artifact", map[string]any{"artifact": "abc"}, "removed"},
 		{"focus_artifact", map[string]any{"artifact": "abc"}, "focused abc, taken by 1 clients"},
@@ -267,6 +281,7 @@ func TestMCPReportsToolFailuresAsOutputNotProtocolErrors(t *testing.T) {
 		{"bad artifact address", "add_artifact", map[string]any{"url": "https://example.com/x", "title": "T", "source": "/x"}, "an artifact address is exactly"},
 		{"show outside the roots", "show_media", map[string]any{"path": "/outside/x.png"}, "the file must be under this seat's working directory"},
 		{"show needs a path", "show_media", map[string]any{"title": "T"}, "path"},
+		{"a chart of no kind", "show_chart", map[string]any{"kind": "pie", "title": "T"}, "kind is bar, line or stat"},
 		{"focus an unknown id", "focus_media", map[string]any{"media_id": "gone"}, "no shared file"},
 		{"unknown artifact", "remove_artifact", map[string]any{"artifact": "missing"}, `no artifact "missing"`},
 		{"focus an unknown artifact", "focus_artifact", map[string]any{"artifact": "missing"}, `no artifact "missing"`},
@@ -352,7 +367,7 @@ func TestServeMCPSpeaksNewlineDelimitedJSONOnStdio(t *testing.T) {
 // COI-4677: the tool takes a page with no path, and hands it on as written.
 func TestPublishPageToolAcceptsInlineHTML(t *testing.T) {
 	var got []string
-	session := mcpClient(t, mcpBackend{publishPage: func(title, path, html, page string) (frame, error) {
+	session := mcpClient(t, mcpBackend{publishPage: func(title, path, html, page string, _ *publicAsk, _ pageNeeds) (frame, error) {
 		got = []string{title, path, html, page}
 		return frame{Page: &pageItem{Page: "pg_abcdefghijklmnopqrst", Files: 1}}, nil
 	}})

@@ -39,7 +39,8 @@ This replaces a locally derived `<harness>-<os>-<hostname>-<tag>-<pronouns>` nam
 
 The claude-hooks ansible role wires Claude Code's SessionStart hook and removes
 the retired status line it once wrote, without clobbering an operator setting. Its base merge also disables
-auto-memory and denies the `claude-in-chrome` computer-use MCP while preserving
+auto-memory by default (a role's `auto_memory` turns it on per launch, see
+[aterm-roles.md](aterm-roles.md)) and denies the `claude-in-chrome` computer-use MCP while preserving
 other user denies. Other harnesses export `AOS_AGENT_HARNESS=<harness>` and use
 the hook points they expose. Local computation stays authoritative. The fleet
 permission denies it also converges are described in

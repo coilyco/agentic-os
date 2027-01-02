@@ -106,21 +106,24 @@ def test_packaging_covers_every_release_binary(tmp_path: Path) -> None:
     assert ["aoscompose-windows-amd64.exe", "aoscompose"] in bins
     assert ["aoscompose-windows-amd64.exe", "aoscomposed"] in bins
     assert ["aosguard-windows-amd64.exe", "aosguard"] in bins
-    # Nothing Windows-side may install treehouse or its alias, on either surface.
-    assert not [entry for entry in bins if entry[1] in ("treehouse", "aterm")]
+    # Nothing Windows-side may install treehouse or its names, on either surface.
+    assert not [entry for entry in bins if entry[1] in ("treectl", "treehouse", "aterm")]
     assert "aterm" not in json.dumps(manifest["pre_install"])
     assert "treehouse" not in json.dumps(manifest["pre_install"])
     assert 'bin.install_symlink bin/"aoscompose" => "aoscomposed"' in formula
     assert 'bin.install_symlink prefix/"Treehouse.app/Contents/MacOS/treehouse"' in formula
-    # aterm is the old name, linked for one release window (COI-3950).
+    # treectl is the command and aterm an earlier name for it (COI-3338).
+    assert 'bin.install_symlink bin/"treehouse" => "treectl"' in formula
     assert 'bin.install_symlink bin/"treehouse" => "aterm"' in formula
     # Homebrew reads the formula as every macOS arch, and a block that names only
     # arm leaves Intel with no URL, which fails `brew tap` outright.
     macos = formula.split("on_macos do", 1)[1].split("on_linux do", 1)[0]
     assert "depends_on arch: :arm64" in macos
     assert "on_arm" not in macos and "on_intel" not in macos
-    # Linux arm64 retired (COI-1978): the formula names no arm Linux asset.
-    assert "on_arm" not in formula and "linux-arm64" not in formula
+    # Docker on Apple Silicon runs dev-base as linux/arm64 and pulls these (COI-118).
+    linux_arm = formula.split("on_linux do", 1)[1].split("on_arm do", 1)[1]
+    for program in RELEASE_BINARIES:
+        assert artifact_name("linux/arm64", program) in linux_arm
     for program in RELEASE_BINARIES[1:]:
         assert f'resource("{program}")' in formula
 
@@ -212,8 +215,10 @@ def test_release_workflow_derives_assets_from_dist() -> None:
     assert "just aos-release-package" in workflow_script
     assert "just aterm-test" in workflow_script
     release_check = (ROOT / "scripts" / "check-aos-release.sh").read_text(encoding="utf-8")
-    assert 'grep -Fx "aosguard version $version"' in release_check
-    assert 'grep -Fx "treehouse version $version"' in release_check
+    assert '-Fx "aosguard version $version"' in release_check
+    assert '-Fx "treectl version $version"' in release_check
+    # A failing check names itself (COI-6128), so no bare grep ends the script silently.
+    assert "need_match()" in release_check
     assert "aos-bundle assets are retired" in release_check
     assert "--dry-run" in release_check
     assert "agent-compose" in release_check
@@ -429,7 +434,8 @@ def test_every_release_secret_is_synced_from_ssm() -> None:
 
     The names come from the workflow and the sync script's own mapping, so
     neither is restated here. An org-level secret counts only when the script
-    syncs it to this repo with selected visibility (COI-3302).
+    syncs it to this repo with selected visibility (COI-3302). A fleet secret
+    counts because the script writes it to every workflow repo.
     """
     import importlib.util
 
@@ -446,7 +452,7 @@ def test_every_release_secret_is_synced_from_ssm() -> None:
     used = set(re.findall(r"secrets\.([A-Z0-9_]+)", workflow)) - {"GITHUB_TOKEN"}
     assert "TREEHOUSE_CODESIGN_CERT_PEM" in used, "the release must pass the signing pair"
     repo = sync.slug("agentic-os")
-    synced = set(sync.MAPPING[repo]) | sync.org_secret_names(repo)
+    synced = set(sync.MAPPING[repo]) | set(sync.FLEET_SECRETS) | sync.org_secret_names(repo)
     assert used <= synced, f"read by the release, synced from nowhere: {sorted(used - synced)}"
 
 

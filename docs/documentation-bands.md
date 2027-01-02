@@ -80,8 +80,8 @@ It sat outside every fleet rollout until the walker saw a `.github` repo at all.
 
 ## Skill entrypoints belong to check-skills
 
-`SKILL.md` and `COMPOSED.md` take no size cap from this hook. `check-skills`
-owns them through `categories.yaml`, which allows 500 lines and 10,000 bytes.
+`SKILL.md` takes no size cap from this hook. `check-skills`
+owns it through `categories.yaml`, which allows 500 lines and 10,000 bytes.
 Sharing one cap made a skill pass the validator that owns skills and fail the
 one that owns layout, and the failure told the author to split a skill into
 `docs/`. A skill does not overflow there. It overflows into its own

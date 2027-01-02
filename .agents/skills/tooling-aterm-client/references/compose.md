@@ -6,7 +6,7 @@ A `compose` frame is one composer send, taken in one step (COI-4411). It replace
 * **Receipt** - `composed` echoes `id` and `send_id`, with the send's `message` state: `queued`, `held` behind a card, `delivered` or `failed`. `message.id` is the `send_id`. Nothing waits for delivery, so the receipt means the daemon holds it.
 * **Settled** - a send not final at the receipt owes that connection one `compose_state` frame when it is. No `message` event and no inbox entry, since it is not peer traffic.
 * **Retry** - the same `send_id` and the same content answers `composed` with `duplicate: true` and the current state, and types nothing. Other content under the id is refused. This is how a redialed client asks where its send stands.
-* **Typing** - the daemon owns it as it does `treehouse send`: paste, beat, Enter, each path pasted alone first. The text is unstamped, and the seat's `Kai is typing` hold does not apply, because the send is Kai's own typing. A card holds it, and so do an unsent draft (COI-4618) and a box in shell mode.
+* **Typing** - the daemon owns it as it does `treectl send`: paste, beat, Enter, each path pasted alone first. The text is unstamped, and the seat's `Kai is typing` hold does not apply, because the send is Kai's own typing. A card holds it, and so do an unsent draft (COI-4618) and a box in shell mode.
 * **Guard** - the same as `input`: a process inside a session is refused, a remote device needs its unlock. It needs no `attach`, so a retry may arrive before the redial reattaches.
 * **Restart** - an unsent compose rides the mail file like any queued message. The ids of settled ones are kept in it for an hour, so a retry after a restart is still recognised, and each send's [time](message-text.md#composer-sends) stays with it.
 * **Seam** - `compose` and the id index are in `aterm/daemon_compose.go`, delivery in `typeSend`, and `sendHold` skips the typing hold for `pendingSend.human`.
@@ -23,11 +23,11 @@ The composer completes a message that opens with `/`: first the seat harness's c
 
 The names are the seat's own, so the client asks the host: `HostConnection.seatHints(session)`. A host that answers nothing gets no list and no error. `src/journeys/composer-slash.dom.test.ts` covers it against the mock daemon's `hints` option.
 
-## The daemon half (not built)
+## The daemon half
 
-`DaemonHost.seatHints` sends `{type: "seat_hints", session}` only when the welcome carries the `seat-hints` feature, and reads `hints` off the reply. No daemon sends that feature yet, so a live seat offers nothing until one does. The build:
+`aterm/seat_hints.go` answers `seat_hints` (COI-5992), and the welcome lists `seat-hints` on every daemon. The reply is `{type: "seat_hints", id, session, hints: {commands: [{name, summary?}], servers: []}}`, sent off the read loop, read-only and nothing in it secret.
 
-* Frame in, `seat_hints` with `session`, answered like `discord_channels`: a reply frame of the same type and `id`, off the read loop.
-* Frame out, `hints: {commands: [{name, arg?, summary?}], servers: [name]}`. `name` has no slash. `arg` is `"mcp-server"` for a command that takes a server name, and absent otherwise.
-* `commands` come from the seat's harness, and a Claude Code seat includes its skills, since they are slash commands too. `servers` are the names that seat's harness lists, the same set `claude mcp list` prints on that seat. Which command takes a server name is a per-harness fact to confirm on the harness first: check that `/mcp` accepts one, and where it does not, ship command names alone.
-* Advertise `seat-hints` in the welcome features. Read-only, no secret, one reply per ask.
+* **Commands** - the harness adapter's built-ins, then the skills (`<config dir>/skills/*/SKILL.md`) and command files (`commands/*.md`) under the seat's config dir and its working directory's `.claude`. The config dir is the seat's `CLAUDE_CONFIG_DIR` from its ledger record, else `~/.claude`. A built-in wins a name clash, and a name outside `A-Za-z0-9._:-` is dropped. Only the claude adapter offers any today, so another harness answers empty lists.
+* **No `arg`, no servers** - Claude Code's `/mcp` is `/mcp [(reconnect|enable|disable) (<server>|all)]` (code.claude.com/docs/en/commands, read 2026-12-27). It takes a server name only after a subcommand, and `/mcp <server>` is not a command. The completion here takes one word after the command, so no command carries `arg: "mcp-server"` and `servers` is `[]`. A harness whose command takes a bare server name adds `arg` and the per-seat read of its own listing then.
+* **Seam** - `slashCommander` and `slashDirs` in `seat_hints.go`, implemented by `claudeAdapter` in `harness_claude.go`.
+* **Resume** - a limited seat's one-tap `continue` rides this frame. See [auto-resume.md](auto-resume.md).

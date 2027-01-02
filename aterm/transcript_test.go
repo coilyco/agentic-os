@@ -124,10 +124,10 @@ func TestClaudeTranscriptTagsEveryPathAPeerMessageTakes(t *testing.T) {
 	items := itemsByID(reply.Items)
 	const stamped, queued, native = "00000000-0000-4000-8000-000000000011", "00000000-0000-4000-8000-000000000015", "00000000-0000-4000-8000-000000000018"
 
-	// aterm send types a stamped line into the prompt: a user line, and its answer is for
+	// treectl send types a stamped line into the prompt: a user line, and its answer is for
 	// it.
 	if peer := items[stamped]; peer.Kind != "peer" || peer.From == nil || peer.From.Role != "prod-director" || peer.From.Identity != "Griffin-Goose" || peer.Text != "Please add a note to COI-3532." {
-		t.Fatalf("aterm send peer = %+v", peer)
+		t.Fatalf("treectl send peer = %+v", peer)
 	}
 	if reply := items["msg_E"]; reply.For != stamped || reply.Shared {
 		t.Fatalf("the answer to an idle peer = %+v", reply)
@@ -460,7 +460,7 @@ func TestEveryStampTheDaemonTypesReadsBackAsAPeer(t *testing.T) {
 		text       string
 		role, name string
 	}{
-		"aterm send and MCP send_message": {envelope("eng-platform", "Beetle-Ox", "body"), "eng-platform", "Beetle-Ox"},
+		"treectl send and MCP send_message": {envelope("eng-platform", "Beetle-Ox", "body"), "eng-platform", "Beetle-Ox"},
 		"a daemon notice":                 {envelope("aterm", "daemon", receiptText(peerMessage{ID: "m", Target: "x", Session: "x"})), "aterm", "daemon"},
 		"a relayed ask":                   {envelope("aterm", "daemon", relayText(choiceAsk{}, choiceAnswer{})), "aterm", "daemon"},
 		"a feedback report":               {envelope("aterm", "feedback", feedbackBody(t.TempDir(), &feedbackReport{})), "aterm", "feedback"},

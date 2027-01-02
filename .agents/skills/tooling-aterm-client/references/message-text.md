@@ -33,3 +33,7 @@ Kai's composer sends stay unstamped, since that is how a seat knows they are her
 * **`late`** - typed more than 5 minutes after it was sent. `sent_at` is when the daemon took it, not when the app's button was pressed.
 * **Absent** - means unknown: words typed into a terminal, an `input` send from an older client or the share sheet, or a row that matched nothing.
 * **Limit** - the same words typed by hand soon after a send, read before its row was, would borrow its time.
+
+## Paste and ready
+
+**A bracketed-paste program gets one paste, then Enter 300ms later**. codex and goose turn it on at their prompt, so **ready means paste is on**. claude and opencode drop a paste before it, so **ready means `Try "`, `Ask anything` or claude's drawn box**, else 20s on (claude: from paste on). **`delivered` means opencode took Enter and claude's transcript shows the message**. Unseen 90s is `failed`, and a mid-turn seat that took no Enter is [parked](parked.md).

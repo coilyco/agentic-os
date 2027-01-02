@@ -219,23 +219,81 @@ func TestTimersAndClaimsSurviveARestart(t *testing.T) {
 	}
 }
 
-func TestAHostWithNoSeatOfTheRoleTellsKaiAndDropsTheTimer(t *testing.T) {
+// COI-6182: a timer no seat here could run stays with its home host, unannounced.
+func TestAHostWithNoSeatOfTheRoleLeavesTheTimerWithItsOwner(t *testing.T) {
+	d := takeoverRig(t, "timer-aa", "eng-platform", "Owl")
+	d.takeOverTimers(time.Now())
+	if len(d.timerClaims()) != 0 || len(d.owedClaims()) != 0 {
+		t.Fatalf("a timer with no seat of its role was claimed: %+v", d.timerClaims())
+	}
+	if len(d.heldTimers()) != 1 {
+		t.Fatalf("the timer was not kept for its home host: %+v", d.heldTimers())
+	}
+	d.takeOverTimers(time.Now().Add(time.Second))
+	if n := len(d.timerClaims()); n != 0 {
+		t.Fatalf("a second pass claimed it: %d", n)
+	}
+}
+
+// A seat of the role that closes between the claim and the send hands the timer back.
+func TestAClaimWhoseSeatWentAwayIsHandedBack(t *testing.T) {
+	d := takeoverRig(t, "timer-bb", "eng-platform", "Owl")
+	due := time.Now().Add(-time.Hour)
+	armed := seatTimer{ID: "timer-bb", Prompt: "merge", Due: due, Role: "eng-platform", Identity: "Owl"}
+	if err := d.putClaim(timerClaim{Origin: "mac", ID: "timer-bb", Due: due, By: d.replicaName(), At: time.Now(), Timer: &armed}); err != nil {
+		t.Fatal(err)
+	}
+	d.takeOverTimers(time.Now())
+	if len(d.timerClaims()) != 0 || len(d.owedClaims()) != 0 {
+		t.Fatalf("a claim with no seat to send it was kept: %+v", d.timerClaims())
+	}
+}
+
+// COI-6182: a daemon that has just started takes nothing over, since the peer it cannot
+// see yet may be about to link. After the settle time it takes the timer.
+func TestADaemonJustStartedTakesNoTimerOverUntilItSettles(t *testing.T) {
+	mac, pod := linkedPair(t)
+	durable(t, mac)
+	durable(t, pod)
+	ownerToken, _ := mac.seatOn(t, "eng-platform-owl", "eng-platform", "Owl")
+	_, moth := pod.seatOn(t, "eng-platform-moth", "eng-platform", "Moth")
+	time.Sleep(1600 * time.Millisecond)
+	due := time.Now().Add(time.Hour)
+	if _, err := mac.client(t).c.request(frame{Type: "timer_add", Token: ownerToken, Body: "merge eco-ops#165", Due: &due}); err != nil {
+		t.Fatal(err)
+	}
+	mac.d.syncTimers()
+	eventually(t, "the pod holds the Mac's timer", func() bool { return len(pod.d.heldTimers()) == 1 })
+	mac.d.mesh.closeAll()
+	eventually(t, "the pod drops the Mac's link", func() bool { return pod.d.mesh.link("mac") == nil })
+
+	late := due.Add(timerLate + time.Second)
+	pod.d.holdLateTimers(late.Add(timerSettle))
+	pod.d.takeOverTimers(late)
+	if len(pod.d.timerClaims()) != 0 {
+		t.Fatalf("a timer was taken over inside the settle time: %+v", pod.d.timerClaims())
+	}
+	pod.d.takeOverTimers(late.Add(timerSettle + time.Second))
+	moth.until("took it over")
+	if len(pod.d.timerClaims()) != 1 {
+		t.Fatalf("the timer was not taken over once the daemon settled: %+v", pod.d.timerClaims())
+	}
+}
+
+// takeoverRig is a durable pod holding the mirror of a peer's long-late timer.
+func takeoverRig(t *testing.T, id, role, identity string) *daemon {
+	t.Helper()
 	d := meshOnlyDaemon(t, "pod.example.ts.net")
 	if _, _, err := d.host.set(hostDurable); err != nil {
 		t.Fatal(err)
 	}
 	due := time.Now().Add(-time.Hour)
-	mirror := `{"origin":"mac","timer":{"id":"timer-aa","prompt":"merge","due":"` + due.UTC().Format(time.RFC3339) + `","role":"eng-platform","identity":"Owl"}}`
-	if _, err := d.timerSet.put("mac:timer-aa", []byte(mirror)); err != nil {
+	mirror := `{"origin":"mac","timer":{"id":"` + id + `","prompt":"merge","due":"` + due.UTC().Format(time.RFC3339) +
+		`","role":"` + role + `","identity":"` + identity + `"}}`
+	if _, err := d.timerSet.put("mac:"+id, []byte(mirror)); err != nil {
 		t.Fatal(err)
 	}
-	d.takeOverTimers(time.Now())
-	if len(d.owedClaims()) != 0 || len(d.heldTimers()) != 0 {
-		t.Fatalf("the timer was left owed: %+v", d.owedClaims())
-	}
-	if claims := d.timerClaims(); len(claims) != 1 || claims[0].Timer != nil {
-		t.Fatalf("the claim was not kept as finished, so the timer could be taken again: %+v", claims)
-	}
+	return d
 }
 
 // A daemon that has just started or woken holds a long-late timer back, since a peer

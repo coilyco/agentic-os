@@ -27,21 +27,28 @@ pub struct Seat {
   pub identity: String,
 }
 
-/// The first live seat of `role` in an `aterm agents --json` answer.
+/// The first live seat of `role` in a `treectl agents --json` answer.
 pub fn seat_of_role(agents_json: &str, role: &str) -> Option<Seat> {
   let roster: Roster = serde_json::from_str(agents_json).ok()?;
   roster.sessions.into_iter().find(|seat| seat.role == role)
 }
 
-/// aterm through a login shell, because a Login Item starts with a bare PATH and
-/// the launcher `aterm bundles` writes resolves it the same way.
-fn aterm(args: &str) -> Option<String> {
-  let output = Command::new("/bin/zsh").args(["-lc", &format!("aterm {args}")]).output().ok()?;
+/// treehouse through a login shell, because a Login Item starts with a bare PATH and
+/// the launcher `treectl bundles` writes resolves it the same way.
+fn treehouse(args: &str) -> Option<String> {
+  let output = Command::new("/bin/zsh").args(["-lc", &format!("treehouse {args}")]).output().ok()?;
   output.status.success().then(|| String::from_utf8_lossy(&output.stdout).into_owned())
 }
 
+/// A treehouse verb's success, stdout and stderr, for one whose failure is an answer too.
+pub fn treehouse_answer(args: &str) -> Option<(bool, String, String)> {
+  let output = Command::new("/bin/zsh").args(["-lc", &format!("treehouse {args}")]).output().ok()?;
+  let text = |bytes: &[u8]| String::from_utf8_lossy(bytes).into_owned();
+  Some((output.status.success(), text(&output.stdout), text(&output.stderr)))
+}
+
 fn live_director() -> Option<Seat> {
-  seat_of_role(&aterm("agents --json")?, DIRECTOR_ROLE)
+  seat_of_role(&treehouse("agents --json")?, DIRECTOR_ROLE)
 }
 
 /// The live director, opened headless first when the daemon holds none. Waits for
@@ -49,7 +56,7 @@ fn live_director() -> Option<Seat> {
 fn ensure_director() -> Option<Seat> {
   let mut waited = Duration::ZERO;
   loop {
-    if aterm("agents --json").is_some() {
+    if treehouse("agents --json").is_some() {
       break;
     }
     if waited >= DAEMON_WAIT {
@@ -61,7 +68,7 @@ fn ensure_director() -> Option<Seat> {
   if let Some(seat) = live_director() {
     return Some(seat);
   }
-  aterm(&format!("--headless --working-directory \"$HOME/projects\" {DIRECTOR_ROLE}"))?;
+  treehouse(&format!("--headless --working-directory \"$HOME/projects\" {DIRECTOR_ROLE}"))?;
   live_director()
 }
 

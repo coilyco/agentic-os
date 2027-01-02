@@ -122,7 +122,7 @@ func moveSeat(deps bypassDeps, item bypassItem) error {
 		time.Sleep(time.Second)
 	}
 	if err := deps.relaunch(item.Entry); err != nil {
-		return fmt.Errorf("closed but not reopened, `treehouse resume %s` retries it: %w", item.Name, err)
+		return fmt.Errorf("closed but not reopened, `treectl resume %s` retries it: %w", item.Name, err)
 	}
 	return nil
 }
@@ -144,7 +144,7 @@ func newBypassCommand() *cli.Command {
 		Description: "Each eligible seat is closed and reopened headless with --resume <conversation> and\n" +
 			"--permission-mode " + defaultPermissionMode + ", so its context carries over. A seat already in bypass\n" +
 			"stays. A seat that is busy, holds a draft, has no recorded conversation, or is the\n" +
-			"caller is skipped and named. Reopening headless drops a window, and `treehouse attach` returns.",
+			"caller is skipped and named. Reopening headless drops a window, and `treectl attach` returns.",
 		Flags: []cli.Flag{
 			&cli.BoolFlag{Name: "dry-run", Usage: "name what would move without closing anything"},
 			&cli.BoolFlag{Name: "busy", Usage: "also move seats that are mid-turn or on a prompt"},

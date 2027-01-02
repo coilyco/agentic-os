@@ -50,12 +50,7 @@ class PushPlugin(private val activity: Activity) : Plugin(activity) {
     private fun accept(intent: Intent?) {
         if (intent?.getBooleanExtra(PushNotifier.TAP, false) != true) return
         val tap = JSObject().apply {
-            put("kind", intent.getStringExtra(PushNotifier.KIND).orEmpty())
-            put("daemon_id", intent.getStringExtra(PushNotifier.DAEMON_ID).orEmpty())
-            put("session", intent.getStringExtra(PushNotifier.SESSION) ?: JSONObject.NULL)
-            put("tag", intent.getStringExtra(PushNotifier.TAG).orEmpty())
-            put("page", intent.getStringExtra(PushNotifier.PAGE) ?: JSONObject.NULL)
-            put("choice", intent.getStringExtra(PushNotifier.CHOICE) ?: JSONObject.NULL)
+            for ((key, value) in PushTap.fields { intent.getStringExtra(it) }) put(key, value ?: JSONObject.NULL)
         }
         // A button press does not auto-cancel as a body tap does, so cancel it here.
         val tag = intent.getStringExtra(PushNotifier.TAG)
@@ -63,9 +58,7 @@ class PushPlugin(private val activity: Activity) : Plugin(activity) {
             NotificationManagerCompat.from(activity).cancel(tag, PushNotifier.ID_FOR_CANCEL)
         }
         // The same tap must not arrive again after the activity is recreated.
-        for (key in listOf(PushNotifier.TAP, PushNotifier.KIND, PushNotifier.DAEMON_ID, PushNotifier.SESSION, PushNotifier.TAG, PushNotifier.CHOICE)) {
-            intent.removeExtra(key)
-        }
+        for (key in PushTap.EXTRAS) intent.removeExtra(key)
         synchronized(lock) { pending = tap }
         trigger("tap", tap)
     }
@@ -90,6 +83,7 @@ class PushPlugin(private val activity: Activity) : Plugin(activity) {
             invoke.resolve(JSObject().apply {
                 put("token", token)
                 put("device", device())
+                put("version", version())
             })
         }
     }
@@ -104,6 +98,13 @@ class PushPlugin(private val activity: Activity) : Plugin(activity) {
     fun takeTap(invoke: Invoke) {
         val tap = synchronized(lock) { pending.also { pending = null } }
         invoke.resolve(JSObject().apply { put("tap", tap ?: JSONObject.NULL) })
+    }
+
+    /** The installed versionName, which the broker logs. Empty when unreadable. */
+    private fun version(): String = try {
+        activity.packageManager.getPackageInfo(activity.packageName, 0).versionName.orEmpty().take(32)
+    } catch (_: Exception) {
+        ""
     }
 
     private fun device(): String {

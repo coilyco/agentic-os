@@ -17,13 +17,13 @@ func newCloseCommand() *cli.Command {
 		ShellComplete: completeSessionName,
 		Usage:         "end a live session and drop it, which closing its window does not",
 		ArgsUsage:     "<role|identity|seat|session|self> | --self",
-		Description: "Targets resolve as `treehouse send`'s do, and one that matches several sessions\n" +
+		Description: "Targets resolve as `treectl send`'s do, and one that matches several sessions\n" +
 			"refuses. An idle claude gets its own /exit first, then SIGTERM, then SIGKILL after\n" +
 			"a grace period. A session holding the operator's unsent draft, their typing in the last 30s, or\n" +
 			"undelivered messages stays open, --force or not. --force overrides unpushed work only.\n" +
-			"`treehouse queue` reads the messages, `treehouse redirect` moves them, `treehouse drop` discards them.\n" +
+			"`treectl queue` reads the messages, `treectl redirect` moves them, `treectl drop` discards them.\n" +
 			"A seat closes a name only after listing it, since names are reused.\n" +
-			"Use `name@ref`, the ref from `treehouse agents`, to name one session exactly.\n" +
+			"Use `name@ref`, the ref from `treectl agents`, to name one session exactly.\n" +
 			"`self`, or --self with no target, ends the caller's own session, found from its session token and never from a\n" +
 			"name, with the same draft and undelivered-message guards. Outside a seat it refuses.\n" +
 			"`self` is reserved, so `self@ref` is how a session actually named self is closed.\n" +
@@ -35,10 +35,10 @@ func newCloseCommand() *cli.Command {
 		Action: func(_ context.Context, cmd *cli.Command) error {
 			self := cmd.Bool("self")
 			if self && cmd.Args().Len() > 0 {
-				return withExit(exitUsage, fmt.Errorf("treehouse close takes --self or a target, not both"))
+				return withExit(exitUsage, fmt.Errorf("treectl close takes --self or a target, not both"))
 			}
 			if !self && cmd.Args().Len() != 1 {
-				return withExit(exitUsage, fmt.Errorf("treehouse close needs one target, or --self to end this seat. `treehouse agents` lists them"))
+				return withExit(exitUsage, fmt.Errorf("treectl close needs one target, or --self to end this seat. `treectl agents` lists them"))
 			}
 			if self || cmd.Args().First() == closeSelfTarget {
 				name, left, err := closeSelf(cmd.Bool("force"))
@@ -75,7 +75,7 @@ const closeSelfTarget = "self"
 // and the reply comes before the end, so the caller reads it while still alive.
 func closeSelf(force bool) (string, string, error) {
 	if strings.TrimSpace(os.Getenv(sessionTokenEnv)) == "" {
-		return "", "", withExit(exitUsage, fmt.Errorf("treehouse close self needs a seat: %s is not set, "+
+		return "", "", withExit(exitUsage, fmt.Errorf("treectl close self needs a seat: %s is not set, "+
 			"so this process is outside every session", sessionTokenEnv))
 	}
 	name, _, left, err := closeRequest(closeSelfFeature, frame{Self: true, Force: force})

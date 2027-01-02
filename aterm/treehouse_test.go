@@ -690,6 +690,28 @@ func TestBrokeredChannelStartsLockedAndTypesOnlyAfterAnAccountsToken(t *testing.
 	}
 }
 
+func TestAnUnlockLogsWhatKindOfClientUnlockedAndNothingItClaimsBeyondThat(t *testing.T) {
+	r := newBrokeredRig(t)
+	for i, tc := range []struct{ sent, want string }{
+		{"android-app", "(client android-app)"},
+		{"web", "(client web)"},
+		{"", "(client unknown)"},
+		{"evil\nforged line", "(client unknown)"},
+	} {
+		c, welcome := r.openLocked(t, fmt.Sprintf("k%d", i))
+		token := r.a.mint(t, unlockTokenType, r.a.unlockClaims(testDaemonID, testOwner, welcome.Unlock.Nonce))
+		if reply, err := c.request(frame{Type: "unlock", UnlockToken: token, ClientKind: tc.sent}); err != nil || reply.Typing == nil || !reply.Typing.Allowed {
+			t.Fatalf("unlock %q: %+v, %v", tc.sent, reply, err)
+		}
+		if !strings.Contains(r.logs.String(), "unlocked with an accounts token "+tc.want) {
+			t.Errorf("a %q client should log %s:\n%s", tc.sent, tc.want, r.logs.String())
+		}
+	}
+	if strings.Contains(r.logs.String(), "forged line") {
+		t.Errorf("a client wrote its own log line:\n%s", r.logs.String())
+	}
+}
+
 func TestBrokeredUnlockRefusesEveryTokenThatIsNotForThisDaemonOwnerChannelAndMoment(t *testing.T) {
 	r := newBrokeredRig(t)
 	other, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
@@ -1049,7 +1071,8 @@ func TestAnAskReachesTheBrokerWithoutItsQuestion(t *testing.T) {
 	}
 }
 
-func TestWaitingSeatsBecomeBrokerEventsOnTheTrackersTerms(t *testing.T) {
+// COI-6371: a finished turn is progress, so the broker is never told of it.
+func TestAFinishedTurnIsNotABrokerEvent(t *testing.T) {
 	notifyRoster(t, "scientist")
 	var mu sync.Mutex
 	state := stateBusy
@@ -1069,11 +1092,8 @@ func TestWaitingSeatsBecomeBrokerEventsOnTheTrackersTerms(t *testing.T) {
 	mu.Unlock()
 	select {
 	case m := <-events:
-		if m.Kind != "done" || m.SessionName != "scientist-evie" || m.Role != "scientist" || m.Identity != "Evie" {
-			t.Fatalf("a finished turn is a done event: %+v", m)
-		}
-	case <-time.After(5 * time.Second):
-		t.Fatal("no event for a seat that finished")
+		t.Fatalf("a finished turn is not an event: %+v", m)
+	case <-time.After(500 * time.Millisecond):
 	}
 }
 

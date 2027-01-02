@@ -29,6 +29,9 @@ func attachTarget(ctx context.Context, cdp *cdpClient, targetID string) (string,
 	if _, err := cdp.call(ctx, attached.SessionID, "Page.enable", nil); err != nil {
 		return "", err
 	}
+	if err := applyViewport(ctx, cdp, attached.SessionID); err != nil {
+		return "", err
+	}
 	return attached.SessionID, nil
 }
 

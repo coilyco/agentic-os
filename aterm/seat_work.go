@@ -82,6 +82,29 @@ func cappedCheckouts(root string) ([]string, int) {
 	return found[:unpushedRepos], len(found) - unpushedRepos
 }
 
+// scratchCheckouts are the checkouts a seat made under its shadow's scratchpad, the
+// worktrees and clones it works in beside the shadow's own, and how many the cap cut.
+func scratchCheckouts(projects string) ([]string, int) {
+	var found []string
+	for _, pad := range globDirs(filepath.Join(filepath.Dir(projects), "tmp", "*", "s", "*", "scratchpad")) {
+		for _, depth := range []string{"*", "*/*"} {
+			matches, _ := filepath.Glob(filepath.Join(pad, depth, ".git"))
+			for _, match := range matches {
+				found = append(found, filepath.Dir(match))
+			}
+		}
+	}
+	if len(found) <= unpushedRepos {
+		return found, 0
+	}
+	return found[:unpushedRepos], len(found) - unpushedRepos
+}
+
+func globDirs(pattern string) []string {
+	matches, _ := filepath.Glob(pattern)
+	return matches
+}
+
 // shadowProjects is the projects directory of the aos session shadow dir sits in, or ""
 // when dir is in none. Its checkouts belong to that one seat.
 func shadowProjects(dir string) string {
@@ -128,7 +151,8 @@ func seatUnpushedWork(pid int, cwd string) string {
 	if projects := seatShadow(pid, cwd); projects != "" {
 		var shadow []string
 		shadow, beyond = cappedCheckouts(projects)
-		repos = append(shadow, repos...)
+		scratch, more := scratchCheckouts(projects)
+		repos, beyond = append(append(shadow, repos...), scratch...), beyond+more
 	}
 	return firstWork(ctx, dedupe(repos), beyond)
 }
@@ -207,12 +231,20 @@ func checkoutWork(ctx context.Context, repo string) (string, error) {
 	}
 	var parts []string
 	if commits > 0 {
-		parts = append(parts, fmt.Sprintf("%d commit(s) on no remote", commits))
+		parts = append(parts, fmt.Sprintf("%d commit(s) on no remote, on %s", commits, onBranch(ctx, repo)))
 	}
 	if changed > 0 {
 		parts = append(parts, fmt.Sprintf("%d changed file(s)", changed))
 	}
 	return strings.Join(parts, ", "), nil
+}
+
+// onBranch names the branch HEAD is on, so a refusal tells the closer where the work is.
+func onBranch(ctx context.Context, repo string) string {
+	if name := gitOutput(ctx, repo, "symbolic-ref", "--short", "--quiet", "HEAD"); name != "" {
+		return "branch " + name
+	}
+	return "a detached HEAD"
 }
 
 // defaultRefs are where a merged branch's content lands, the first one present used.

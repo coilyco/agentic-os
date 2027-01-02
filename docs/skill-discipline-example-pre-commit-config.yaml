@@ -8,7 +8,6 @@ repos:
     rev: aos-precommit-v0.1.0
     hooks:
       - id: check-skills
-      - id: check-composed-skills
       - id: dead-cross-links
       - id: source-doc-refs
       - id: documentation-layout

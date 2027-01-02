@@ -22,6 +22,7 @@ import type { SeatHints } from "./slash";
 import type { Typing } from "./typing";
 import type { MachineKind } from "./machine-kind";
 import type { LinkChannel } from "./link-refs";
+import type { LinearChannel } from "./linear";
 
 export type HostKind = "daemon" | "mock";
 
@@ -124,6 +125,8 @@ export interface Session {
   context?: ContextReading;
   /** Its last turn stopped on its plan's usage limit. Absent while it can run. */
   limit?: UsageLimit;
+  /** The person's switch: resume itself once its limit is over. Off by default. */
+  autoResume?: boolean;
   /** First line of its last finished reply. Absent until read or from an old daemon. */
   lastReply?: string;
   harness?: HarnessSettings;
@@ -147,9 +150,17 @@ export interface Session {
   origin?: "window" | "headless";
   /** Background tasks the seat has running. Absent from a daemon without the field. */
   background?: number;
+  /** Warnings its harness printed, open until dismissed or cleared (COI-4107). */
+  notices?: HarnessNotice[];
   /** Names this session and not its name, which is reused. Close takes `name@ref`. */
   ref?: string;
   failure?: string;
+}
+
+/** One warning a harness printed, and when the daemon first saw it, in ms. */
+export interface HarnessNotice {
+  text: string;
+  since: number;
 }
 
 export type LaunchState = "starting" | "started" | "failed";
@@ -229,6 +240,16 @@ export interface Note {
   at: number;
 }
 
+/** A seat's request for a secret, which the daemon stores and never shows the seat. */
+export interface SecretAsk {
+  id: string;
+  session: string;
+  from: string;
+  path: string;
+  note: string;
+  at: number;
+}
+
 /** An unsent draft the daemon stashed out of a seat's box (COI-5489). */
 export interface StashedDraft {
   id: string;
@@ -293,6 +314,14 @@ export interface Notify {
   at: number;
   /** The Treehouse page a tap opens, in place of the seat. */
   page?: string;
+  /** The ping asks something of Kai: a question, a waiting page, a gate (COI-6416). */
+  needs?: true;
+  /** When it needs her by, epoch ms. Only with `needs`. */
+  deadline?: number;
+  /** The record the ping is about, an https address. */
+  link?: string;
+  /** The daemon sent no push for it, so this client does not chime or raise a notice. */
+  quiet?: true;
 }
 
 export type HostEvent =
@@ -312,7 +341,14 @@ export type HostEvent =
   | { type: "media_focus"; session: string; id: string }
   | { type: "media_closed"; session: string; id: string }
   // The coordinator seat pinged Kai with its notify tool (COI-3517). Played once per id.
-  | { type: "notify"; notify: Notify }
+  // `replay`: a held notice sent again, silently. `kept`: held until seen (COI-6389).
+  | { type: "notify"; notify: Notify; replay?: true; kept?: true }
+  // What a daemon still holds unseen, after any client marked one seen.
+  | { type: "notice_seen"; unseen: string[] }
+  // The daemon keeps notices, so what a person puts away is owed to it.
+  | { type: "notice_log" }
+  // Every ping the daemon kept, newest first, and the ids cleared (COI-6416).
+  | { type: "notify_log"; pings: Notify[]; seen: string[] }
   // Typed input not taken for a reason the lock does not show, or lost to a dead socket.
   | { type: "input_refused"; text: string }
   // The daemon answered this seat's input with its lock, so it did not land (COI-4409).
@@ -333,6 +369,9 @@ export type HostEvent =
   // The daemon's whole set of notes, newest first.
   | { type: "notes"; notes: Note[] }
   | { type: "note_refused"; text: string }
+  | { type: "secret_ask"; ask: SecretAsk }
+  | { type: "secret_settled"; id: string }
+  | { type: "secret_refused"; id: string; text: string }
   // The daemon's whole stash, newest first.
   | { type: "drafts"; drafts: StashedDraft[] }
   | { type: "draft_refused"; text: string }
@@ -352,6 +391,9 @@ export type HostEvent =
   // A dead seat taken off the list for good, or refused (COI-4008).
   | { type: "seat_dismissed"; session: string }
   | { type: "seat_dismiss_refused"; session: string; text: string }
+  // A harness warning closed, or the refusal in the daemon's words (COI-4116).
+  | { type: "notice_dismissed"; session: string; notice: string }
+  | { type: "notice_dismiss_refused"; session: string; notice: string; text: string }
   // A reload asked for, done, or refused, in the daemon's words (COI-3787).
   | { type: "seat_reload"; session: string; state: ReloadState; text: string }
   | { type: "launch"; role: string; state: LaunchState; text: string }
@@ -392,7 +434,7 @@ export type HostEvent =
   | { type: "widget_refused"; text: string }
   | { type: "terminal_opened"; label: string; id: string }
   | { type: "terminal_exit"; id: string; code: number }
-  | { type: "terminal_refused"; label: string; text: string };
+  | { type: "terminal_refused"; label: string; text: string; unlock?: true };
 
 /** MCP Apps views. Only a daemon that forwards them has this. */
 export interface ViewChannel {
@@ -601,6 +643,8 @@ export interface HostConnection {
   readonly views?: ViewChannel;
   /** Only a daemon with a connector configured has one (COI-4760). */
   readonly links?: LinkChannel;
+  /** Only a daemon whose welcome lists `linear-records` has one (COI-5984). */
+  readonly linear?: LinearChannel;
   /** Only a daemon that reads web pages for you has one (COI-4809). */
   readonly previews?: PreviewChannel;
   readonly browser?: BrowserChannel;
@@ -648,8 +692,13 @@ export interface HostConnection {
   dismissPage?(pageId: string, dismissed: boolean): void;
   /** Hands this device's own decisions over, the later winning each page. */
   mergeDismissals?(decisions: PageDecision[]): void;
+  /** Marks a kept notice seen on the daemon, for every device (COI-6389). */
+  markNoticeSeen?(notifyId: string): void;
   /** Puts one note away on the daemon, for every device (COI-5213). */
   dismissNote?(noteId: string): void;
+  /** Types a secret into a form, which the daemon stores and never echoes (COI-5710). */
+  answerSecret?(askId: string, value: string): void;
+  cancelSecret?(askId: string): void;
   /** Types a stashed draft back into its seat's box, unsent (`draft-stash`). */
   restoreDraft?(draftId: string): void;
   discardDraft?(draftId: string): void;
@@ -661,10 +710,18 @@ export interface HostConnection {
   readonly canDismiss?: boolean;
   /** The link is open and may type. Unset on a host with no link to lose. */
   readonly canType?: boolean;
-  /** Takes a dead seat off the Dead list. `aterm resume` can still resume it. */
+  /** Takes a dead seat off the Dead list. `treectl resume` can still resume it. */
   dismissSeat?(session: string, ref: string): void;
+  /** The daemon answers `dismiss_notice`, COI-4107. */
+  readonly canDismissNotice?: boolean;
+  /** Closes one of a seat's harness warnings. The next sessions push drops it. */
+  dismissNotice?(session: string, notice: string): void;
   /** Restarts an idle seat on its own conversation, so it reads its connectors again. */
   reloadSeat?(session: string, ref: string): void;
+  /** The daemon answers `auto_resume`, COI-4042. */
+  readonly canAutoResume?: boolean;
+  /** Switches a seat's resume-by-itself once its usage limit is over. */
+  setAutoResume?(session: string, on: boolean): void;
   attach(sessionId: string, rows: number, cols: number): void;
   /** Asks again for a seat's screen when its replay never drew. No new reference. */
   replay(sessionId: string): void;

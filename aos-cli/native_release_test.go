@@ -157,3 +157,69 @@ func TestWorkNestedUnderTheSessionRootHoldsIt(t *testing.T) {
 		})
 	}
 }
+
+// Roots are read side by side and acted on in lease order, so the same roots
+// stay and go at any pool size. COI-6196
+func TestSessionRootsReadSideBySideKeepTheHeldOneAndReleaseTheRest(t *testing.T) {
+	for _, limit := range []string{"1", "8"} {
+		t.Run("pool "+limit, func(t *testing.T) {
+			t.Setenv(nativeParallelEnv, limit)
+			root := t.TempDir()
+			runtime, repository, held := releasedSession(t, root, "aa11")
+			makeClone := func(sessionRoot string, remote bool) {
+				clone := filepath.Join(sessionRoot, "tmp", "two")
+				testGit(t, root, "init", "--initial-branch=main", clone)
+				testGit(t, clone, "config", "user.email", "test@example.com")
+				testGit(t, clone, "config", "user.name", "AOS Test")
+				commitFile(t, clone, "a.txt", "a")
+				if remote {
+					testGit(t, clone, "remote", "add", "origin", "https://example.invalid/owner/two.git")
+					testGit(t, clone, "update-ref", "refs/remotes/origin/main", "HEAD")
+					testGit(t, clone, "switch", "-c", "side")
+					commitFile(t, clone, "b.txt", "b")
+					testGit(t, clone, "switch", "main")
+				}
+			}
+			makeClone(held.SessionRoot, true)
+			others := []nativeLease{}
+			for _, id := range []string{"bb22", "cc33"} {
+				sessionRoot := filepath.Join(root, "sessions", id)
+				worktree := filepath.Join(sessionRoot, "projects", "owner", "one")
+				branch := "aos/claude/" + id
+				testGit(t, repository, "worktree", "add", "-b", branch, worktree, "main")
+				released := runtime.Now
+				lease := nativeLease{
+					ID: id, Harness: "claude", SessionRoot: sessionRoot,
+					DeadSince: &released, Released: &released,
+					Artifacts: []nativeArtifact{{Repository: repository, Worktree: worktree, Branch: branch}},
+				}
+				if err := writeNativeJSON(nativeStatePath(runtime, "leases", id+".json"), lease); err != nil {
+					t.Fatal(err)
+				}
+				makeClone(sessionRoot, false)
+				others = append(others, lease)
+			}
+
+			var log bytes.Buffer
+			runtime.Stderr = &log
+			if _, err := cleanDeadNativeSessions(runtime); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := os.Stat(held.SessionRoot); err != nil {
+				t.Fatalf("the session holding a real clone's work was removed: %v\n%s", err, log.String())
+			}
+			if !strings.Contains(log.String(), "preserving session aa11") ||
+				!strings.Contains(log.String(), "branch side: 1 commit(s)") {
+				t.Fatalf("the held session is not named: %q", log.String())
+			}
+			for _, lease := range others {
+				if _, err := os.Stat(lease.SessionRoot); !os.IsNotExist(err) {
+					t.Fatalf("session %s was not released: %v\n%s", lease.ID, err, log.String())
+				}
+				if !strings.Contains(log.String(), "released session "+lease.ID) {
+					t.Fatalf("session %s is not logged as released: %q", lease.ID, log.String())
+				}
+			}
+		})
+	}
+}

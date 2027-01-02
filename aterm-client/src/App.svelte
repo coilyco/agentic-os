@@ -29,6 +29,8 @@
   import HostPanel from "./panels/HostPanel.svelte";
   import LaunchPanel from "./panels/LaunchPanel.svelte";
   import ConfigurationPanel from "./panels/ConfigurationPanel.svelte";
+  import LinearPanel from "./panels/LinearPanel.svelte";
+  import NotificationsPanel from "./panels/NotificationsPanel.svelte";
   import SettingsPanel from "./panels/SettingsPanel.svelte";
   import SessionPanel from "./panels/SessionPanel.svelte";
 
@@ -36,7 +38,7 @@
   const role = $derived(session ? roleFor(session, app.roles) : startRoles().find((candidate) => candidate.slug === app.selectedRole));
   const waiting = $derived(waitingSeats());
   // A seat on screen draws the link banner itself, between its two full-height sidebars.
-  const seatShown = $derived(!app.settingsOpen && !app.configurationOpen && !!role && !!session && session.state !== "failed");
+  const seatShown = $derived(!app.settingsOpen && !app.configurationOpen && !app.linearOpen && !app.notificationsOpen && !!role && !!session && session.state !== "failed");
   // The page on screen, or on its way, which the address and the tab name (COI-5509).
   const shownPage = $derived(pageId(app.hostedPages.open?.page ?? app.pageOpen ?? pageWait.page));
   const pageTitle = $derived.by(() => {
@@ -53,14 +55,14 @@
   $effect(() => {
     if (IN_APP || shownPage === addressed) return;
     addressed = shownPage;
-    history.replaceState(history.state, "", shownPage ? pagePath(import.meta.env.BASE_URL, shownPage) : import.meta.env.BASE_URL);
+    history.replaceState(history.state, "", (shownPage ? pagePath(import.meta.env.BASE_URL, shownPage) : import.meta.env.BASE_URL) + location.hash);
   });
   // A step through history can land on an entry that names another page, or one now closed.
   $effect(() => {
     const restate = () => {
       if (IN_APP) return;
-      if (shownPage) history.replaceState(history.state, "", pagePath(import.meta.env.BASE_URL, shownPage));
-      else if (pageFromLocation("", location.pathname)) history.replaceState(history.state, "", import.meta.env.BASE_URL);
+      if (shownPage) history.replaceState(history.state, "", pagePath(import.meta.env.BASE_URL, shownPage) + location.hash);
+      else if (pageFromLocation("", location.pathname)) history.replaceState(history.state, "", import.meta.env.BASE_URL + location.hash);
     };
     window.addEventListener("popstate", restate);
     return () => window.removeEventListener("popstate", restate);
@@ -126,7 +128,7 @@
 <!-- The page behind the reader is inert, so Tab out of the sandboxed frame has nowhere to go but back into the reader. -->
 <!-- Above the shell, not inside it, so the seat menu that drops over the page cannot cover it. -->
 <div class="frame">
-<div class="shell" class:resting={!app.selectedSession && !app.selectedRole && !app.settingsOpen && !app.configurationOpen} inert={app.pageOpen !== null || app.hostedPages.open !== null || (approvals.list.length > 0 && currentApproval(Date.now()) !== null)}>
+<div class="shell" class:covered={pageWait.page !== null} class:resting={!app.selectedSession && !app.selectedRole && !app.settingsOpen && !app.configurationOpen && !app.linearOpen && !app.notificationsOpen} inert={pageWait.page !== null || app.pageOpen !== null || app.hostedPages.open !== null || (approvals.list.length > 0 && currentApproval(Date.now()) !== null)}>
   <Sidebar />
   <Vine seed={spotSeed(1)} />
   <main>
@@ -137,11 +139,15 @@
     <SeatToast />
     <OpenAtLoginAsk />
     <CrashReportsAsk />
-    <div id="main-panel" class="panel-root" class:clear-bottom={app.settingsOpen || app.configurationOpen || !(role && session && session.state !== "failed")} role="tabpanel" aria-labelledby={labelledBy} aria-label={selectedHost()?.label}>
+    <div id="main-panel" class="panel-root" class:clear-bottom={app.settingsOpen || app.configurationOpen || app.linearOpen || app.notificationsOpen || !(role && session && session.state !== "failed")} role="tabpanel" aria-labelledby={labelledBy} aria-label={selectedHost()?.label}>
     {#if app.settingsOpen}
       <SettingsPanel />
     {:else if app.configurationOpen}
       <ConfigurationPanel />
+    {:else if app.linearOpen}
+      <LinearPanel />
+    {:else if app.notificationsOpen}
+      <NotificationsPanel />
     {:else if role && session && session.state !== "failed"}
       {#key session.id}
         <SessionPanel {role} {session} />
@@ -159,6 +165,8 @@
 <style>
   /* viewport-fit=cover draws under the status bar, the cutout and the Android nav buttons, so the shell keeps clear of them (COI-2817). */
   .frame { height: 100%; display: flex; flex-direction: column; }
+  /* A page opening from its address shows only its own loading screen (COI-6366). */
+  .shell.covered { visibility: hidden; }
   .shell { flex: 1; min-height: 0; display: flex; padding: var(--top-clear) var(--safe-right) 0 var(--safe-left); }
   main { flex: 1; min-width: 0; display: flex; flex-direction: column; overflow: auto; }
   /* A seat with its rail runs to the window's top, so both sidebars are full height (COI-4717). */

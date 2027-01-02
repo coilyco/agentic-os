@@ -129,7 +129,6 @@
   "frontend-eng",
   "game-dev",
   "prod-director",
-  "dev-advocate",
   "analyst",
   "psych",
   "reporter",
@@ -149,18 +148,6 @@
     "tenacious"
    ],
    "purpose": "Assure that declared controls actually fire on live behavior, remediate the ones that do not, and leave the record that says which."
-  },
-  "dev-advocate": {
-   "display_name": "Developer Advocate",
-   "favorite_color": "#f7a060",
-   "identity": {
-    "name": "Panda-Goose"
-   },
-   "personalities": [
-    "warm",
-    "outward"
-   ],
-   "purpose": "Turn real portfolio work and audience evidence into accurate content, respectful conversations, and informed commitments."
   },
   "frontend-eng": {
    "display_name": "Frontend Engineer",

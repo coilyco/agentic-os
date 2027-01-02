@@ -13,8 +13,8 @@ var selfCloseDelay = 500 * time.Millisecond
 // draft reads zero after Ctrl+U or Esc Esc mid-thought. See references/kai-draft.md.
 var closeTypingHold = 30 * time.Second
 
-// kaiHold names Kai's hold on s, or "" when she has none.
-func (s *ptySession) kaiHold(now time.Time) string {
+// operatorHold names the operator's hold on s, or "" when there is none.
+func (s *ptySession) operatorHold(now time.Time) string {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	switch {
@@ -26,14 +26,14 @@ func (s *ptySession) kaiHold(now time.Time) string {
 	return ""
 }
 
-// closeHeld refuses a close or reload while Kai's draft, her recent typing or undelivered
+// closeHeld refuses a close or reload while the operator's draft, typing or undelivered
 // messages hold the session. No --force lifts it, as a seat passes that flag (COI-3856).
 func closeHeld(s *ptySession) error {
-	held, way := s.kaiHold(time.Now()), ""
+	held, way := s.operatorHold(time.Now()), ""
 	if held == "" {
 		if pending := s.view().Pending; pending > 0 {
 			held = fmt.Sprintf("%d undelivered message(s)", pending)
-			way = fmt.Sprintf(". The operator or the director can read them with `treehouse queue %[1]s`, move them with `treehouse redirect %[1]s <seat>`, or discard them with `treehouse drop %[1]s`", s.name)
+			way = fmt.Sprintf(". The operator or the director can read them with `treectl queue %[1]s`, move them with `treectl redirect %[1]s <seat>`, or discard them with `treectl drop %[1]s`", s.name)
 		}
 	}
 	if held == "" {
@@ -77,7 +77,7 @@ func closeUnpushed(s *ptySession, force bool) error {
 func (d *daemon) closeSelf(cl *client, message frame) error {
 	s := d.byToken(message.Token)
 	if s == nil {
-		return withExit(exitUsage, fmt.Errorf("treehouse close self needs a seat: no live session answers to this caller's token"))
+		return withExit(exitUsage, fmt.Errorf("treectl close self needs a seat: no live session answers to this caller's token"))
 	}
 	if err := closeHeld(s); err != nil {
 		return err

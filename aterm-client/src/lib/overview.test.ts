@@ -44,7 +44,7 @@ describe("groupSeats", () => {
   it("orders the groups needs you, working, done", () => {
     const groups = groupSeats([seat("d"), seat("w", { state: "working" }), seat("n")], { ...none, needs: new Set(["n"]) });
     expect(keys(groups)).toEqual(["needs", "working", "done"]);
-    expect(groups.map((group) => group.title)).toEqual(["Needs you", "Working", "Done"]);
+    expect(groups.map((group) => group.title)).toEqual(["Waiting", "Working", "Done"]);
   });
 
   it("leaves an empty group out, so no heading sits over nothing", () => {

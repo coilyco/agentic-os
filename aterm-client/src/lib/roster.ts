@@ -19,6 +19,8 @@ export interface Role {
   launchable: boolean;
   /** The roster says a seat of this role starts pinned. Absent is false. */
   pinnedByDefault?: boolean;
+  /** The tab the host says this role's seats open on. Absent leaves it to the client. */
+  opensOn?: string;
   seats: Seat[];
 }
 
@@ -46,7 +48,7 @@ function alternatesOf(identity: Record<string, unknown>): { alternates?: string[
   return names.length ? { alternates: names } : {};
 }
 
-/** Decodes `aterm --list --json`, refusing any other contract instead of guessing. */
+/** Decodes `treectl --list --json`, refusing any other contract instead of guessing. */
 export function parseRoster(input: unknown): Role[] {
   const root = record(input, "roster");
   if (root.format !== FORMAT) {
@@ -68,6 +70,7 @@ export function parseRoster(input: unknown): Role[] {
       ...alternatesOf(record(role.identity, `${slug}.identity`)),
       launchable: role.launchable === true,
       ...(role.pinned_by_default === true ? { pinnedByDefault: true } : {}),
+      ...(typeof role.opens_on === "string" && role.opens_on !== "" ? { opensOn: role.opens_on } : {}),
       seats: seats.map((rawSeat, seatIndex) => {
         const seat = record(rawSeat, `${slug}.seats[${seatIndex}]`);
         return {

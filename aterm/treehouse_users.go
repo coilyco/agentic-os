@@ -37,6 +37,15 @@ func (b *brokeredGate) challenge(cl *client) *unlockOffer {
 	return &unlockOffer{DaemonID: b.verifier.identity.ID, Nonce: cl.unlockNonce}
 }
 
+// loggedClientKind keeps the words a client may claim, so a frame writes no log line.
+func loggedClientKind(kind string) string {
+	switch kind {
+	case "android-app", "app", "web":
+		return kind
+	}
+	return "unknown"
+}
+
 // unlockFrame answers an unlock frame. The token never reaches a log or a reply.
 func (b *brokeredGate) unlockFrame(cl *client, message frame) error {
 	if b == nil || !cl.brokered {
@@ -57,6 +66,6 @@ func (b *brokeredGate) unlockFrame(cl *client, message frame) error {
 		return refused
 	}
 	cl.asserted, cl.unlockNonce = true, ""
-	b.host.logf("a brokered channel unlocked with an accounts token")
+	b.host.logf("a brokered channel unlocked with an accounts token (client %s)", loggedClientKind(message.ClientKind))
 	return cl.c.write(frame{Type: "typing", ID: message.ID, Typing: b.host.typingStanding(cl)})
 }

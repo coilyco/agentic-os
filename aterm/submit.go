@@ -38,6 +38,7 @@ var (
 // submit types a message, then presses Enter again for as long as the text is
 // still in the seat's prompt box.
 func (s *ptySession) submit(t *delivery, text string, paste bool) error {
+	began := time.Now()
 	before := 0
 	if s.seat == "claude" {
 		_, _, before = s.readClaude(text)
@@ -51,7 +52,7 @@ func (s *ptySession) submit(t *delivery, text string, paste bool) error {
 		s.submitHeld()
 	}
 	if s.seat == "claude" {
-		return s.confirmClaude(t, text, before)
+		return s.confirmClaude(t, text, before, began)
 	}
 	for retry := 0; ; retry++ {
 		if s.boxCleared(text) {

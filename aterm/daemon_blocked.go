@@ -145,6 +145,7 @@ func (d *daemon) watchBlocked(done <-chan struct{}, every time.Duration) {
 				d.reportBlocked(s, now)
 				d.alertQueued(s, now)
 				d.answerLimit(s, now)
+				d.autoResume(s, now)
 			}
 		}
 	}

@@ -68,7 +68,7 @@ TRIFECTA_MAX_LINES = 160
 TRIFECTA_MAX_CHARS = 12_500
 
 # AGENTS.md carries universal-fire context after selective capability detail
-# moves into ordinary and composed skills. Repos may set their own via config.
+# moves into skills. Repos may set their own via config.
 AGENTS_DEFAULT_MAX_LINES = TRIFECTA_MAX_LINES * 2
 AGENTS_DEFAULT_MAX_CHARS = TRIFECTA_MAX_CHARS * 2
 
@@ -82,7 +82,6 @@ README_DEFAULT_MAX_CHARS = TRIFECTA_MAX_CHARS
 SIZE_CAP_EXEMPT_BASENAMES = {
     "CODE_OF_CONDUCT.md",
     "SKILL.md",
-    "COMPOSED.md",
 }
 
 # The org landing page, whose shape belongs to GitHub rather than
@@ -182,7 +181,6 @@ def is_harness_override(name: str) -> bool:
 
 SKILL_PATHS = (
     (".agents", "skills"),
-    (".agents", "composed"),
     (".claude", "skills"),
     ("skills",),
 )
@@ -445,7 +443,7 @@ def check_markdown_locations() -> list[str]:
 def check_skill_flatness(repo_root: Path | None = None) -> list[str]:
     """Flag nested sub-skills, not support material.
 
-    The skill loader only sees top-level skill dirs. SKILL.md or COMPOSED.md
+    The skill loader only sees top-level skill dirs. SKILL.md
     nested below the top level is invisible and must move up. Support subdirs
     are fine because the rule targets hidden sub-skills.
     """
@@ -461,19 +459,18 @@ def check_skill_flatness(repo_root: Path | None = None) -> list[str]:
                 continue
             if should_skip(skill_dir.relative_to(root)):
                 continue
-            for entrypoint in ("SKILL.md", "COMPOSED.md"):
-                for nested in sorted(skill_dir.rglob(entrypoint)):
-                    if nested.parent == skill_dir:
-                        continue
-                    rel = nested.relative_to(root)
-                    if should_skip(rel):
-                        continue
-                    if is_excluded(rel, excludes) or is_build_output(rel, root):
-                        continue
-                    violations.append(
-                        f"{rel.as_posix()}: nested {entrypoint} must not hide below "
-                        f"the top-level skill dir. Move this sub-skill beside the others."
-                    )
+            for nested in sorted(skill_dir.rglob("SKILL.md")):
+                if nested.parent == skill_dir:
+                    continue
+                rel = nested.relative_to(root)
+                if should_skip(rel):
+                    continue
+                if is_excluded(rel, excludes) or is_build_output(rel, root):
+                    continue
+                violations.append(
+                    f"{rel.as_posix()}: nested SKILL.md must not hide below "
+                    f"the top-level skill dir. Move this sub-skill beside the others."
+                )
     return violations
 
 

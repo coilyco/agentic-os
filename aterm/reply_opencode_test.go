@@ -106,7 +106,7 @@ func TestOpencodeReplyReadsTheSeatsOwnTopLevelSessionFromARealDatabase(t *testin
 		`INSERT INTO part VALUES ('prt_4', 'msg_5', 'ses_mine', `+itoa(ms(7*time.Second))+`, '{"type":"text","text":"The whole answer."}');`,
 		`INSERT INTO part VALUES ('prt_5', 'msg_5', 'ses_mine', `+itoa(ms(8*time.Second))+`, '{"type":"text","synthetic":true,"text":"harness note"}');`,
 	)
-	entry := ledgerEntry{Name: "dev-advocate-a-1111", Seat: "opencode", Cwd: cwd, Home: home, Started: start}
+	entry := ledgerEntry{Name: "prod-manager-a-1111", Seat: "opencode", Cwd: cwd, Home: home, Started: start}
 	view, err := replyOf(entry, nil)
 	if err != nil || view.Text != "The whole answer." || !view.Complete || !strings.HasSuffix(view.Source, "opencode.db#ses_mine") {
 		t.Fatalf("reply = %+v err = %v", view, err)

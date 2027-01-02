@@ -14,7 +14,7 @@ Legacy JSON remains a rollout fallback. No embedded roster exists. Exact
 ### Role scope
 
 The plan carries a per-role selection beside residency, and an assigned-role
-launch links only its own role's selection. A `treehouse gamedev`
+launch links only its own role's selection. A `treectl gamedev`
 launch links the game checkouts, a `platform` launch does
 not, and neither pays for worktrees it will never open.
 
@@ -88,9 +88,9 @@ qualifying passes span at least two days.
 
 ## Serialized repositories
 
-The serialized set is three checkouts on a native Windows host:
-`coilyco/eco-app`, `coilyco/eco-mods`, and
-`coilyco/eco-ops`. Projection links no worktree for them, the fleet pass
+The serialized set is four checkouts on a native Windows host:
+`coilyco/eco-app`, `coilyco/eco-mods`, `coilyco/eco-ops`, and
+`coilyco/tally`. Projection links no worktree for them, the fleet pass
 neither switches nor deletes their branches, and unexpected-clone detection
 never counts them, so a direct checkout under `$PROJECTS_ROOT` survives every
 qualifying pass whether or not compiled residency names it.

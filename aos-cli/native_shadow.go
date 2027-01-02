@@ -27,7 +27,7 @@ const (
 	nativeDeadSessionGrace     = 24 * time.Hour
 	nativeLockPoll             = 100 * time.Millisecond
 	nativeLockNotice           = 5 * time.Second
-	nativeLockWait             = 2 * time.Minute
+	nativeLockWait             = 10 * time.Minute
 	nativeLockGrace            = 5 * time.Second
 	nativeDeleteScans          = 3
 	nativeSessionIDAttempts    = 64
@@ -287,6 +287,9 @@ func runNativeShadow(ctx context.Context, cmd *cli.Command) error {
 		if err = exportRoleEnvironment(role, pinnedEnv); err != nil {
 			return err
 		}
+	}
+	if command, err = applyRoleMemoryPolicy(command, harness, role); err != nil {
+		return err
 	}
 	if nativeLaunchSpecEnabled() {
 		if command, err = resolveSpecLaunch(ctx, command); err != nil {
@@ -1052,7 +1055,8 @@ func cleanNativeSessionsWhere(runtime nativeRuntime, pick func(nativeLease) bool
 		})
 	}
 	cleanNativeArtifactsByRepository(pending)
-	for _, entry := range pending {
+	holds := nativeSessionRootHolds(pending)
+	for index, entry := range pending {
 		path := entry.path
 		lease := entry.lease
 		expired := entry.expired
@@ -1086,7 +1090,7 @@ func cleanNativeSessionsWhere(runtime nativeRuntime, pick func(nativeLease) bool
 		live.addArtifacts(remaining)
 		keep := len(remaining) > 0 || !expired
 		if !keep {
-			if hold := nativeSessionRootHold(lease.SessionRoot, nil); hold != "" {
+			if hold := holds[index]; hold != "" {
 				fmt.Fprintf(runtime.Stderr, "aos: preserving session %s: %s\n", lease.ID, hold)
 				keep = true
 			} else if err := os.RemoveAll(lease.SessionRoot); err != nil {
@@ -1112,6 +1116,33 @@ func cleanNativeSessionsWhere(runtime nativeRuntime, pick func(nativeLease) bool
 	}
 	reportNativeStuckLeases(runtime, stuck)
 	return live, nil
+}
+
+// nativeSessionRootHolds reads the removable session roots side by side, so the
+// lease loop acts on readings in order. A serial walk was 12.5 s of reclaim.
+func nativeSessionRootHolds(pending []nativePendingLease) []string {
+	holds := make([]string, len(pending))
+	readable := []int{}
+	for index, entry := range pending {
+		if !entry.expired {
+			continue
+		}
+		released := true
+		for _, result := range entry.results {
+			if result.err != nil || !result.cleaned {
+				released = false
+				break
+			}
+		}
+		if released {
+			readable = append(readable, index)
+		}
+	}
+	runParallel(len(readable), nativeParallelLimit(), func(slot int) {
+		index := readable[slot]
+		holds[index] = nativeSessionRootHold(pending[index].lease.SessionRoot, nil)
+	})
+	return holds
 }
 
 // nativePendingLease is a dead lease whose worktrees this pass tries to release.
@@ -2722,10 +2753,12 @@ var nativeSerializedIdentities = map[string]bool{
 	"coilyco/eco-app":  true,
 	"coilyco/eco-mods": true,
 	"coilyco/eco-ops":  true,
+	"coilyco/tally":    true,
 	// Legacy owner dir, until the tower's checkouts move under coilyco/.
 	"coilyco-gaming/eco-app":  true,
 	"coilyco-gaming/eco-mods": true,
 	"coilyco-gaming/eco-ops":  true,
+	"coilyco-gaming/tally":    true,
 }
 
 // nativeClaudeSeatsGOOS decides whether a launch refills the shared Claude login.

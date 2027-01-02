@@ -214,7 +214,7 @@ func (r *stashRig) view() sessionView {
 
 func (r *stashRig) drafted(want bool) {
 	r.t.Helper()
-	waitFor(r.t, fmt.Sprintf("kai_drafting %v", want), 10*time.Second, func() bool { return r.view().Drafted == want })
+	waitFor(r.t, fmt.Sprintf("operator_drafting %v", want), 10*time.Second, func() bool { return r.view().Drafted == want })
 }
 
 func (r *stashRig) drafts() []stashedDraft {

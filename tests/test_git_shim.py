@@ -250,3 +250,43 @@ def test_git_still_runs_when_the_caller_passes_no_path(stubs: Path, tmp_path: Pa
     result = subprocess.run([str(stubs / "git"), "--version"], cwd=tmp_path, env=env,
                             capture_output=True, text=True)
     assert result.returncode == 0 and result.stdout.startswith("git version"), result.stderr
+
+
+def test_a_call_that_runs_no_hook_loads_neither_shutil_nor_subprocess(stubs: Path, tmp_path: Path) -> None:
+    """Both imports are 17 ms a call, so the lookup and the hook probe load them only when used (COI-6204)."""
+    probe = (
+        "import sys; sys.path.insert(0, sys.argv[1]); import git_guard;"
+        "assert git_guard.refusal(['status']) is None; assert git_guard.real_git()[0];"
+        "assert 'shutil' not in sys.modules and 'subprocess' not in sys.modules, sorted(sys.modules)"
+    )
+    result = subprocess.run(["python3", "-I", "-S", "-c", probe, str(stubs)], cwd=tmp_path,
+                            env={**BASE_ENV, "PATH": SYSTEM_PATH}, capture_output=True, text=True)
+    assert result.returncode == 0, result.stderr
+
+
+def test_which_git_answers_as_shutil_which_does(tmp_path: Path) -> None:
+    probe = (
+        "import os, shutil, sys; sys.path.insert(0, sys.argv[1]); import git_guard;"
+        "a, b, c = sys.argv[2:5];"
+        "path = os.pathsep.join([a, b, c, '/usr/bin']);"
+        "assert git_guard.which_git(path) == shutil.which('git', path=path), (git_guard.which_git(path),);"
+        "assert git_guard.which_git('') is None and shutil.which('git', path='') is None;"
+        "assert git_guard.which_git(a) is None and shutil.which('git', path=a) is None"
+    )
+    plain, plain_dir, no_exec = tmp_path / "a", tmp_path / "b", tmp_path / "c"
+    for directory in (plain, plain_dir, no_exec):
+        directory.mkdir()
+    (plain_dir / "git").mkdir()
+    (no_exec / "git").write_text("#!/bin/sh\n")
+    (no_exec / "git").chmod(0o644)
+    result = subprocess.run(
+        ["python3", "-I", "-c", probe, str(ROOT / "scripts" / "fs-shims"), str(plain), str(plain_dir), str(no_exec)],
+        cwd=tmp_path, capture_output=True, text=True)
+    assert result.returncode == 0, result.stderr
+
+
+def test_the_stub_runs_when_invoked_by_bare_name_from_its_own_directory(stubs: Path) -> None:
+    """With no slash in $0 the stub names its directory as `.`, as dirname did."""
+    result = subprocess.run(["sh", "git", "--version"], cwd=stubs, env={**BASE_ENV, "PATH": SYSTEM_PATH},
+                            capture_output=True, text=True)
+    assert result.returncode == 0 and result.stdout.startswith("git version"), result.stderr

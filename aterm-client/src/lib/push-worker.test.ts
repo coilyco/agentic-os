@@ -220,6 +220,17 @@ describe("a page's push", () => {
     expect(worker.opened).toEqual([`${SCOPE}p/${page}`]);
   });
 
+  it("opens a ping on its Notifications row, in a window or a new one", async () => {
+    const worker = boot();
+    await worker.push({ kind: "notify", session: "s1", title: "Grading", body: "b", note: "n-7" });
+    expect(worker.shown[0]!.options.data).toEqual({ session: "s1", note: "n-7" });
+    await worker.tap(worker.shown[0]!.options.data);
+    expect(worker.opened).toEqual([`${SCOPE}#/notifications/n-7`]);
+    const open = windowOf();
+    await boot([open]).tap({ session: "s1", note: "n-7" });
+    expect(open.postMessage).toHaveBeenCalledWith({ type: "aterm-open-note", note: "n-7" });
+  });
+
   it("tells an open window to show it", async () => {
     const open = windowOf();
     await boot([open]).tap({ session: "s1", page });

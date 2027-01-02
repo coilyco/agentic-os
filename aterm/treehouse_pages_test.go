@@ -40,10 +40,16 @@ type fakePages struct {
 	pages  map[string]map[string]string
 	titles map[string]string
 	pinned map[string]bool
+	// seats is the Treehouse-Seat header a publish carried, by page.
+	seats map[string]string
+	share fakeShares
+	// dismissed is the account's set, merged later-at-wins like the host. down answers 404.
+	dismissed map[string]pageDismissal
+	down      bool
 }
 
 func newFakePages(t *testing.T) *fakePages {
-	p := &fakePages{pages: map[string]map[string]string{}, titles: map[string]string{}, pinned: map[string]bool{}}
+	p := &fakePages{pages: map[string]map[string]string{}, titles: map[string]string{}, pinned: map[string]bool{}, seats: map[string]string{}}
 	p.server = httptest.NewServer(http.HandlerFunc(p.handle))
 	t.Cleanup(p.server.Close)
 	return p
@@ -56,6 +62,13 @@ func (p *fakePages) handle(w http.ResponseWriter, r *http.Request) {
 	}
 	p.mu.Lock()
 	defer p.mu.Unlock()
+	if p.share.handle(w, r) {
+		return
+	}
+	if r.URL.Path == "/v1/dismissals" {
+		p.handleDismissals(w, r)
+		return
+	}
 	id, _ := strings.CutPrefix(r.URL.Path, "/v1/pages/")
 	if page, ok := strings.CutSuffix(id, "/pin"); ok {
 		if p.pages[page] == nil {
@@ -70,7 +83,7 @@ func (p *fakePages) handle(w http.ResponseWriter, r *http.Request) {
 	case r.Method == http.MethodGet && r.URL.Path == "/v1/pages":
 		var items []pageItem
 		for page, files := range p.pages {
-			items = append(items, pageItem{Page: page, Title: p.titles[page], Files: len(files)})
+			items = append(items, pageItem{Page: page, Title: p.titles[page], Files: len(files), Pinned: p.pinned[page]})
 		}
 		_ = json.NewEncoder(w).Encode(map[string]any{"pages": items})
 	case r.Method == http.MethodDelete:
@@ -108,8 +121,10 @@ func (p *fakePages) handle(w http.ResponseWriter, r *http.Request) {
 				p.titles[page] = string(body)
 			}
 		}
-		p.pages[page] = files
-		_ = json.NewEncoder(w).Encode(pageItem{Page: page, Title: p.titles[page], Files: len(files)})
+		p.pages[page], p.seats[page] = files, r.Header.Get("Treehouse-Seat")
+		chars := 5
+		scripted := strings.Contains(files["index.html"], "<script")
+		_ = json.NewEncoder(w).Encode(pageItem{Page: page, Title: p.titles[page], Files: len(files), Seat: p.seats[page], TextChars: &chars, ScriptWritten: scripted})
 	default:
 		http.Error(w, `{"error":"not_found"}`, http.StatusNotFound)
 	}
@@ -150,6 +165,9 @@ func TestPublishPageSendsAFileOrADirectoryAsTheDaemon(t *testing.T) {
 	if got := pages.pages["pg_abcdefghijklmnopqrst"]; got["index.html"] != "<h1>one</h1>" || len(got) != 1 {
 		t.Fatalf("a single file is sent as index.html: %v", got)
 	}
+	if pages.seats["pg_abcdefghijklmnopqrst"] != "eng-platform-test" || reply.Page.Seat != "eng-platform-test" {
+		t.Fatalf("a publish names its seat to the host: %q, reply %+v", pages.seats["pg_abcdefghijklmnopqrst"], reply.Page)
+	}
 
 	dir := filepath.Join(cwd, "site")
 	for path, body := range map[string]string{"index.html": "<p>i</p>", "assets/app.js": "1", ".git/HEAD": "x", ".env": "SECRET=1"} {
@@ -182,6 +200,23 @@ func TestPublishPageSendsAFileOrADirectoryAsTheDaemon(t *testing.T) {
 	_, err = r.call(s, frame{Type: "page_remove", PageID: "pg_abcdefghijklmnopqrst"})
 	if err == nil || !strings.Contains(err.Error(), "on the host that hosts it") {
 		t.Fatalf("a missing page should say where a hosted one is removed: %v", err)
+	}
+}
+
+// COI-6407: a page the host guesses is written by script says so to its seat.
+func TestPublishPageWarnsWhenItsWordsComeFromScript(t *testing.T) {
+	r, _ := pagesRig(t)
+	s, _ := r.seat("eng-platform-test")
+	built, err := r.call(s, frame{Type: "page_publish", Title: "Built", HTML: "<div id=app></div><script>app.innerText='hi'</script>"})
+	if err != nil || !strings.Contains(built.Text, "Read aloud may find little to read") {
+		t.Fatalf("a script-built page should warn: %+v %v", built, err)
+	}
+	if line := publishedLine(*built.Page, built.Text); !strings.Contains(line, "words may come from script") {
+		t.Fatalf("the CLI line carries the note: %q", line)
+	}
+	plain, err := r.call(s, frame{Type: "page_publish", Title: "Plain", HTML: "<h1>words</h1>"})
+	if err != nil || plain.Text != "" {
+		t.Fatalf("a page with words has no note: %+v %v", plain, err)
 	}
 }
 
@@ -286,8 +321,9 @@ func TestPagesNeedAConfiguredHostAndALiveSeat(t *testing.T) {
 	}
 }
 
-// COI-4648: each page has its URL, and only a coordinator's new page pings.
-func TestACoordinatorsNewPagePingsAndEveryPageHasItsURL(t *testing.T) {
+// COI-4648, COI-6371: each page has its URL, a coordinator's new page is kept quietly,
+// and it pushes only when it needs Kai.
+func TestACoordinatorsNewPageIsKeptQuietlyAndPushesOnlyWhenItNeedsKai(t *testing.T) {
 	r, _ := pagesRig(t)
 	r.d.roster = flaggedRoster(t, "eng-platform")
 	link, err := url.Parse("https://client.example/aterm/")
@@ -300,18 +336,19 @@ func TestACoordinatorsNewPagePingsAndEveryPageHasItsURL(t *testing.T) {
 	worker, workerDir := r.seat("scientist-test")
 	boss, bossDir := r.seat("eng-platform-test")
 	boss.role = "eng-platform"
-	publish := func(s *ptySession, cwd, page string) frame {
+	publishAs := func(s *ptySession, cwd, page string, needs bool) frame {
 		t.Helper()
 		path := filepath.Join(cwd, "answer.html")
 		if err := os.WriteFile(path, []byte("<h1>one</h1>"), 0o600); err != nil {
 			t.Fatal(err)
 		}
-		reply, err := r.call(s, frame{Type: "page_publish", Title: "Grading", Path: path, PageID: page})
+		reply, err := r.call(s, frame{Type: "page_publish", Title: "Grading", Path: path, PageID: page, NeedsYou: needs})
 		if err != nil || reply.Page == nil {
 			t.Fatalf("publish: %+v %v", reply, err)
 		}
 		return reply
 	}
+	publish := func(s *ptySession, cwd, page string) frame { return publishAs(s, cwd, page, false) }
 	quiet := func(step string) {
 		t.Helper()
 		select {
@@ -329,13 +366,20 @@ func TestACoordinatorsNewPagePingsAndEveryPageHasItsURL(t *testing.T) {
 	publish(boss, bossDir, "pg_abcdefghijklmnopqrst")
 	quiet("a replaced page")
 	publish(boss, bossDir, "")
+	quiet("a coordinator's new page that asks nothing")
+	kept, _ := r.d.notifyLog.history()
+	if len(kept) != 1 || !kept[0].Quiet || kept[0].Needs || kept[0].Page != "pg_abcdefghijklmnopqrst" {
+		t.Fatalf("the quiet page is kept for the Notifications page: %+v", kept)
+	}
+	time.Sleep(notifyGap + 50*time.Millisecond)
+	publishAs(boss, bossDir, "", true)
 	select {
 	case got := <-brokered:
 		if got.Kind != "notify" || got.Title != "Grading" || got.Page != "pg_abcdefghijklmnopqrst" {
 			t.Fatalf("event = %+v", got)
 		}
 	case <-time.After(5 * time.Second):
-		t.Fatal("the coordinator's new page pinged nobody")
+		t.Fatal("a coordinator's page that needs Kai pinged nobody")
 	}
 }
 
@@ -372,4 +416,24 @@ func TestAPinAndUnpinReachThePagesHostAsTheDaemon(t *testing.T) {
 	if _, err := r.call(s, frame{Type: "page_pin", PageID: "pg_aaaaaaaaaaaaaaaaaaaa"}); err == nil {
 		t.Fatal("pinning a page the host does not hold should fail")
 	}
+}
+
+func (p *fakePages) handleDismissals(w http.ResponseWriter, r *http.Request) {
+	if p.down {
+		http.Error(w, `{"error":"not_found"}`, http.StatusNotFound)
+		return
+	}
+	var in struct {
+		Dismissals []pageDismissal `json:"dismissals"`
+	}
+	_ = json.NewDecoder(r.Body).Decode(&in)
+	if p.dismissed == nil {
+		p.dismissed = map[string]pageDismissal{}
+	}
+	for _, each := range in.Dismissals {
+		if held, ok := p.dismissed[each.PageID]; !ok || each.At.After(held.At) {
+			p.dismissed[each.PageID] = each
+		}
+	}
+	_ = json.NewEncoder(w).Encode(map[string]any{"dismissals": sorted(p.dismissed)})
 }

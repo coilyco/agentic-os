@@ -1,0 +1,21 @@
+# The listen plugin's proof: a phrase heard on the debug Vosk recognizer reaches the page.
+# Runs only when a change touches the plugin or its rig (COI-6043).
+name: aterm-android-listen
+
+on:
+  pull_request:
+    paths:
+      - "aterm-android/plugins/tauri-plugin-listen/**"
+      - "scripts/ci/lane-steps/listen.json"
+      - "scripts/ci/aterm_audio_stream.py"
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  listen:
+    uses: ./.github/workflows/aterm-android-lane.yml
+    with:
+      steps: scripts/ci/lane-steps/listen.json
+      audio: true

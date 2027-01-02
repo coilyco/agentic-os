@@ -47,6 +47,8 @@ Gaps, where the kit has no step and the sheet keeps a literal, to take upstream:
 * **One primary per group.** Primer says never more than one in a group and rarely more than one per page. Roles, Settings and Back are secondary for this reason.
 * **A busy button sets `aria-busy="true"`, never `disabled`.** It keeps its size and its focus, and the label gives way to a spinner. The handler must ignore a click while busy, since CSS cannot. Primer uses `aria-disabled` plus a polite live region, and Radix's `loading` keeps the size.
 * **Disabled and `aria-disabled` read as inactive** with no opacity, so the label still reads at 4.5:1.
+* **A new header control goes into the "..." overflow menu** (Kai, 2026-12-30, COI-6450). It gets a visible slot only with Kai's say-so. On a phone the page body and the transcript come first, and the title gets the full width. The main transcript window already keeps its extra controls in "...", and the page header follows it.
+* **A page reader gives its frame 85% of the viewport height** (Kai, 2026-12-30, COI-6450), in portrait and landscape, with the reply field collapsed. The header is one row (back, one-line title, status pill, "..."), and the full title, publisher, Open seat and the build stamp live in "...". The reader scrolls, so the header leaves with the top of the page and returns on scroll-up. The reply field is one line until focused.
 * **Hover, active and focus-visible** are in the sheet. Focus is a 2px brand outline offset 2px. Hover is gated on `(hover: hover)`.
 
 ## Checked

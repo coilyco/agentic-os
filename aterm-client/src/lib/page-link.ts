@@ -6,6 +6,11 @@ const PAGE_ID = /^pg_[a-z2-7]{20}$/;
 // The shape accounts mints, per treehouse.defs.v1.
 const DAEMON_ID = /^dmn_[0-9A-Za-z]{10,40}$/;
 
+/** A machine's account id as accounts mints one, else null. */
+export function daemonIdOf(value: unknown): string | null {
+  return typeof value === "string" && DAEMON_ID.test(value) ? value : null;
+}
+
 /** A page id as the pages service mints one, else null. */
 export function pageId(value: unknown): string | null {
   return typeof value === "string" && PAGE_ID.test(value) ? value : null;

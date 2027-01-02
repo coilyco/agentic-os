@@ -81,7 +81,12 @@ def by_text(text: str, selector: str = "button,[role=tab],[role=button],a,li,[ar
     return f"()=>[...document.querySelectorAll({json.dumps(selector)})].find(e=>(e.textContent+' '+(e.getAttribute('aria-label')||'')).includes({json.dumps(text)}))"
 
 
-SEAT_ROW = by_text("frontend-eng", ".overview button.open, nav button")
+# The row's label opens with the seat's identity. Its role reads as a display name once
+# the catalog knows it, so the role slug is not a stable thing to find the row by.
+SEAT_ROW = by_text("emulator-seat", ".overview button.open, nav button")
+# Seats lists pinned seats until All is tapped (COI-6385), and the lane's seat is not
+# pinned. The DOM beds store that choice, a device taps it as a person does.
+SHOW_ALL = "(()=>{const b=[...document.querySelectorAll('[aria-label=\"Seats to list\"] button')].find(e=>e.textContent.trim().startsWith('All'));if(!b||b.getAttribute('aria-pressed')==='true')return false;b.click();return true})()"
 
 
 class Journey:
@@ -109,14 +114,20 @@ class Journey:
         self.shot(name)
 
     def evidence(self) -> None:
-        (self.out / "window.txt").write_text(adb("shell", "dumpsys", "window", check=False))
-        (self.out / "logcat.txt").write_text(adb("logcat", "-d", "-t", "4000", check=False))
+        # Named by the shot count, so a later failed step keeps the first one's files.
+        tag = f"{self.shots:02d}-"
+        (self.out / f"{tag}window.txt").write_text(adb("shell", "dumpsys", "window", check=False))
+        (self.out / f"{tag}logcat.txt").write_text(adb("logcat", "-d", "-t", "4000", check=False))
+        # Play services fills the tail, so the app's own lines come from the whole buffer.
+        whole = adb("logcat", "-d", check=False).splitlines()
+        own = re.compile(r"treehouse|chromium|ActivityManager|ActivityTaskManager|AndroidRuntime|lmkd|libprocessgroup")
+        (self.out / f"{tag}logcat-app.txt").write_text("\n".join(line for line in whole if own.search(line)) + "\n")
         if self.page:
             try:
-                (self.out / "page.txt").write_text(self.page.text())
+                (self.out / f"{tag}page.txt").write_text(self.page.text())
             except (Fail, OSError):
                 pass
-        (self.out / "ui.xml").write_text(self.ui_xml())
+        (self.out / f"{tag}ui.xml").write_text(self.ui_xml())
 
     def ui_xml(self) -> str:
         adb("shell", "uiautomator", "dump", "/sdcard/ui.xml", check=False)
@@ -225,6 +236,7 @@ class Journey:
             if self.seat_view_showing() and not self.seat_row_present():
                 self.wait_composer(20)
                 return
+            page.js(SHOW_ALL)
             try:
                 page.tap(SEAT_ROW)
             except Fail:
@@ -245,11 +257,13 @@ class Journey:
             print("open_seat: the seat did not open, tapping its row again")
         raise Fail("the seat never opened from its overview row")
 
-    def open_picker(self) -> None:
+    def open_picker(self, tap: bool = True) -> None:
         page = self.page
         assert page
         # "Attach file" on a host that takes any file, "Add image" on an older one.
-        page.tap("()=>document.querySelector('[aria-label=\"Attach file\"], [aria-label=\"Add image\"]')")
+        # A native command opens the picker itself, so it is only waited for.
+        if tap:
+            page.tap("()=>document.querySelector('[aria-label=\"Attach file\"], [aria-label=\"Add image\"]')")
         deadline = time.monotonic() + 20
         while time.monotonic() < deadline:
             # Android 13 and later answers GET_CONTENT for images with its Photo Picker.
@@ -450,7 +464,7 @@ class Journey:
         page = self.page
         assert page
         # The page may already be on a seat view with the nav collapsed, so try briefly.
-        for finder in ("()=>document.querySelector('[id^=tab-host-]')", by_text("frontend-eng", ".overview button.open, nav button")):
+        for finder in ("()=>document.querySelector('[id^=tab-host-]')", SEAT_ROW):
             try:
                 page.tap(finder, wait=5)
             except Fail:
@@ -713,7 +727,7 @@ class Journey:
         assert page
         self.add_image_without_picker()
         page.wait_selector(CHIP)
-        subprocess.run(["pkill", "-f", f"aterm daemon --socket {self.args.socket}"], check=False)
+        subprocess.run(["pkill", "-f", f"(aterm|treehouse) daemon --socket {self.args.socket}"], check=False)
         time.sleep(1)
         page.tap(f"()=>document.querySelector({json.dumps(SEND)})")
         time.sleep(3)

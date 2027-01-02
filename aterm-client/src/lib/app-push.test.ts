@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { BrokerClient, BrokerError } from "./broker";
-import { DENIED, disableAppPush, enableAppPush, NOT_IN_THIS_APP, NOT_SET_UP, parseTap, refusal, reRegister, reRegisterRefusal, RETRY_WAITS_MS, SIGNED_OUT, STILL_FAILING, takeTap, type AppRegistrar } from "./app-push";
+import { DENIED, dueForRegistration, disableAppPush, enableAppPush, NOT_IN_THIS_APP, NOT_SET_UP, parseTap, refusal, reRegister, reRegisterRefusal, RETRY_WAITS_MS, SIGNED_OUT, STILL_FAILING, takeTap, type AppRegistrar } from "./app-push";
 
 // The push plugin as the page sees it. `permission` is the notification plugin's answer.
 function plugin(options: { permission?: boolean | null; allow?: boolean; register?: unknown; token?: string | null; tap?: unknown } = {}) {
@@ -23,9 +23,9 @@ function plugin(options: { permission?: boolean | null; allow?: boolean; registe
 }
 
 const registrar = () => {
-  const seen: { register: [string, string][]; unregister: string[] } = { register: [], unregister: [] };
+  const seen: { register: [string, string][]; versions: (string | undefined)[]; unregister: string[] } = { register: [], versions: [], unregister: [] };
   const target: AppRegistrar = {
-    register: async (token, device) => void seen.register.push([token, device]),
+    register: async (token, device, version) => void (seen.register.push([token, device]), seen.versions.push(version)),
     unregister: async (token) => void seen.unregister.push(token),
   };
   return { target, seen };
@@ -58,6 +58,15 @@ describe("turning it on", () => {
     const { target, seen } = registrar();
     await enableAppPush(core, target);
     expect(seen.register).toEqual([["tok:1", "Pixel 8"]]);
+  });
+
+  it("sends the installed build's version, and none when the plugin gives none or an unreadable one", async () => {
+    const { target, seen } = registrar();
+    await enableAppPush(plugin({ register: { token: "tok:1", device: "Pixel 8", version: "0.74.0" } }).core, target);
+    await enableAppPush(plugin({ register: { token: "tok:2", device: "Pixel 8" } }).core, target);
+    await enableAppPush(plugin({ register: { token: "tok:3", device: "Pixel 8", version: "not a version\n" } }).core, target);
+    await enableAppPush(plugin({ register: { token: "tok:4", device: "Pixel 8", version: "9".repeat(33) } }).core, target);
+    expect(seen.versions).toEqual(["0.74.0", undefined, undefined, undefined]);
   });
 
   it("names the device even when the plugin gives none, within the broker's 64", async () => {
@@ -208,6 +217,14 @@ describe("a tapped push", () => {
     expect(await takeTap(plugin({ tap: { kind: "prompt", daemon_id: "d2", session: "s", tag: "t" } }).core)).toMatchObject({ daemonId: "d2", session: "s" });
     expect(await takeTap({ invoke: async () => Promise.reject(new Error("no plugin")) })).toBeNull();
   });
+
+  it("takes a cold-start page tap and approval tap with their page and choice (COI-5227)", async () => {
+    // The shape `take_tap` returns: the Rust Tap serialised, nulls included.
+    const page = { kind: "notify", daemon_id: "d1", session: null, tag: "treehouse-page-1", page: "pg_abcdefghijklmnopqrst", choice: null };
+    const approval = { kind: "approval", daemon_id: "d1", session: "s", tag: "treehouse-approval-ap1", page: null, choice: "approve" };
+    expect(await takeTap(plugin({ tap: page }).core)).toEqual({ kind: "notify", daemonId: "d1", session: null, tag: "treehouse-page-1", page: "pg_abcdefghijklmnopqrst" });
+    expect(await takeTap(plugin({ tap: approval }).core)).toEqual({ kind: "approval", daemonId: "d1", session: "s", tag: "treehouse-approval-ap1", choice: "approve" });
+  });
 });
 
 describe("the broker's shapes", () => {
@@ -219,10 +236,21 @@ describe("the broker's shapes", () => {
     });
     const broker = new BrokerClient({ baseUrl: "https://broker.example/", accessToken: async () => "acc", fetch: fetch as unknown as typeof globalThis.fetch });
     await broker.registerApp("tok:1", "Pixel 8");
+    await broker.registerApp("tok:1", "Pixel 8", "0.74.0");
     await broker.unregisterApp("tok:1");
     expect(sent).toEqual([
       { url: "https://broker.example/v1/push/apps", method: "POST", auth: "Bearer acc", body: { platform: "android", token: "tok:1", device: "Pixel 8" } },
+      { url: "https://broker.example/v1/push/apps", method: "POST", auth: "Bearer acc", body: { platform: "android", token: "tok:1", device: "Pixel 8", version: "0.74.0" } },
       { url: "https://broker.example/v1/push/apps/unregister", method: "POST", auth: "Bearer acc", body: { token: "tok:1" } },
     ]);
+  });
+});
+
+describe("the token put back at the broker (COI-6377)", () => {
+  const TEN_MINUTES = 10 * 60 * 1000;
+  it("is due when nothing was sent, and again once ten minutes have passed since the last success", () => {
+    expect(dueForRegistration(null, 1_000)).toBe(true);
+    expect(dueForRegistration(1_000, 1_000 + TEN_MINUTES - 1)).toBe(false);
+    expect(dueForRegistration(1_000, 1_000 + TEN_MINUTES)).toBe(true);
   });
 });

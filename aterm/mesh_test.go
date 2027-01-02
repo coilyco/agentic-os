@@ -326,13 +326,68 @@ func TestRankPlacementFollowsTheClientsOrder(t *testing.T) {
 		{host: "b", name: "b", weight: 1, seats: 2},
 		{host: "a", name: "a", weight: 1, seats: 2},
 		{host: "heavy", name: "heavy", weight: 2, seats: 9},
-	})
+	}, "eng-platform")
 	names := []string{}
 	for _, slot := range ranked {
 		names = append(names, slot.name)
 	}
 	if got := strings.Join(names, " "); got != "heavy a b busy" {
 		t.Fatalf("ranked %q", got)
+	}
+}
+
+// COI-6103: a host that lists its roles takes no hostless seat of another role, whatever
+// its weight or seat count.
+func TestRankPlacementSkipsAHostWhoseRoleListLeavesTheRoleOut(t *testing.T) {
+	slots := []hostSlot{
+		{host: "pod", name: "pod", weight: 1, seats: 0, roles: []string{"prod-manager"}},
+		{host: "kserv", name: "kserv", weight: 5, seats: 0, roles: []string{"prod-director", "sysadmin-senior"}},
+		{host: "", name: "ser8", weight: 1, seats: 9, roles: []string{"eng-platform", "eng-junior"}},
+		{host: "open", name: "open", weight: 1, seats: 7},
+	}
+	names := func(role string) string {
+		out := []string{}
+		for _, slot := range rankPlacement(slots, role) {
+			out = append(out, slot.name)
+		}
+		return strings.Join(out, " ")
+	}
+	if got := names("eng-platform"); got != "open ser8" {
+		t.Fatalf("eng-platform ranked %q, want only the host that lists it and the one that lists none", got)
+	}
+	if got := names("sysadmin-senior"); got != "kserv open" {
+		t.Fatalf("sysadmin-senior ranked %q", got)
+	}
+}
+
+func TestNoPlacementNamesTheHostsThatRefuseTheRole(t *testing.T) {
+	slots := []hostSlot{{host: "kserv", name: "kserv", weight: 1, roles: []string{"prod-director"}}}
+	err := noPlacement("eng-platform", slots)
+	if err == nil || exitCodeFor(err) != exitOffRoster ||
+		!strings.Contains(err.Error(), "kserv runs prod-director only") || !strings.Contains(err.Error(), "eng-platform@host") {
+		t.Fatalf("err = %v", err)
+	}
+}
+
+// A linked host's role list reaches the sender's slots, so placement can skip it before
+// any launch goes out.
+func TestMeshPeerAdvertisesItsRoleListToPlacement(t *testing.T) {
+	mac, pod := linkedPair(t)
+	pod.d.seatRoles = []string{"prod-manager"}
+	var peer *hostSlot
+	for _, slot := range mac.d.hostSlots() {
+		if slot.host != "" {
+			peer = &slot
+		}
+	}
+	if peer == nil || strings.Join(peer.roles, ",") != "prod-manager" || peer.admits("eng-platform") || !peer.admits("prod-manager") {
+		t.Fatalf("the pod's slot as the Mac sees it: %+v", peer)
+	}
+	pod.d.seatRoles = nil
+	for _, slot := range mac.d.hostSlots() {
+		if slot.host != "" && len(slot.roles) != 0 {
+			t.Fatalf("a pod with no list admits any role, got %+v", slot)
+		}
 	}
 }
 

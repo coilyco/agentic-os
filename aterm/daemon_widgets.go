@@ -253,7 +253,7 @@ func (d *daemon) widgetFrame(cl *client, message frame) error {
 	}
 	s := d.byToken(message.Token)
 	if s == nil {
-		return withExit(exitUsage, errors.New("treehouse widget speaks for a session treehouse launched, and this token names no live one"))
+		return withExit(exitUsage, errors.New("treectl widget speaks for a session treehouse launched, and this token names no live one"))
 	}
 	switch message.Type {
 	case "widget_save":

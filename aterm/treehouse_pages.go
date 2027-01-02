@@ -62,6 +62,14 @@ type pageItem struct {
 	Views      *int   `json:"views,omitempty"`
 	LastViewed string `json:"last_viewed,omitempty"`
 	Hosted     bool   `json:"hosted,omitempty"`
+	// Seat and Daemon are who last published the page, as the pages host lists them
+	// (COI-6390). Both are empty for a page published before the host kept them.
+	Seat   string `json:"seat,omitempty"`
+	Daemon string `json:"daemon,omitempty"`
+	// TextChars is the characters of reading text the host found, nil when it does not say.
+	// ScriptWritten is the host's guess that script supplies most words (COI-6407).
+	TextChars     *int `json:"text_chars,omitempty"`
+	ScriptWritten bool `json:"script_written,omitempty"`
 }
 
 type pageFile struct {
@@ -117,6 +125,11 @@ func (p *pagesClient) publishToken(ctx context.Context) (string, error) {
 }
 
 func (p *pagesClient) do(ctx context.Context, method, path, ctype string, body io.Reader, out any) error {
+	return p.doAs(ctx, "", method, path, ctype, body, out)
+}
+
+// doAs is do naming the seat the call is for, which the host keeps with a published page.
+func (p *pagesClient) doAs(ctx context.Context, seat, method, path, ctype string, body io.Reader, out any) error {
 	token, err := p.publishToken(ctx)
 	if err != nil {
 		return err
@@ -126,6 +139,9 @@ func (p *pagesClient) do(ctx context.Context, method, path, ctype string, body i
 		return err
 	}
 	req.Header.Set("Authorization", "Bearer "+token)
+	if seat != "" {
+		req.Header.Set("Treehouse-Seat", seat)
+	}
 	if ctype != "" {
 		req.Header.Set("Content-Type", ctype)
 	}
@@ -155,7 +171,7 @@ func (p *pagesClient) do(ctx context.Context, method, path, ctype string, body i
 }
 
 // publish creates a page, or replaces every file of page when it is set.
-func (p *pagesClient) publish(ctx context.Context, title, page string, files []pageFile) (pageItem, error) {
+func (p *pagesClient) publish(ctx context.Context, seat, title, page string, files []pageFile) (pageItem, error) {
 	var buf bytes.Buffer
 	mw := multipart.NewWriter(&buf)
 	if err := mw.WriteField("title", title); err != nil {
@@ -181,7 +197,7 @@ func (p *pagesClient) publish(ctx context.Context, title, page string, files []p
 		method, path = http.MethodPut, "/v1/pages/"+page
 	}
 	var item pageItem
-	err := p.do(ctx, method, path, mw.FormDataContentType(), &buf, &item)
+	err := p.doAs(ctx, seat, method, path, mw.FormDataContentType(), &buf, &item)
 	return item, err
 }
 
@@ -344,7 +360,7 @@ func (d *daemon) leaksToken(files []pageFile) bool {
 func (d *daemon) pagePublish(cl *client, message frame) error {
 	s := d.byToken(message.Token)
 	if s == nil {
-		return withExit(exitUsage, errors.New("treehouse page speaks for a session treehouse launched, and this token names no live one"))
+		return withExit(exitUsage, errors.New("treectl page speaks for a session treehouse launched, and this token names no live one"))
 	}
 	if d.pages == nil {
 		return withReason(reasonNoPages, errors.New("this daemon has no Treehouse pages host. Start it with --treehouse-pages"))
@@ -364,7 +380,14 @@ func (d *daemon) pagePublish(cl *client, message frame) error {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
-	item, err := d.pages.publish(ctx, message.Title, message.PageID, files)
+	if err := message.PublicAsk.validate(); err != nil {
+		return err
+	}
+	ask, err := notifyAskOf(message)
+	if err != nil {
+		return err
+	}
+	item, err := d.pages.publish(ctx, s.name, message.Title, message.PageID, files)
 	if err != nil {
 		return err
 	}
@@ -372,10 +395,27 @@ func (d *daemon) pagePublish(cl *client, message frame) error {
 	d.notePublished(s, item.Page, message.Title)
 	item = d.linked(item)
 	// A new page only, so a seat that keeps replacing one never pings again. COI-4648
+	// It is kept for the Notifications page and pushes only when it needs Kai (COI-6371).
 	if message.PageID == "" && d.mayPing(s.role) {
-		d.pingPage(s, message.Title, item.Page)
+		d.pingPage(s, message.Title, item.Page, ask)
 	}
-	return cl.c.write(frame{Type: "page_published", ID: message.ID, Page: &item})
+	note := ""
+	if message.PublicAsk != nil {
+		note = d.askPublic(s, item.Page, message.Title, files, message.PublicAsk)
+	}
+	if warn := scriptNote(item); warn != "" {
+		note = strings.TrimSpace(note + "\n" + warn)
+	}
+	return cl.c.write(frame{Type: "page_published", ID: message.ID, Page: &item, Text: note})
+}
+
+// scriptNote warns a seat when the host guesses its page's words come from script, so
+// Read aloud has little or nothing to read (COI-6407).
+func scriptNote(item pageItem) string {
+	if !item.ScriptWritten {
+		return ""
+	}
+	return "note: this page's words may come from script, so Read aloud may find little to read. Put the words in the HTML to get the button."
 }
 
 // linked gives a page the address that opens it, when this deployment names a client.
@@ -401,7 +441,7 @@ var pageIDPattern = regexp.MustCompile(`^pg_[a-z2-7]{20}$`)
 func (d *daemon) pageCall(cl *client, message frame) error {
 	s := d.byToken(message.Token)
 	if s == nil {
-		return withExit(exitUsage, errors.New("treehouse page speaks for a session treehouse launched, and this token names no live one"))
+		return withExit(exitUsage, errors.New("treectl page speaks for a session treehouse launched, and this token names no live one"))
 	}
 	if message.Type == "page_remove" {
 		return d.pageRemove(cl, s, message)

@@ -4,7 +4,7 @@
 
 ## The seat side
 
-* **`ask_page`** `{title, questions, sections?, page?, standing?}`, or `treehouse page ask --title <name> --form <file|-> [--page] [--standing]`, the file being the same JSON as `{questions, sections}`. It answers at once with the page id and URL, never waits, and marks the page waiting, which pings the owner. Cite the page by that full URL.
+* **`ask_page`** `{title, questions, sections?, page?, standing?}`, or `treectl page ask --title <name> --form <file|-> [--page] [--standing]`, the file being the same JSON as `{questions, sections}`. It answers at once with the page id and URL, never waits, and marks the page waiting, which pings the owner. Cite the page by that full URL.
 * **`questions`** are `ask_choice` questions: `question`, `header`, `options` (`label`, `description`, `recommended`), `multiSelect`, `allow_other` (typing is on unless false). 1 to 32 of them. Options are 2 to 4 each, or none with `allow_other` for a free-text question. An option's `preview` is not drawn on a page.
 * **`sections`** are markdown context: `{heading?, markdown, before?}`. `before` is the question number a section sits above, and 0 or absent puts it at the top. The renderer takes paragraphs, `###` headings, lists, fenced code, bold, code and links. A link shows as its text and address, since the frame is sandboxed. Raw HTML is shown as text.
 * **The daemon renders it.** The seat writes no HTML or CSS (`aterm/question_page.go`). The markup carries only the `th-` classes of the client's brand sheet (`aterm-client/src/brand/controls.css`), which the client injects into every page, so a restyle is one edit there. The recommended option is listed first, and a COILYCO line sits above the title.

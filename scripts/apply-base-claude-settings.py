@@ -2,7 +2,8 @@
 """Apply public-safe base keys into ~/.claude/settings.json, and goose's hook plugin.
 
 The fleet-wide keys every host gets whether or not the private overlay is
-present. Auto-memory is off because point-in-time memory drifts, and Claude in
+present. Auto-memory is off by default because point-in-time memory drifts (a
+director role turns it on per launch), and Claude in
 Chrome is denied because browser computer-use should be a session opt-in.
 Additive and key-scoped: it sets only the keys it owns and preserves the rest
 verbatim, so the harness and the bridge merge can share the file.
@@ -50,6 +51,9 @@ RETIRED_DENIED_PERMISSIONS = [
     "Bash(mongo *)",
     # Edit(path) rules cover every file-editing tool. Write(path) matches nothing.
     "Write(**/.claude/projects/**/memory/**)",
+    # Moved into the native launch, per role (COI-6470). Left here it stays on
+    # every converged host and beats the director roles' memory.
+    "Edit(**/.claude/projects/**/memory/**)",
     # The guarded binary refuses and states why, so the harness needs no
     # opinion about `gh`.
     "Bash(gh pr create:*)",
@@ -125,6 +129,9 @@ LOGIN_GUARD_SCRIPT = Path(__file__).resolve().parent / "seat_login_guard.py"
 SECRET_GUARD_SCRIPT = Path(__file__).resolve().parent / "seat_secret_guard.py"
 # Seat key guard. tooling-aosguard references/key-guard.md
 KEY_GUARD_SCRIPT = Path(__file__).resolve().parent / "seat_key_guard.py"
+# Seat native tool guard, steering SendUserFile to show_media. Its rule is the
+# REPLACEMENTS table in the script (COI-4299).
+NATIVE_TOOL_GUARD_SCRIPT = Path(__file__).resolve().parent / "seat_native_tool_guard.py"
 # Browser lockout counter. tooling-aterm-client references/browser-lockouts.md
 BROWSER_LOCKOUT_SCRIPT = Path(__file__).resolve().parent / "seat_browser_lockout.py"
 # Rule-claim Stop guard. tooling-aosguard references/rule-claim-guard.md
@@ -164,6 +171,10 @@ def merge_login_guard_hook(settings: dict) -> bool:
 
 def merge_key_guard_hook(settings: dict) -> bool:
     return merge_guard_hook(settings, "PreToolUse", KEY_GUARD_SCRIPT, "Bash|Read|Grep")
+
+
+def merge_native_tool_guard_hook(settings: dict) -> bool:
+    return merge_guard_hook(settings, "PreToolUse", NATIVE_TOOL_GUARD_SCRIPT, "SendUserFile")
 
 
 def merge_secret_guard_hooks(settings: dict) -> list[str]:
@@ -217,11 +228,12 @@ def write_goose_plugin(home: Path) -> bool:
     if os.name == "nt":
         return False
     hooks = {
+        "PreToolUse": goose_hook(LOGIN_GUARD_SCRIPT, "^shell$"),
         "PostToolUseFailure": goose_hook(BROWSER_LOCKOUT_SCRIPT, "^playwright"),
         "Stop": goose_hook(RULE_CLAIM_GUARD_SCRIPT),
         "UserPromptSubmit": goose_hook(RULE_CLAIM_GUARD_SCRIPT),
     }
-    about = "agentic-os seat hooks: browser lockouts and uncited rule claims"
+    about = "agentic-os seat hooks: fresh logins, browser lockouts and uncited rule claims"
     manifest = {"name": GOOSE_PLUGIN.name, "version": "1.0.0", "description": about}
     changed = False
     for name, body in (("plugin.json", manifest), ("hooks/hooks.json", {"hooks": hooks})):
@@ -375,6 +387,8 @@ def merge_base_settings(settings: dict, areas: list[str] | None = None) -> list[
         changed.append("hooks.PreToolUse")
     changed += [key for key in merge_secret_guard_hooks(settings) if key not in changed]
     if merge_key_guard_hook(settings) and "hooks.PreToolUse" not in changed:
+        changed.append("hooks.PreToolUse")
+    if merge_native_tool_guard_hook(settings) and "hooks.PreToolUse" not in changed:
         changed.append("hooks.PreToolUse")
     if merge_browser_lockout_hook(settings):
         changed.append("hooks.PostToolUseFailure")

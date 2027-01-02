@@ -38,7 +38,7 @@ func newFocusCommand(deps commandDeps) *cli.Command {
 		},
 		Action: func(ctx context.Context, cmd *cli.Command) error {
 			if cmd.Args().Len() != 1 {
-				return withExit(exitUsage, fmt.Errorf("treehouse focus needs one role. `treehouse --list` names them"))
+				return withExit(exitUsage, fmt.Errorf("treectl focus needs one role. `treectl --list` names them"))
 			}
 			return runFocus(ctx, deps, cmd.Root().Writer, runtime.GOOS,
 				focusDirs(cmd.StringSlice("dir")), cmd.Args().First())
@@ -63,7 +63,7 @@ func runFocus(ctx context.Context, deps commandDeps, out interface{ Write([]byte
 	}
 	role = strings.TrimSpace(role)
 	if !safeRoleSlug(role) {
-		return withExit(exitUsage, fmt.Errorf("%q is not a role slug. `treehouse --list` names them", role))
+		return withExit(exitUsage, fmt.Errorf("%q is not a role slug. `treectl --list` names them", role))
 	}
 	installed := installedRoles(dirs)
 	running, err := runningRoles(ctx, deps)

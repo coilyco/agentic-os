@@ -3,7 +3,7 @@ use std::marker::PhantomData;
 use tauri::{AppHandle, Runtime, plugin::PluginApi};
 
 use crate::error::{Error, Result};
-use crate::models::{Piece, ShareRequest, Shared};
+use crate::models::{Picked, Piece, ShareRequest, Shared};
 
 pub fn init<R: Runtime, C: serde::de::DeserializeOwned>(
   _app: &AppHandle<R>,
@@ -31,5 +31,10 @@ impl<R: Runtime> ShareTarget<R> {
   /// The page offers Share only on Android, so this answers a stray call in words.
   pub fn share(&self, _request: ShareRequest) -> Result<()> {
     Err(Error { code: "unsupported".into(), message: "Sharing is only on Android.".into() })
+  }
+
+  /// The page uses the file input off Android, so a stray call is answered in words.
+  pub fn pick_images(&self) -> Result<Picked> {
+    Err(Error { code: "unsupported".into(), message: "The Photo Picker is only on Android.".into() })
   }
 }

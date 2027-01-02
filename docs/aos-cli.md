@@ -40,7 +40,7 @@ Assets group `aos-*`, `aoscompose-*`, `aosguard-*`, and `aterm-*` per target, wi
 
 Homebrew on macOS or Linux taps `coilyco/tap` (github.com/coilyco/homebrew-tap), Scoop on Windows adds `https://github.com/coilyco/scoop-bucket`. Exact commands are in [the README](../README.md).
 
-Both put `aos`, `aoscompose`, `aoscomposed`, `aosguard`, and `treehouse` on `PATH`. `aoscomposed` aliases `aoscompose`, `aosguard` carries the operator CLI and Actions bridge, and `treehouse` is the [branded session launcher](aterm.md).
+Both put `aos`, `aoscompose`, `aoscomposed`, `aosguard`, and `treectl` on `PATH`. `aoscomposed` aliases `aoscompose`, `aosguard` carries the operator CLI and Actions bridge, and `treectl` is the [branded session launcher](aterm.md).
 
 Publication mints one coilyco-ops App token per run from the `COILYCO_OPS_APP_ID` and `COILYCO_OPS_APP_PRIVATE_KEY_BASE64` Actions secrets, scoped to this repo, the tap, and the bucket.
 
@@ -62,7 +62,7 @@ The Forgejo-era PATs were never copied to GitHub. A secret with no GitHub source
 
 ## Local validation
 
-`just aos-release-build` creates the binaries and `SHA256SUMS`. With `AOS_RELEASE_VERSION` set, `aos-release-package` renders local metadata and `aos-release-check` verifies checksums, versions, `--help`, an `treehouse --dry-run` against roster and overlay fixtures, and that `treehouse` refuses an off-roster role. The ordinary Go tests and pre-commit verbs remain the release gate.
+`just aos-release-build` creates the binaries and `SHA256SUMS`. With `AOS_RELEASE_VERSION` set, `aos-release-package` renders local metadata and `aos-release-check` verifies checksums, versions, `--help`, an `treectl --dry-run` against roster and overlay fixtures, and that `treehouse` refuses an off-roster role. The ordinary Go tests and pre-commit verbs remain the release gate.
 
 ## Signed macOS treehouse
 

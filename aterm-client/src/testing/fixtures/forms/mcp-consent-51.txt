@@ -1,0 +1,18 @@
+● example_mcp - get_status
+  (MCP)(user_prompt: "check that the add-on matches
+  the client after the swap")
+  ⎿  Running…
+──────────────────────────────────── ops-seat ─
+
+───────────────────────────────────────────────────
+  MCP server “example_mcp” requests your input
+  Example MCP can collect data from this sessi…
+
+  Collection is on by default, but it is curre…
+
+      Consent:
+        No
+        Yes, contribute my prompts, generated …
+  ❯ Accept    Decline
+
+  ↑/↓ to navigate · esc to cancel
