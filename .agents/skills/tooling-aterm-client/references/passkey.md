@@ -20,7 +20,7 @@ The daemon holds an unlock per connection, so a redial starts locked. When the w
 
 ## Why it is shaped this way
 
-* **Only the hosted build offers the ceremony**, and the Android app does not. The relying party is `coilyco.dev`, so the daemon-served page cannot assert. It shows where to go and sends nothing.
+* **Only the hosted build runs the ceremony in a page.** The relying party is `coilyco.dev`, so the daemon-served page cannot assert. It shows where to go and sends nothing. The Android app asserts through its own plugin ([android-passkey.md](android-passkey.md)).
 * **The daemon spends the code at `passkey_enroll_begin`**, before it returns options. The client checks the browser can run a ceremony first, and a failure after begin says the code is used up.
 * **Cancel on an ask is refused for a locked device**, so it stays disabled there, unlike a loopback read-only browser.
 * **A read-only terminal lets Tab leave.** xterm traps Tab, and the unlock button sits after the terminal.

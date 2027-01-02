@@ -17,8 +17,8 @@ import (
 var errFollowing = errors.New("this daemon follows the passkeys another one publishes, so enroll or revoke there")
 
 // newFollowingStore is a read-only store that tracks the file a secret mount holds.
-func newFollowingStore(path, rpID string, origins []string) (*passkeyStore, error) {
-	store, err := newPasskeyStore("", rpID, origins)
+func newFollowingStore(path, rpID string, origins []string, appOrigins ...string) (*passkeyStore, error) {
+	store, err := newPasskeyStore("", rpID, origins, appOrigins...)
 	if err != nil {
 		return nil, err
 	}

@@ -375,8 +375,11 @@ type daemonOptions struct {
 	AllowOwners []string
 	// AllowOrigins are hosted client pages, like https://coilyco.dev.
 	AllowOrigins []string
-	ClientDir    string
-	Idle         time.Duration
+	// PasskeyAppOrigins are the android:apk-key-hash: origins of installed apps that
+	// may assert the passkey through Credential Manager (COI-6530).
+	PasskeyAppOrigins []string
+	ClientDir         string
+	Idle              time.Duration
 	// EndSessions ends every session when the daemon stops. By default they
 	// keep running in their holders for the next daemon to adopt.
 	EndSessions bool

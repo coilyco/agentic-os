@@ -134,6 +134,10 @@ func openLocalUsers(host userHost, options daemonOptions) *localUsers {
 	u := newLocalUsers(host)
 	u.name = options.Treehouse.Name
 	origins := passkeyOrigins(options.AllowOrigins)
+	appOrigins, refused := passkeyAppOrigins(options.PasskeyAppOrigins)
+	for _, origin := range refused {
+		host.logf("passkey app origin %q is not an android:apk-key-hash: origin, so it is ignored", origin)
+	}
 	var err error
 	if options.PasskeysFrom != "" {
 		from := options.PasskeysFrom
@@ -141,13 +145,13 @@ func openLocalUsers(host userHost, options daemonOptions) *localUsers {
 			from = followedSSMPath()
 			go followSSM(name, from, refreshFollowed(name, from), host.logf)
 		}
-		if u.passkeys, err = newFollowingStore(from, passkeyRPID, origins); err != nil {
+		if u.passkeys, err = newFollowingStore(from, passkeyRPID, origins, appOrigins...); err != nil {
 			host.logf("cannot follow passkeys from %s, so no remote device can type: %v", options.PasskeysFrom, err)
 			u.passkeys = defaultPasskeys()
 		} else {
 			host.logf("following the passkeys published in %s, read-only", options.PasskeysFrom)
 		}
-	} else if u.passkeys, err = newPasskeyStore(passkeyStatePath(), passkeyRPID, origins); err != nil {
+	} else if u.passkeys, err = newPasskeyStore(passkeyStatePath(), passkeyRPID, origins, appOrigins...); err != nil {
 		host.logf("no stored passkeys, so no remote device can type: %v", err)
 		u.passkeys = defaultPasskeys()
 	}

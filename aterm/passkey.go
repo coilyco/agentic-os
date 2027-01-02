@@ -152,12 +152,27 @@ func passkeyOrigins(allowed []string) []string {
 	return origins
 }
 
+// passkeyAppOrigins keeps the android:apk-key-hash: origins an app's Credential Manager
+// call carries (COI-6530). tooling-aterm-client/references/android-passkey.md
+func passkeyAppOrigins(configured []string) (kept, dropped []string) {
+	for _, origin := range configured {
+		if strings.HasPrefix(origin, protocol.OpaqueOriginPrefixAndroidAPKKeyHash) && protocol.IsKnownOpaqueOrigin(origin) {
+			kept = append(kept, origin)
+		} else {
+			dropped = append(dropped, origin)
+		}
+	}
+	return kept, dropped
+}
+
 // newPasskeyStore loads path when set. An empty path keeps credentials in memory only.
-func newPasskeyStore(path, rpID string, origins []string) (*passkeyStore, error) {
+// appOrigins are opaque origins of native apps, matched byte for byte.
+func newPasskeyStore(path, rpID string, origins []string, appOrigins ...string) (*passkeyStore, error) {
 	rp, err := webauthn.New(&webauthn.Config{
-		RPDisplayName: "Treehouse",
-		RPID:          rpID,
-		RPOrigins:     origins,
+		RPDisplayName:   "Treehouse",
+		RPID:            rpID,
+		RPOrigins:       origins,
+		RPOpaqueOrigins: appOrigins,
 		// Assertion without user verification would be possession of the device alone.
 		AuthenticatorSelection: protocol.AuthenticatorSelection{UserVerification: protocol.VerificationRequired},
 	})

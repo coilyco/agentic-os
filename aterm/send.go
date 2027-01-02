@@ -86,6 +86,11 @@ func newDaemonCommand() *cli.Command {
 				Usage:   "hosted client pages that may open a session socket on the tailnet",
 				Sources: cli.EnvVars(daemonAllowOrigins),
 			},
+			&cli.StringSliceFlag{
+				Name:    "passkey-app-origins",
+				Usage:   "android:apk-key-hash: origins of installed apps that may assert the passkey, from the app's signing key",
+				Sources: cli.EnvVars(daemonPasskeyAppOrigins),
+			},
 			&cli.StringFlag{
 				Name:    "passkeys-from",
 				Usage:   "follow the passkeys another daemon publishes in this file, read-only, so one enrollment unlocks both",
@@ -398,6 +403,7 @@ func newDaemonCommand() *cli.Command {
 				AllowOwners:        cmd.StringSlice("allow-owners"),
 				CanonicalPinRoles:  cmd.StringSlice("canonical-pin-roles"),
 				AllowOrigins:       cmd.StringSlice("allow-origins"),
+				PasskeyAppOrigins:  cmd.StringSlice("passkey-app-origins"),
 				ClientDir:          cmd.String("client-dir"),
 				LinksFile:          linksFile(cmd.String("links-config")),
 				LinearFile:         linearFile(cmd.String("linear-config")),

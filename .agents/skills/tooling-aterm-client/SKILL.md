@@ -72,12 +72,12 @@ than editing it by hand.
 * [session-names.md](references/session-names.md) - session refs, name@ref, and why a close by stale name is refused.
 * [dead-seats.md](references/dead-seats.md) - dead seats, Reopen, and the window a close ends.
 * [grants.md](references/grants.md) - approval grants: one Kai decision carried to the executing seats, and the daemon's refusals.
-* [passkey.md](references/passkey.md) - the passkey unlock a remote device needs before it types.
+* [passkey.md](references/passkey.md) - a remote device's passkey unlock, and [the app's](references/android-passkey.md).
 * [tailnet-access.md](references/tailnet-access.md) - which tailnet devices attach, owner logins on a tagged node, and why a Tailscale Serve front is never loopback.
 * [linux-seat.md](references/linux-seat.md) - what the listeners allow a seat user on Linux, and the probe that checks it (COI-3498).
 * [reach.md](references/reach.md) - why a device cannot reach the daemon, the layers the client names, and the six-hop connection check.
 * [seat-views.md](references/seat-views.md) - a seat's five views on the View button, and the client half of the transcript read: peers, paging, refusals.
-* [media.md](references/media.md) - the viewer for images, video and files a seat shares, the sequence, the file fallback, and trying it with no daemon that shares files.
+* [media.md](references/media.md) - the viewer for images, video and files a seat shares, the sequence, the file fallback, and trying it with no daemon.
 * [sizing.md](references/sizing.md) - sizing a PTY for clients of different sizes, the `size` frame, and `pty-size`.
 * [seat-limit.md](references/seat-limit.md) - a host's seat limit, role list and size mark.
 * [desktop.md](references/desktop.md) - the windowed Treehouse app for the Mac: identity, launch behavior, build and install verbs.

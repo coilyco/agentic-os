@@ -8,6 +8,7 @@ import (
 	"encoding/base64"
 	"encoding/binary"
 	"encoding/json"
+	"fmt"
 	"net"
 	"os"
 	"path/filepath"
@@ -430,5 +431,60 @@ func TestAnAllowedSubdomainPageAssertsAnExistingPasskey(t *testing.T) {
 		if err := store.finishAssert(*session, key.assert(options)); (err == nil) != allowed {
 			t.Fatalf("assertion from %s: err = %v, want allowed = %v", origin, err, allowed)
 		}
+	}
+}
+
+// An app asserts through Credential Manager, named by its signing key. Only a configured
+// hash is taken, and user verification still binds (COI-6530).
+func TestAnInstalledAppAssertsOnlyThroughAConfiguredApkKeyHashOrigin(t *testing.T) {
+	const app = "android:apk-key-hash:Kx3v1QmZ0oPq7r8s9tUvWxYz_AbCdEfGhIjKlMnOpQr"
+	const other = "android:apk-key-hash:Zz9y8XwVuTsRqPoNmLkJiHgFeDcXy_7654321LkJiHg"
+	t.Setenv("HOME", t.TempDir())
+	t.Setenv(stateDirEnv, filepath.Join(t.TempDir(), "sessions"))
+	var logged []string
+	d := openLocalUsers(userHost{logf: func(format string, args ...any) { logged = append(logged, fmt.Sprintf(format, args...)) }},
+		daemonOptions{PasskeyAppOrigins: []string{app, "android:apk-key-hash:", "https://evil.example", "ios:bundle-id:dev.example"}})
+	if got := d.passkeys.rp.Config.RPOpaqueOrigins; !slices.Equal(got, []string{app}) {
+		t.Fatalf("opaque origins = %v, want only %s", got, app)
+	}
+	if len(logged) != 3 {
+		t.Fatalf("a refused app origin is logged, got %d lines: %v", len(logged), logged)
+	}
+	store, key := d.passkeys, newSoftKey(t)
+	store.path = ""
+	creation, session, err := store.beginEnroll()
+	if err != nil {
+		t.Fatal(err)
+	}
+	options, _ := json.Marshal(creation)
+	if err := store.finishEnroll(*session, key.register(options)); err != nil {
+		t.Fatalf("enroll on the built-in origin: %v", err)
+	}
+	for name, testCase := range map[string]struct {
+		origin   string
+		verified bool
+		allowed  bool
+	}{
+		"the configured app, user verified":   {app, true, true},
+		"the configured app, presence only":   {app, false, false},
+		"an app key hash nobody configured":   {other, true, false},
+		"the same hash with a changed letter": {strings.Replace(app, "Kx3", "kx3", 1), true, false},
+	} {
+		key.origin, key.verified = testCase.origin, testCase.verified
+		assertion, session, err := store.beginAssert()
+		if err != nil {
+			t.Fatal(err)
+		}
+		options, _ := json.Marshal(assertion)
+		if err := store.finishAssert(*session, key.assert(options)); (err == nil) != testCase.allowed {
+			t.Errorf("%s: err = %v, want allowed = %v", name, err, testCase.allowed)
+		}
+	}
+	bare, err := newPasskeyStore("", passkeyRPID, []string{passkeyOrigin})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(bare.rp.Config.RPOpaqueOrigins) != 0 {
+		t.Fatalf("a daemon given no app origin takes none: %v", bare.rp.Config.RPOpaqueOrigins)
 	}
 }
