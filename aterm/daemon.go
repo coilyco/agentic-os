@@ -58,6 +58,9 @@ type daemon struct {
 	seatLimit int
 	// canonicalPinRoles keep one canonical seat pinned (daemon_canonical_pins.go).
 	canonicalPinRoles []string
+	// pinAnchor and budget are the fleet pin budget's state (daemon_pin_budget.go).
+	pinAnchor bool
+	budget    pinBudget
 	// seatUser is who seats run as, nil to run them as the daemon. See seat_user.go.
 	seatUser  *seatUser
 	seatRoles []string
@@ -415,6 +418,9 @@ type daemonOptions struct {
 	SeatRoles []string
 	// CanonicalPinRoles names the roles whose one canonical seat this host keeps pinned.
 	CanonicalPinRoles []string
+	// PinAnchor says a person sits at this host, so its canonical pin follows their typing
+	// and the other hosts' follow its word (daemon_pin_budget.go).
+	PinAnchor bool
 	// HostAliases maps a typed `@host` to a daemon host name, none when unset.
 	HostAliases map[string]string
 	// KeepSeats names the roles this host keeps one live seat of, empty for none (COI-5052).
@@ -714,7 +720,7 @@ func runDaemon(options daemonOptions, stderr io.Writer) error {
 	d.placement = options.Placement
 	d.node, d.contained = nodeKey(options.Node), inContainer()
 	d.seatLimit, d.seatRoles = options.SeatLimit, options.SeatRoles
-	d.canonicalPinRoles = options.CanonicalPinRoles
+	d.canonicalPinRoles, d.pinAnchor = options.CanonicalPinRoles, options.PinAnchor
 	// After adoption, the pins load and this line, or it sees no roles and no set.
 	d.reconcileCanonicalPins()
 	d.hostAliases = options.HostAliases
@@ -768,6 +774,7 @@ func runDaemon(options daemonOptions, stderr io.Writer) error {
 		if !d.mesh.off {
 			go d.keepMesh(done)
 			go d.keepTimerSync(done)
+			go d.keepPinBudget(done)
 		}
 	}
 	go d.watchIdle(listener, idle)
@@ -1196,6 +1203,7 @@ func (d *daemon) handle(cl *client, message frame) error {
 				return err
 			}
 		}
+		d.notePerson(cl)
 		if message.InputID != "" {
 			repeat, err := d.claimInput(s.name, message.InputID, message.Data)
 			if repeat || err != nil {
@@ -1213,6 +1221,7 @@ func (d *daemon) handle(cl *client, message frame) error {
 	case "focus":
 		// A client says a person is looking at this seat, so under latest its box counts.
 		if s := cl.attached[message.Session]; s != nil && d.mayResize(cl) {
+			d.notePerson(cl)
 			s.touch(cl.c)
 		}
 		return nil
@@ -1390,6 +1399,7 @@ func (d *daemon) handle(cl *client, message frame) error {
 		return cl.c.write(frame{Type: "pong", ID: message.ID})
 	case "list":
 		views := d.views()
+		d.attachPinned(views)
 		d.noteSeen(d.callerSession(cl, message.Token), views)
 		reply := frame{Type: "sessions", ID: message.ID, Sessions: views, Terminals: d.terminalViews(), Dead: d.deadList(), SeatLimit: d.seatLimit, SeatRoles: d.seatRoles}
 		if message.Mesh {

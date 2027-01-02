@@ -20,6 +20,13 @@ type coordinatorCache struct {
 // mayPing says whether a role may reach Kai by an automatic push: only a coordinator.
 // A failed read keeps the last good roster, and with none the answer is no.
 func (d *daemon) mayPing(role string) bool {
+	roster, ok := d.cachedRoster()
+	return ok && coordinatorRole(roster, role)
+}
+
+// cachedRoster is the roster as last read, refreshed once a coordinatorTTL. A failed read
+// keeps the last good one, and ok is false while there has been none.
+func (d *daemon) cachedRoster() (listedRoster, bool) {
 	c := &d.coordinators
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -28,5 +35,5 @@ func (d *daemon) mayPing(role string) bool {
 			c.roster, c.at, c.ok = roster, time.Now(), true
 		}
 	}
-	return c.ok && coordinatorRole(c.roster, role)
+	return c.roster, c.ok
 }

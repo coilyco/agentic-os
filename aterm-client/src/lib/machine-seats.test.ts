@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { machineRows } from "./machine-rows";
-import { brokeredToAsk, otherSeats, remoteStateText, withoutHidden } from "./machine-seats";
+import { brokeredToAsk, otherSeats, remoteStateText, rolePinned, withoutHidden } from "./machine-seats";
+import type { Role } from "./roster";
 import type { Host, Session } from "./protocol";
 
 const seat = (id: string, extra: Partial<Session> = {}): Session => ({ id, role: "eng-platform", identity: "Beetle", seat: "claude", state: "idle", pending: 0, drafting: false, paste: true, degraded: [], ...extra });
@@ -74,5 +75,19 @@ describe("otherSeats, daemons on one machine", () => {
   it("asks a broker for the daemon beside the attached one", () => {
     const rows = machineRows([mac, host, broker("kai-server", "pod", { node: { ...node, contained: true } })], "saved:wss://kserv", null);
     expect(brokeredToAsk(rows, "saved:wss://kserv").map((each) => each.id)).toEqual(["broker:pod"]);
+  });
+});
+
+describe("rolePinned", () => {
+  const roles = [{ slug: "prod-director", pinnedByDefault: true }, { slug: "eng-platform" }] as Role[];
+
+  it("reads the pin the seat's own daemon holds, so a director its host unpinned is not counted", () => {
+    expect(rolePinned(seat("d", { role: "prod-director", pinned: false }), roles)).toBe(false);
+    expect(rolePinned(seat("e", { role: "eng-platform", pinned: true }), roles)).toBe(true);
+  });
+
+  it("falls back to the role's default for a daemon that says nothing", () => {
+    expect(rolePinned(seat("d", { role: "prod-director" }), roles)).toBe(true);
+    expect(rolePinned(seat("e", { role: "eng-platform" }), roles)).toBe(false);
   });
 });

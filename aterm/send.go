@@ -65,6 +65,11 @@ func newDaemonCommand() *cli.Command {
 				Usage:   "roles whose one canonical seat this host keeps pinned, so the pin follows a relaunch",
 				Sources: cli.EnvVars(daemonCanonicalPinRolesEnv),
 			},
+			&cli.BoolFlag{
+				Name:    "pin-anchor",
+				Usage:   "this host is where the person sits: while they type here it holds the one canonical pin and every other host holds none",
+				Sources: cli.EnvVars(daemonPinAnchorEnv),
+			},
 			&cli.StringSliceFlag{
 				Name:    "allow-owners",
 				Usage:   "tailnet logins whose untagged devices may attach, since a tagged node has no owner of its own",
@@ -409,6 +414,7 @@ func newDaemonCommand() *cli.Command {
 				AllowTags:          cmd.StringSlice("allow-tags"),
 				AllowOwners:        cmd.StringSlice("allow-owners"),
 				CanonicalPinRoles:  cmd.StringSlice("canonical-pin-roles"),
+				PinAnchor:          cmd.Bool("pin-anchor"),
 				AllowOrigins:       cmd.StringSlice("allow-origins"),
 				PasskeyAppOrigins:  cmd.StringSlice("passkey-app-origins"),
 				ClientDir:          cmd.String("client-dir"),
