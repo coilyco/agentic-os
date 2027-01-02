@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 import pytest
@@ -266,3 +267,10 @@ def test_manifest_rejects_conflicting_visibility(tmp_path: Path) -> None:
 
     with pytest.raises(inventory.InventoryError, match="conflicting visibility"):
         inventory.load_manifest(manifest)
+
+
+def test_role_terms_name_every_role_in_the_role_graph() -> None:
+    roles = Path(__file__).resolve().parents[1] / "aos-cli" / "roles" / "roles.json"
+    slugs = {role["slug"] for role in json.loads(roles.read_text())["roles"]}
+    assert slugs, "no roles read, so this test proves nothing"
+    assert slugs - inventory.ROLE_TERMS == set()
