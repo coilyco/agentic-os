@@ -155,11 +155,6 @@ build_aterm() {
             -o "$out" .
     )
     echo "$out"
-    # The deploy repo's seat image fetches the old asset name, so linux keeps a
-    # copy under it for the alias window.
-    if [ "$goos" = "linux" ]; then
-        cp "$out" "$dist/aterm-${goos}-${goarch}"
-    fi
     # The bare darwin binary stays for the release check, but the formula
     # installs the signed bundle. See docs/aos-cli.md.
     if [ "$goos" = "darwin" ]; then
@@ -219,7 +214,7 @@ done < "$targets"
 
 (
     cd "$dist"
-    for asset in aos-* aoscompose-* aosguard-* treehouse-* aterm-*; do
+    for asset in aos-* aoscompose-* aosguard-* treehouse-*; do
         checksum "$asset"
     done > SHA256SUMS
 )

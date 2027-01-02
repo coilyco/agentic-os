@@ -486,7 +486,6 @@ func startHolder(socket string, spec frame) (int, error) {
 	defer log.Close()
 	program, args := holderCommand(self, socket, runtime.GOOS, os.Getenv(seatSliceEnv), os.Getenv(seatCPUWeightEnv), seatScopeUsable)
 	command := exec.Command(program, args...)
-	command.Env = append(os.Environ(), selfCallEnv+"=1")
 	command.Stderr = log
 	command.Dir = "/"
 	command.SysProcAttr = detachAttr()

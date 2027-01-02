@@ -22,6 +22,10 @@ import (
 
 var version = "dev"
 
+// commandName is the one name the binary answers to. The aterm and treehouse names
+// ended with the alias window (COI-4022).
+const commandName = "treectl"
+
 const (
 	defaultExpression  = "acting"
 	defaultOverlayBin  = "agent-compose"
@@ -100,8 +104,6 @@ func systemDeps() commandDeps {
 }
 
 func main() {
-	// First, since several verbs below exit without reaching the parser.
-	noteAlias(os.Args, aliasLogPath(), os.Stderr)
 	if len(os.Args) > 1 && os.Args[1] == sessionCommand {
 		options, err := parseSessionArgs(os.Args[2:])
 		if err != nil {

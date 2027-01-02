@@ -114,9 +114,9 @@ class Aos < Formula
     else
       resource("treehouse").stage { bin.install Dir["treehouse-*"].first => "treehouse" }
     end
-    # treectl is the command. treehouse and aterm are its aliases (COI-3338).
+    # treectl is the command and treehouse its alias. The aterm link ended with the
+    # alias window (COI-4022).
     bin.install_symlink bin/"treehouse" => "treectl"
-    bin.install_symlink bin/"treehouse" => "aterm"
   end
 
   test do
@@ -126,7 +126,6 @@ class Aos < Formula
     assert_match version.to_s, shell_output("#{bin}/aosguard --version")
     assert_match version.to_s, shell_output("#{bin}/treectl --version")
     assert_match version.to_s, shell_output("#{bin}/treehouse --version")
-    assert_match version.to_s, shell_output("#{bin}/aterm --version")
   end
 end
 EOF

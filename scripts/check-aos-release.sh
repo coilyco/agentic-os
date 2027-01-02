@@ -62,18 +62,15 @@ aterm_target_count=$(count_targets "$repo_root/aterm/release-targets.txt")
 # Each darwin aterm also ships as a signed app bundle archive.
 aterm_app_count=$(awk '!/^[[:space:]]*(#|$)/ && /^darwin\// { count++ } END { print count+0 }' \
     "$repo_root/aterm/release-targets.txt")
-# Each linux treehouse also ships as aterm for the alias window.
-alias_count=$(awk '!/^[[:space:]]*(#|$)/ && /^linux\// { count++ } END { print count+0 }' \
-    "$repo_root/aterm/release-targets.txt")
-expected_count=$((target_count * family_count + aterm_target_count + aterm_app_count + alias_count))
+expected_count=$((target_count * family_count + aterm_target_count + aterm_app_count))
 checksum_count=$(wc -l < "$dist/SHA256SUMS" | tr -d ' ')
 if [ "$expected_count" -ne "$checksum_count" ]; then
     echo "expected $expected_count checksums ($target_count targets x $family_count families:" >&2
-    echo "  $release_families, plus $aterm_target_count treehouse, $aterm_app_count treehouse app and $alias_count aterm alias), found $checksum_count" >&2
+    echo "  $release_families, plus $aterm_target_count treehouse, $aterm_app_count treehouse app), found $checksum_count" >&2
     exit 1
 fi
 # A Windows aterm would open no window, so the artifact must not exist at all.
-if [ -e "$dist/treehouse-windows-amd64.exe" ] || [ -e "$dist/aterm-windows-amd64.exe" ]; then
+if [ -e "$dist/treehouse-windows-amd64.exe" ]; then
     echo "aterm is unix-only (agentic-os#1264) but a Windows binary was built" >&2
     exit 1
 fi
@@ -84,14 +81,14 @@ if [ -z "$client_script" ]; then
     echo "no built client at aterm-client/dist/index.html to check the aterm binaries against" >&2
     exit 1
 fi
-for aterm_binary in "$dist"/treehouse-* "$dist"/aterm-*; do
+for aterm_binary in "$dist"/treehouse-*; do
     case "$aterm_binary" in *.app.tar.gz) continue ;; esac
     if ! grep -aqF "$client_script" "$aterm_binary"; then
         echo "$aterm_binary does not embed the client ($client_script)" >&2
         exit 1
     fi
 done
-if grep -qE '(aterm|treehouse)-windows-amd64.exe' "$dist/aos.json" 2>/dev/null; then
+if grep -qE 'treehouse-windows-amd64.exe' "$dist/aos.json" 2>/dev/null; then
     echo "the Scoop manifest still installs aterm" >&2
     exit 1
 fi
@@ -257,11 +254,6 @@ if [ -n "$native_aos" ]; then
         # treectl is the command, and its own version line says so (COI-3338).
         "$native_treehouse" --version |
             need_match "treehouse binary --version is not 'treectl version $version'" -Fx "treectl version $version"
-        # The old name still runs, and says it is the old name.
-        ln -s "$native_treehouse" "$smoke_dir/aterm"
-        "$smoke_dir/aterm" --version 2>alias-note.txt |
-            need_match "the aterm alias --version is not 'treectl version $version'" -Fx "treectl version $version"
-        need_match "the aterm alias printed no 'old name of treectl' note" -F "old name of \`treectl\`" alias-note.txt
 
         cp "$repo_root/aterm/testdata/agent-compose" .
         cp "$repo_root/aterm/testdata/aos" .

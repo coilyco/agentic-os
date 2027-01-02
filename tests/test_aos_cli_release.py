@@ -112,9 +112,10 @@ def test_packaging_covers_every_release_binary(tmp_path: Path) -> None:
     assert "treehouse" not in json.dumps(manifest["pre_install"])
     assert 'bin.install_symlink bin/"aoscompose" => "aoscomposed"' in formula
     assert 'bin.install_symlink prefix/"Treehouse.app/Contents/MacOS/treehouse"' in formula
-    # treectl is the command and aterm an earlier name for it (COI-3338).
+    # treectl is the command. The aterm link ended with the alias window (COI-4022).
     assert 'bin.install_symlink bin/"treehouse" => "treectl"' in formula
-    assert 'bin.install_symlink bin/"treehouse" => "aterm"' in formula
+    assert 'bin.install_symlink bin/"treehouse" => "aterm"' not in formula
+    assert "/aterm --version" not in formula
     # Homebrew reads the formula as every macOS arch, and a block that names only
     # arm leaves Intel with no URL, which fails `brew tap` outright.
     macos = formula.split("on_macos do", 1)[1].split("on_linux do", 1)[0]
@@ -174,7 +175,7 @@ def test_release_check_family_list_matches_the_released_binaries() -> None:
 
     # The builder globs every family into SHA256SUMS, aterm included. A family
     # missing there is caught by the count above only at release time.
-    families |= {"treehouse", "aterm"}
+    families |= {"treehouse"}
     builder = (ROOT / "scripts" / "aos-release-build.sh").read_text(encoding="utf-8")
     glob_line = re.search(r"^\s*for asset in ((?:\S+\*\s*)+);", builder, re.MULTILINE)
     assert glob_line, "aos-release-build.sh must glob release assets for SHA256SUMS"
@@ -205,7 +206,7 @@ def test_release_workflow_derives_assets_from_dist() -> None:
     assert "compiledHarnessLaunchProfilesBase64" in builder
     assert "specverb.lock" in builder
     assert "aosguard-*" in builder
-    assert "aterm-*" in builder
+    assert "aterm-*" not in builder
     assert 'host_suffix=".exe"' in builder
     assert "shasum -a 256 -c -" in builder
     assert "go env GOOS | tr -d" in builder
