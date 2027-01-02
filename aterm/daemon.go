@@ -700,6 +700,8 @@ func runDaemon(options daemonOptions, stderr io.Writer) error {
 	d.node, d.contained = nodeKey(options.Node), inContainer()
 	d.seatLimit, d.seatRoles = options.SeatLimit, options.SeatRoles
 	d.canonicalPinRoles = options.CanonicalPinRoles
+	// After adoption, the pins load and this line, or it sees no roles and no set.
+	d.reconcileCanonicalPins()
 	d.hostAliases = options.HostAliases
 	d.idleLimit = options.IdleLock
 	d.loopbackUnlock = options.LoopbackUnlock
@@ -844,7 +846,6 @@ func (d *daemon) adoptHolders() {
 	}
 	d.restoreMail()
 	d.pushSessions()
-	d.reconcileCanonicalPins()
 }
 
 // letGoAll detaches from every session and leaves each one running.
