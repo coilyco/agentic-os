@@ -7,8 +7,15 @@
 /* The core kit scale, vendored from the live /kit.json (COI-5575, COI-6062).
    check-kit-tokens fails when a value drifts from it. */
 :root {
+  --k-b-200: #c5c3fd;
+  --k-b-300: #a49dfc;
+  --k-b-400: #9083f9;
+  --k-b-500: #6a3bf2;
+  --k-b-600: #5410d0;
+  --k-b-700: #3b0896;
   --k-lh-tight: 1.2;
   --k-lh-ui: 1.4;
+  --k-p-900: #080711;
   --k-r-card: 12px;
   --k-r-circle: 50%;
   --k-r-control: 10px;

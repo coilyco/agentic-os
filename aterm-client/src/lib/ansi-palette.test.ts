@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { tokenHex } from "../../pwa-plugin.ts";
+import { tokenHex as readHex } from "../../pwa-plugin.ts";
 
 const css = readFileSync(new URL("../app.css", import.meta.url), "utf8");
 const channel = (c: number) => (c / 255 <= 0.03928 ? c / 255 / 12.92 : ((c / 255 + 0.055) / 1.055) ** 2.4);
@@ -13,6 +13,12 @@ const contrast = (a: string, b: string) => {
   return (hi! + 0.05) / (lo! + 0.05);
 };
 const names = ["red", "green", "yellow", "blue", "magenta", "cyan", "white"].flatMap((name) => [name, `bright-${name}`]).concat("bright-black", "black");
+const kit = readFileSync(new URL("../brand/controls.css", import.meta.url), "utf8");
+// An app.css token may name a kit step, which controls.css holds.
+const tokenHex = (tokens: string, name: string): string => {
+  const ref = new RegExp(`${name}:\\s*var\\((--k-[\\w-]+)\\)\\s*;`).exec(tokens)?.[1];
+  return ref ? readHex(kit, ref) : readHex(tokens, name);
+};
 const light = css.slice(css.indexOf(':root[data-theme="light"]'));
 
 // The colour a harness's background maps to draws no rectangle, so only it may go unread.
@@ -46,7 +52,7 @@ describe.each(themes)("the $name theme's text tokens", ({ tokens }) => {
     expect(share).toBeLessThan(1);
     expect(contrast(dim, ground)).toBeGreaterThanOrEqual(4.5);
   });
-  it("reads the button's ink on its green at 4.5:1", () => {
+  it("reads the button's ink on the accent at 4.5:1", () => {
     expect(contrast(tokenHex(tokens, "--brand-ink"), tokenHex(tokens, "--treehouse"))).toBeGreaterThanOrEqual(4.5);
   });
   it("reads amber and red text on the page and on their own fills", () => {
