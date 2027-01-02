@@ -34,6 +34,10 @@
       "expect": "voice-mode"
     },
     {
+      "op": "sleep",
+      "seconds": 3
+    },
+    {
       "op": "kill-app"
     },
     {
