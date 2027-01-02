@@ -84,6 +84,9 @@ def by_text(text: str, selector: str = "button,[role=tab],[role=button],a,li,[ar
 # The row's label opens with the seat's identity. Its role reads as a display name once
 # the catalog knows it, so the role slug is not a stable thing to find the row by.
 SEAT_ROW = by_text("emulator-seat", ".overview button.open, nav button")
+# Seats lists pinned seats until All is tapped (COI-6385), and the lane's seat is not
+# pinned. The DOM beds store that choice, a device taps it as a person does.
+SHOW_ALL = "(()=>{const b=[...document.querySelectorAll('[aria-label=\"Seats to list\"] button')].find(e=>e.textContent.trim().startsWith('All'));if(!b||b.getAttribute('aria-pressed')==='true')return false;b.click();return true})()"
 
 
 class Journey:
@@ -227,6 +230,7 @@ class Journey:
             if self.seat_view_showing() and not self.seat_row_present():
                 self.wait_composer(20)
                 return
+            page.js(SHOW_ALL)
             try:
                 page.tap(SEAT_ROW)
             except Fail:
