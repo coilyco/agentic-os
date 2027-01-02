@@ -305,3 +305,30 @@ func TestTheRootHelperFallsThroughAtOnceWhenItCannotAsk(t *testing.T) {
 		t.Fatalf("a helper that could not ask opened an approval (dialled: %v)", asked)
 	}
 }
+
+func TestASoftwareKeyCannotApproveSudoAndOnlyHardwareKeysAreExported(t *testing.T) {
+	r := newApprovalRig(t)
+	soft, _ := ecdsa.GenerateKey(r.device.Curve, rand.Reader)
+	spki, _ := x509.MarshalPKIXPublicKey(&soft.PublicKey)
+	if err := r.d.local().passkeys.addDeviceKey(deviceKey{KeyID: "mac-key", PublicKey: spki, Level: levelSoftware, Enrolled: time.Now()}); err != nil {
+		t.Fatal(err)
+	}
+	asked := r.askSudo("Run as root on test-mac for kai: sudo true", newClientNonce(t))
+	phone := r.phone()
+	pending := r.pending(phone)
+	options, err := phone.request(frame{Type: "approval_begin", ApprovalID: pending.ID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	signature, _ := ecdsa.SignASN1(rand.Reader, soft, approveDigest(rawDecode(t, options.ApproveChallenge)))
+	if _, err := phone.request(frame{Type: "approval_answer", ApprovalID: pending.ID, Approve: yes(), KeyID: "mac-key", Signature: rawURL.EncodeToString(signature)}); err == nil || !strings.Contains(err.Error(), "hardware-backed") {
+		t.Fatalf("the Mac's software key approved a sudo: %v", err)
+	}
+	_ = r.answerSudo(phone, pending, false, r.signFor(false))
+	<-asked
+
+	lines := sudoKeyLines(r.d.local().passkeys.list())
+	if len(lines) != 1 || !strings.HasPrefix(lines[0], r.deviceID+" ") {
+		t.Fatalf("only the phone's hardware key is exported for sudo: %v", lines)
+	}
+}

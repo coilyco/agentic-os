@@ -41,6 +41,10 @@ type approvalProof struct {
 	Signature string       `json:"signature"`
 }
 
+// hardwareKey is a key attested by Android's secure hardware. The Mac's own software key
+// is not one, since any process of Kai's could use it.
+func hardwareKey(level string) bool { return level == "strongbox" || level == "tee" }
+
 // approveDigest is what a device key signs: the prefix, a zero byte and the challenge.
 func approveDigest(challenge []byte) []byte {
 	sum := sha256.Sum256(append(append([]byte(approvePrefix), 0), challenge...))
@@ -95,6 +99,9 @@ func (u *localUsers) checkedAnswer(cl *client, a *approval, message frame) (bool
 	held, ok := u.passkeys.findDeviceKey(message.KeyID)
 	if !ok {
 		return false, nil, withReason(reasonDeviceKeyGone, errors.New("that device key is not enrolled here"))
+	}
+	if !hardwareKey(held.Level) {
+		return false, nil, errors.New("a sudo approval is signed by a hardware-backed phone key")
 	}
 	pub, err := parsePublicKey(held.PublicKey)
 	if err != nil {

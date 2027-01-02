@@ -52,6 +52,9 @@ type passkeyEntry struct {
 	KeyID    string    `json:"key_id"`
 	Enrolled time.Time `json:"enrolled,omitzero"`
 	LastUsed time.Time `json:"last_used,omitzero"`
+	// Level and PublicKey describe a device key, for the sudo trusted-keys export.
+	Level     string `json:"level,omitempty"`
+	PublicKey string `json:"public_key,omitempty"`
 }
 
 // list is every enrolled credential, passkeys first.
@@ -66,7 +69,8 @@ func (s *passkeyStore) list() []passkeyEntry {
 		out = append(out, passkeyEntry{Kind: "passkey", KeyID: id, Enrolled: meta.Enrolled, LastUsed: meta.LastUsed})
 	}
 	for _, held := range s.user.DeviceKeys {
-		out = append(out, passkeyEntry{Kind: "device_key", KeyID: held.KeyID, Enrolled: held.Enrolled, LastUsed: held.LastUsed})
+		out = append(out, passkeyEntry{Kind: "device_key", KeyID: held.KeyID, Enrolled: held.Enrolled, LastUsed: held.LastUsed,
+			Level: held.Level, PublicKey: rawURL.EncodeToString(held.PublicKey)})
 	}
 	return out
 }

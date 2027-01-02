@@ -21,7 +21,7 @@ The helper accepts a proof only when the view is kind `sudo` with exactly the `w
 
 * **`/Library/Security/pam/pam_treehouse.so`** - the shim, built for arm64 and at least ad-hoc signed, with no quarantine attribute. `cc -arch arm64 -bundle -o pam_treehouse.so aterm/pam/pam_treehouse.c -lpam`.
 * **`/Library/Security/pam/treehouse-sudo-approve`** - a root-owned copy of the `treehouse` binary. A Homebrew copy is Kai-writable and cannot be the one sudo runs.
-* **`/Library/Security/pam/treehouse-sudo-keys`** - one line per trusted key, `<key_id> <base64url SPKI>`. The helper refuses the file, and its directory, unless its own effective uid owns them and no one else can write.
+* **`/Library/Security/pam/treehouse-sudo-keys`** - one line per trusted key, `<key_id> <base64url SPKI>`, printed by `treehouse passkey list --sudo-keys` for each attested Android key. The Mac's own software key is never listed or accepted, since any process of Kai's can use it. The helper refuses the file, and its directory, unless its own effective uid owns them and no one else can write.
 * **`/var/log/treehouse-sudo.log`** - one line per request, with time, user, outcome and key id. No challenge, nonce or signature.
 
 The paths are compile-time defaults of the shim (`TREEHOUSE_HELPER`, `TREEHOUSE_KEYS`, `TREEHOUSE_AUDIT`).
