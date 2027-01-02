@@ -1,4 +1,4 @@
-"""Tests for refusal spans from the Python guards (COI-5420).
+"""Tests for refusal spans from the Python hook guards and the Go seat guard (COI-5420).
 
 A local HTTP server stands in for the collector, so every case reads the span a
 real guard process sent. Nothing here reaches a network beyond loopback.
@@ -19,7 +19,6 @@ import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
 SHIMS = ROOT / "scripts" / "fs-shims"
-INSTALL = SHIMS / "install.sh"
 sys.path.insert(0, str(SHIMS))
 import refusal_span  # noqa: E402
 
@@ -178,69 +177,6 @@ def test_a_dead_collector_does_not_slow_the_refusal(monkeypatch) -> None:
     start = time.monotonic()
     refusal_span.emit("fs", "outside-shadow", "rm")
     assert time.monotonic() - start < 1.0
-
-
-@pytest.fixture
-def shims(tmp_path: Path) -> Path:
-    dest = tmp_path / "shims"
-    subprocess.run(["sh", str(INSTALL), str(dest)], check=True, capture_output=True)
-    assert (dest / "refusal_span.py").is_file(), "install.sh must copy the telemetry module"
-    return dest
-
-
-def test_an_fs_shim_refusal_reaches_the_collector_and_keeps_exit_2(collector, shims, tmp_path) -> None:
-    shadow = tmp_path / "shadow"
-    (shadow / "projects").mkdir(parents=True)
-    victim = tmp_path / "elsewhere" / "decoy"
-    victim.mkdir(parents=True)
-    env = {
-        **os.environ,
-        **telemetry_env(collector.url),
-        "AOS_NATIVE_SESSION_PROJECTS": str(shadow / "projects"),
-        "PATH": f"{shims}{os.pathsep}/usr/bin:/bin",
-    }
-    run = subprocess.run([str(shims / "rm"), "-rf", str(victim)], env=env, capture_output=True, text=True)
-    assert run.returncode == 2 and victim.exists()
-    got = attrs(collector.wait())
-    assert got["guard.layer"] == "fs" and got["guard.rule"] == "outside-shadow"
-    assert resource(collector.bodies[0])["seat.name"] == "keen-beetle"
-
-
-def test_a_shim_in_a_seat_without_otel_endpoint_still_reaches_the_collector(collector, shims, tmp_path) -> None:
-    (tmp_path / "shadow" / "projects").mkdir(parents=True)
-    victim = tmp_path / "elsewhere" / "decoy"
-    victim.mkdir(parents=True)
-    seat = telemetry_env(collector.url)
-    seat["UMBRA_OTEL_ENDPOINT"] = seat.pop("OTEL_EXPORTER_OTLP_ENDPOINT")
-    env = {
-        **{k: v for k, v in os.environ.items() if not k.startswith("OTEL_")},
-        **seat,
-        "OTEL_TRACES_EXPORTER": "none",
-        "AOS_NATIVE_SESSION_PROJECTS": str(tmp_path / "shadow" / "projects"),
-        "PATH": f"{shims}{os.pathsep}/usr/bin:/bin",
-    }
-    run = subprocess.run([str(shims / "rm"), "-rf", str(victim)], env=env, capture_output=True, text=True)
-    assert run.returncode == 2 and victim.exists()
-    assert attrs(collector.wait())["guard.layer"] == "fs"
-
-
-def test_an_aws_shim_refusal_reaches_the_collector(collector, shims, tmp_path) -> None:
-    fake = tmp_path / "bin"
-    fake.mkdir()
-    (fake / "aws").write_text('#!/bin/sh\necho RAN\n')
-    (fake / "aws").chmod(0o755)
-    env = {
-        **os.environ,
-        **telemetry_env(collector.url),
-        "AGENT_GIT_ATTRIBUTION_ROLE": "builder",
-        "PATH": f"{shims}{os.pathsep}{fake}{os.pathsep}/usr/bin:/bin",
-    }
-    run = subprocess.run(
-        [str(shims / "aws"), "ssm", "delete-parameter", "--name", "/throwaway"],
-        env=env, capture_output=True, text=True,
-    )
-    assert run.returncode == 2 and "RAN" not in run.stdout
-    assert attrs(collector.wait())["guard.rule"] == "ssm-delete-parameter"
 
 
 @pytest.mark.parametrize("variable", ["OTEL_EXPORTER_OTLP_ENDPOINT", "UMBRA_OTEL_ENDPOINT"])

@@ -2,12 +2,17 @@
   "id": "agentic-os-agent",
   "version": "1.0.0",
   "name": "agentic-os agent surface",
-  "description": "aos, aosguard, the guarded git/rm/find/mv shims, agent-compose and the agent harnesses.",
+  "description": "aos, aosguard, the guarded git/rm/find/mv/aws shims, agent-compose and the agent harnesses.",
   "options": {
     "aosVersion": {
       "type": "string",
       "default": "0.870.0",
       "description": "aos release whose per-binary assets carry aos and aosguard."
+    },
+    "seatGuardsRelease": {
+      "type": "string",
+      "default": "aos-v0.1060.0",
+      "description": "aos release tag whose seat-guards tarball carries the git, rm, find, mv and aws guards."
     },
     "aosReleaseBase": {
       "type": "string",
