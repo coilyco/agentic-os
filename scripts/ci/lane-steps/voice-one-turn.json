@@ -23,12 +23,6 @@
       ]
     },
     {
-      "op": "recognizer",
-      "service": "vosk",
-      "input": "file",
-      "variant": 3
-    },
-    {
       "op": "eval",
       "js": "localStorage.setItem('aterm.features.v1', JSON.stringify({'voice-mode': true})), localStorage.getItem('aterm.features.v1')",
       "expect": "voice-mode"
@@ -42,6 +36,12 @@
     },
     {
       "op": "reopen"
+    },
+    {
+      "op": "recognizer",
+      "service": "vosk",
+      "input": "file",
+      "variant": 3
     },
     {
       "op": "wait",
