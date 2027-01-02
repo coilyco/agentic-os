@@ -1,6 +1,6 @@
 # Upstream SearXNG, unmodified, with the JSON API turned on. It listens on loopback,
 # since only the server beside it asks. docs/web-mcp.md.
-FROM searxng/searxng:2026.12.12-24d2ed53d@sha256:2c7656ab9a5f6d50783c9345174d126c070de859ac784045b603b90db7effcd0
+FROM searxng/searxng:2026.12.29-7ec38c4a1@sha256:fdf393cb1f2650d2bf84a1776bd3a627da6118c9a08131ce30e6b82a8d500d37
 
 COPY --chown=searxng:searxng settings.yml /etc/searxng/settings.yml
 
