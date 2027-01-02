@@ -396,6 +396,7 @@ type frame struct {
 	NeedsYou bool           `json:"needs_you,omitempty"`
 	Quiet    bool           `json:"quiet,omitempty"`
 	Asked    bool           `json:"asked,omitempty"`
+	Stated   bool           `json:"stated,omitempty"` // the sender states needs_you and asked itself (COI-6517)
 	Link     string         `json:"link,omitempty"`
 	Pings    *[]notifyEvent `json:"pings,omitempty"`
 	SeenIDs  *[]string      `json:"seen,omitempty"`

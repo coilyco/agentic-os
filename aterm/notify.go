@@ -27,16 +27,26 @@ type notifyArgs struct {
 	NeedsYou, Asked, Quiet            bool
 }
 
-// notifyKai is the one path the MCP tool uses. A refusal returns as an error, with the
-// daemon's reason in front, so the seat reads why it was refused.
-func notifyKai(args notifyArgs) (notifyResult, error) {
-	message := frame{Type: "notify", Title: args.Title, Body: args.Body, PageID: args.Page, Link: args.Link, NeedsYou: args.NeedsYou, Asked: args.Asked, Quiet: args.Quiet}
+// notifyRequest is the frame a notify sends. It states needs_you and asked itself, so a
+// daemon can tell a seat that chose neither from an older one that could not.
+func notifyRequest(args notifyArgs) (frame, error) {
+	message := frame{Type: "notify", Title: args.Title, Body: args.Body, PageID: args.Page, Link: args.Link, NeedsYou: args.NeedsYou, Asked: args.Asked, Quiet: args.Quiet, Stated: true}
 	if args.Deadline != "" {
 		at, err := time.Parse(time.RFC3339, args.Deadline)
 		if err != nil {
-			return notifyResult{}, withExit(exitUsage, errors.New("deadline is an RFC 3339 time such as 2026-12-31T17:00:00Z"))
+			return frame{}, withExit(exitUsage, errors.New("deadline is an RFC 3339 time such as 2026-12-31T17:00:00Z"))
 		}
 		message.Deadline = &at
+	}
+	return message, nil
+}
+
+// notifyKai is the one path the MCP tool uses. A refusal returns as an error, with the
+// daemon's reason in front, so the seat reads why it was refused.
+func notifyKai(args notifyArgs) (notifyResult, error) {
+	message, err := notifyRequest(args)
+	if err != nil {
+		return notifyResult{}, err
 	}
 	token := strings.TrimSpace(os.Getenv(sessionTokenEnv))
 	if token == "" {
