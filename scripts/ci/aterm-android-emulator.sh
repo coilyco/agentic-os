@@ -136,7 +136,12 @@ daemon() {
     sleep 1
     waited=$((waited + 1))
   done
-  python3 -I "$repo_root/scripts/ci/aterm_android_seat.py" start "$state/d.sock" "$SEAT" "$state/seat.log"
+  # A reply is read only from a harness transcript, so a step file using `seat-reply`
+  # gets a stub seat that keeps one. Every other file keeps the plain seat.
+  local app="${ATERM_LANE_APP_DIR:-$repo_root}" steps="${ATERM_LANE_STEPS:-}" transcript=()
+  if [ -n "$steps" ] && [ ! -f "$app/$steps" ]; then app="$repo_root"; fi
+  if [ -n "$steps" ] && grep -q '"seat-reply"' "$app/$steps" 2>/dev/null; then transcript=(--transcript); fi
+  python3 -I "$repo_root/scripts/ci/aterm_android_seat.py" start "${transcript[@]}" "$state/d.sock" "$SEAT" "$state/seat.log"
 }
 
 # speech_env: where the phrase and grpcurl are, for the journey scripts, once `audio` ran.

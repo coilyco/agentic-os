@@ -140,6 +140,18 @@ class Lane(J.Journey):
             time.sleep(0.5)
         raise Fail(f"the seat was never typed /{spec['pattern']}/. typed so far: {typed[-300:]!r}")
 
+    def op_seat_reply(self, spec: dict) -> str:
+        """Give the stub seat one finished reply, `text`, so its `last_reply_at` moves once per call.
+
+        The seat must have started with a transcript, which the `daemon` verb does for a step
+        file that names this op. `$name` in `text` is a saved value."""
+        text = self.sub(spec["text"])
+        seat = [sys.executable, "-I", str(HERE / "aterm_android_seat.py"), "say", self.args.socket, self.args.seat, text]
+        done = subprocess.run(seat, capture_output=True, text=True, check=False, timeout=30)
+        if done.returncode != 0:
+            raise Fail(f"seat-reply: {(done.stderr or done.stdout).strip()[-300:]}")
+        return done.stdout.strip()
+
     def op_seat_busy(self, spec: dict) -> str:
         """Make the stub seat print a line a second for `seconds`, so it reads as working."""
         Path(f"{self.args.seat_log}.busy").write_text(str(int(spec.get("seconds", 30))))

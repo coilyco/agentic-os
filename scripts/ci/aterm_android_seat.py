@@ -18,6 +18,7 @@ import shlex
 import socket
 import sys
 import time
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 ROLE = "frontend-eng"
@@ -71,7 +72,18 @@ def start(args: argparse.Namespace) -> int:
     script = f'{keep}; ({watcher}) & while IFS= read -r line; do printf "%s\\n" "$line" >> "{args.log}"; done'
     # `treectl open` finds a daemon on its own socket only through this variable.
     env = [f"ATERM_DAEMON_SOCKET={args.socket}"]
-    reply = send({"type": "spawn", "session": args.seat, "role": ROLE, "argv": ["/bin/sh", "-c", script], "env": env, "rows": 24, "cols": 80})
+    frame = {"type": "spawn", "session": args.seat, "role": ROLE, "argv": ["/bin/sh", "-c", script], "env": env, "rows": 24, "cols": 80}
+    if getattr(args, "transcript", False):
+        # A reply is read only from a harness transcript, so the seat passes for claude
+        # with one it can append to. Other step files keep the plain seat (COI-6511).
+        path = stub_transcript(args.socket)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.touch()
+        frame.update({
+            "seat": "claude", "cwd": "/", "argv": ["/bin/sh", "-c", PROMPT + script, args.seat, "--session-id", STUB_CONVERSATION],
+            "env": env + [f"CLAUDE_CONFIG_DIR={path.parents[2]}"],
+        })
+    reply = send(frame)
     if reply.get("type") != "spawned":
         raise SystemExit(f"spawn refused: {reply}")
     print(f"seat {reply.get('session')} running as pid {reply.get('pid')}")
@@ -117,6 +129,44 @@ def upload(args: argparse.Namespace) -> int:
 # A claude seat is ready at its prompt mark, as in aterm_fixture_seats.py.
 PROMPT = r"""printf 'Try "\r\033[2K'; """
 CONVERSATION = "e1e1e1e1-0000-4000-8000-000000000001"
+# The stub seat's own conversation, when it is started with `--transcript`.
+STUB_CONVERSATION = "e2e2e2e2-0000-4000-8000-000000000001"
+
+
+def stub_transcript(socket_path: str) -> Path:
+    """Where the stub seat's claude transcript lives, beside the daemon's socket."""
+    return Path(socket_path).parent / "lane-stub-claude" / "projects" / "lane" / f"{STUB_CONVERSATION}.jsonl"
+
+
+def say_seat(args: argparse.Namespace) -> int:
+    """Append one finished turn, a prompt and the reply in args.text, to the stub seat's transcript.
+
+    The daemon keys a reply's `last_reply_at` on the reply line's timestamp, so each call stamps
+    one later than the last line. A shared second would read as the same reply."""
+    path = stub_transcript(args.socket)
+    if not path.exists():
+        raise SystemExit(f"{path} does not exist: start the stub seat with --transcript first")
+    written = [json.loads(line) for line in path.read_text().splitlines() if line.strip()]
+    stamp = datetime.now(timezone.utc)
+    if written:
+        last = datetime.fromisoformat(written[-1]["timestamp"].replace("Z", "+00:00"))
+        stamp = max(stamp, last + timedelta(milliseconds=1))
+    turn = len(written) // 2 + 1
+    # The transcript reader keys items by uuid, so a line with none is dropped.
+    asked, answered = (f"e2e2e2e2-0000-4000-8000-{turn * 2 + offset:012d}" for offset in (0, 1))
+    at = stamp.strftime("%Y-%m-%dT%H:%M:%S.%f")[:-3] + "Z"
+    lines = [
+        {"type": "user", "uuid": asked, "parentUuid": written[-1]["uuid"] if written else None, "timestamp": at, "isSidechain": False,
+         "origin": {"kind": "human"}, "promptSource": "typed", "message": {"role": "user", "content": f"Voice turn {turn}."}},
+        {"type": "assistant", "uuid": answered, "parentUuid": asked, "timestamp": at, "isSidechain": False, "message": {
+            "id": f"msg_stub_{turn}", "role": "assistant", "model": "claude-fixture", "stop_reason": "end_turn",
+            "content": [{"type": "text", "text": args.text}],
+        }},
+    ]
+    with path.open("a") as out:
+        out.write("".join(json.dumps(line) + "\n" for line in lines))
+    print(f"seat {args.seat} replied, turn {turn}, at {at}")
+    return 0
 
 
 def reply_seat(args: argparse.Namespace) -> int:
@@ -237,7 +287,7 @@ def expect_image(args: argparse.Namespace) -> int:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="verb", required=True)
-    verbs = (("start", start, ["log"]), ("reply", reply_seat, ["text"]), ("upload", upload, ["png"]), ("expect-image", expect_image, ["png", "log"]), ("menu", menu_seat, ["text", "log"]), ("cards", cards_seat, ["text", "bin"]), ("opens", opens_seat, ["text", "bin"]), ("widget", widget, ["log", "count"]))
+    verbs = (("start", start, ["log"]), ("reply", reply_seat, ["text"]), ("say", say_seat, ["text"]), ("upload", upload, ["png"]), ("expect-image", expect_image, ["png", "log"]), ("menu", menu_seat, ["text", "log"]), ("cards", cards_seat, ["text", "bin"]), ("opens", opens_seat, ["text", "bin"]), ("widget", widget, ["log", "count"]))
     for name, fn, extra in verbs:
         verb = sub.add_parser(name)
         verb.add_argument("socket")
@@ -246,6 +296,8 @@ def main() -> int:
             verb.add_argument(arg)
         if name == "expect-image":
             verb.add_argument("--timeout", type=float, default=30)
+        if name == "start":
+            verb.add_argument("--transcript", action="store_true", help="run as a claude seat with a transcript that `say` appends to")
         verb.set_defaults(fn=fn)
     verb = sub.add_parser("features")
     verb.add_argument("socket")
