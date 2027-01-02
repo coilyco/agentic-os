@@ -88,10 +88,10 @@ func newEffortCommand() *cli.Command {
 			"as input rather than as a message. `self` is the caller's own seat, found from its session token.\n" +
 			"A seat may set only its own. The director role and the operator's client may set any seat's.\n" +
 			"It refuses a seat on a prompt, one holding the operator's draft or recent typing, and any\n" +
-			"harness but claude. `treehouse send --launch|--new --effort` opens a seat at a level instead.",
+			"harness but claude. `treectl send --launch|--new --effort` opens a seat at a level instead.",
 		Action: func(_ context.Context, cmd *cli.Command) error {
 			if cmd.Args().Len() != 2 {
-				return withExit(exitUsage, errors.New("treehouse effort needs a target and a level. `treehouse agents` lists the targets"))
+				return withExit(exitUsage, errors.New("treectl effort needs a target and a level. `treectl agents` lists the targets"))
 			}
 			name, level, err := effortTarget(cmd.Args().Get(0), cmd.Args().Get(1))
 			if err != nil {
@@ -147,7 +147,7 @@ func (d *daemon) effortSession(cl *client, message frame) error {
 	)
 	if message.Self {
 		if caller == nil {
-			return withExit(exitUsage, errors.New("treehouse effort self needs a seat: no live session answers to this caller's token"))
+			return withExit(exitUsage, errors.New("treectl effort self needs a seat: no live session answers to this caller's token"))
 		}
 		s = caller
 	} else {
@@ -166,7 +166,7 @@ func (d *daemon) effortSession(cl *client, message frame) error {
 	switch {
 	case s == caller:
 	case caller != nil && !effortRoles[caller.role]:
-		return withExit(exitUsage, fmt.Errorf("the %s role may set only its own effort. `treehouse effort self <level>` does", caller.role))
+		return withExit(exitUsage, fmt.Errorf("the %s role may set only its own effort. `treectl effort self <level>` does", caller.role))
 	case caller == nil && d.clientDescendsFrom(cl, d.sessionRoots()):
 		return withExit(exitUsage, errors.New("a process inside a session must present its session token to set another's effort"))
 	}

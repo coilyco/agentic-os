@@ -1896,7 +1896,7 @@ func (d *daemon) sendLocal(c *conn, message frame, sender *ptySession) error {
 		}
 		return withExit(exitUsage, fmt.Errorf("%q matches %s, name one", message.Target, strings.Join(names, ", ")))
 	case len(targets) == 1 && message.Effort != "":
-		return withExit(exitUsage, fmt.Errorf("%s is live, so --effort has no seat to open. `treehouse effort %s <level>` sets it", targets[0].name, targets[0].name))
+		return withExit(exitUsage, fmt.Errorf("%s is live, so --effort has no seat to open. `treectl effort %s <level>` sets it", targets[0].name, targets[0].name))
 	case len(targets) == 1:
 		if message.Interrupt {
 			if err := d.interruptSeat(sender, targets[0]); err != nil {
