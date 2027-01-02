@@ -61,6 +61,8 @@ type mcpBackend struct {
 	withdraw func(id string) (string, error)
 	inbox    func(all bool) ([]inboxMessage, error)
 	notify   func(args notifyArgs) (notifyResult, error)
+	// seatPins reads Kai's seat pins, or pins or unpins one seat, for a coordinator seat.
+	seatPins func(frame) (frame, error)
 	// note leaves Kai a sticky note, kept until a person dismisses it.
 	note func(text string) (noteResult, error)
 }
@@ -99,7 +101,12 @@ var liveBackend = mcpBackend{
 	withdraw:    withdrawAsk,
 	inbox:       readInbox,
 	notify:      notifyKai,
+	seatPins:    seatPinsCall,
 	note:        sendNote,
+}
+
+type seatPinInput struct {
+	Session string `json:"session" jsonschema:"the seat's session name from list_agents, such as prod-director-eager-griffin"`
 }
 
 type withdrawQuestionInput struct {
@@ -359,6 +366,39 @@ func newMCPServer(backend mcpBackend) *mcp.Server {
 		}
 		return jsonResult(result)
 	})
+
+	mcp.AddTool(server, &mcp.Tool{
+		Name: "list_seat_pins",
+		Description: "Read the seats Kai pinned and the seats she unpinned against their role's default, the one set " +
+			"every client of this daemon shows. A role marked pinned_by_default, such as a director, starts pinned " +
+			"unless its seat is in `unpinned`. Only a coordinator seat may call it, and any other is refused.",
+	}, func(_ context.Context, _ *mcp.CallToolRequest, _ struct{}) (*mcp.CallToolResult, any, error) {
+		reply, err := backend.seatPins(frame{Type: "seat_pins"})
+		if err != nil {
+			return textResult(err.Error(), true)
+		}
+		return jsonResult(seatPinsViewOf(reply))
+	})
+
+	for _, flip := range []struct {
+		name, text string
+		pinned     bool
+	}{
+		{"pin_seat", "Pin a seat in Kai's pin set, so it shows in her sidebar on every client at once.", true},
+		{"unpin_seat", "Unpin a seat in Kai's pin set, which also hides a director seat that starts pinned.", false},
+	} {
+		mcp.AddTool(server, &mcp.Tool{Name: flip.name, Description: flip.text + " Use it only when Kai asks you to " +
+			"change her pins. Give the seat's session name from list_agents. Only a coordinator seat may call it, " +
+			"and any other is refused. Each change is kept as a quiet line on her Notifications page. Returns the new set."},
+			func(_ context.Context, _ *mcp.CallToolRequest, input seatPinInput) (*mcp.CallToolResult, any, error) {
+				pinned := flip.pinned
+				reply, err := backend.seatPins(frame{Type: "seat_pin", Session: strings.TrimSpace(input.Session), Pinned: &pinned})
+				if err != nil {
+					return textResult(err.Error(), true)
+				}
+				return jsonResult(seatPinsViewOf(reply))
+			})
+	}
 
 	mcp.AddTool(server, &mcp.Tool{
 		Name: "send_note",

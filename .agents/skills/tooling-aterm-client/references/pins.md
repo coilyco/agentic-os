@@ -11,6 +11,15 @@ Pinned seats used to live in each client's own storage (`aterm.pins.v1`, COI-334
 * **`pins_merge {id, pins}`** moves a device's local `aterm.pins.v1` over once, and answers `pins`. A seat the daemon already has a choice for keeps it, and the device's choice fills in the rest. The client then stops reading its local copy for that daemon.
 * **Who may write.** Both writes are judged as typing is: a locked brokered device gets `passkey_required`, and a process inside a seat gets `session_descendant`. Reading needs no unlock. Jev chose this gate over leaving pins ungated at low confidence (0.46 against 0.36 and 0.18), and loosening it later is a one-line change.
 
+## A seat changes the pins (COI-6524)
+
+Kai's ask lifted the `session_descendant` refusal for one path. Feature `seat-pins`, three MCP tools in the treehouse server, no `treectl` verb:
+
+* **`list_seat_pins`** reads the set. **`pin_seat`** and **`unpin_seat`** take `session`, a seat name from `list_agents`. On the wire they are `seat_pins` and `seat_pin {session, pinned}` with the seat's token, and each answers with the new `pins` frame, which the daemon also broadcasts, so Kai's client shows the change at once.
+* **Coordinator only.** The sender's role must be marked `pinned_by_default` in the roster, the rule `notify_kai` uses, and any other seat gets `not_coordinator`. An unreadable roster refuses with `roster_unavailable`. Jev chose this (0.61 yes).
+* **Each change is kept.** A `seat_pin` leaves a quiet notice on her Notifications page, `<identity> pinned <seat>.`, and never pushes. Jev chose keeping it (0.83 yes). A read leaves none.
+* **The person's own writes are unchanged.** `pin` and `pins_merge` still refuse a process inside a seat.
+
 ## The client
 
 `togglePinned` shows the flip at once and sends `pin`, and the daemon's `pins` answer replaces it on every client. A refused write puts back the daemon's last set and says why. On a daemon's first `pins` the client sends its local set as `pins_merge`, once, and notes that daemon in `aterm.pins-merged.v1`. A host without the feature keeps `aterm.pins.v1`. Journey: `shared-pins`, two clients on one mock daemon.
