@@ -70,8 +70,12 @@ func newPasskeyCommand() *cli.Command {
 			{
 				Name:  "list",
 				Usage: "show each enrolled credential: its kind, key_id, when it enrolled, and when it last asserted",
+				Flags: []cli.Flag{&cli.BoolFlag{Name: "sudo-keys", Usage: "print the hardware-backed device keys as sudo trusted-keys lines, key_id then public key"}},
 				Action: func(_ context.Context, cmd *cli.Command) error {
 					out := cmd.Root().Writer
+					if cmd.Bool("sudo-keys") {
+						return printSudoKeys(out)
+					}
 					reply, _, err := passkeyAdmin("passkey_list", io.Discard)
 					if err != nil {
 						return err
@@ -163,4 +167,30 @@ func passkeysSSMFlag() cli.Flag {
 		Usage:   "an SSM parameter to publish this host's passkeys to for other daemons. Unset or off publishes nowhere",
 		Sources: cli.EnvVars("ATERM_PASSKEYS_SSM"),
 	}
+}
+
+// printSudoKeys writes the trusted-keys lines a root sudo approver reads, for every
+// device key attested by secure hardware. A software key is never listed.
+func printSudoKeys(out io.Writer) error {
+	reply, _, err := passkeyAdmin("passkey_list", io.Discard)
+	if err != nil {
+		return err
+	}
+	lines := sudoKeyLines(reply.Passkeys)
+	if len(lines) == 0 {
+		return withExit(exitMissing, errors.New("no hardware-backed phone key is enrolled on this host"))
+	}
+	_, err = fmt.Fprintln(out, strings.Join(lines, "\n"))
+	return err
+}
+
+// sudoKeyLines is one `key_id public_key` line per hardware-backed device key.
+func sudoKeyLines(entries []passkeyEntry) []string {
+	var lines []string
+	for _, entry := range entries {
+		if entry.Kind == "device_key" && hardwareKey(entry.Level) && entry.PublicKey != "" {
+			lines = append(lines, entry.KeyID+" "+entry.PublicKey)
+		}
+	}
+	return lines
 }
