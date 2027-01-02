@@ -170,11 +170,12 @@ type notifyKaiInput struct {
 	Title    string `json:"title" jsonschema:"what happened, one line, at most 60 characters"`
 	Body     string `json:"body" jsonschema:"what Kai needs to decide or know, at most 140 characters"`
 	Page     string `json:"page,omitempty" jsonschema:"a published page id, when the tap should open that page instead of your seat"`
-	NeedsYou bool   `json:"needs_you,omitempty" jsonschema:"true when this asks something of Kai (a question, a page waiting on her, a gate), which lists it under Needs you. False is FYI"`
+	NeedsYou bool   `json:"needs_you,omitempty" jsonschema:"true when this asks something of Kai (a question, a page waiting on her, a gate), which lists it under Needs you and pushes it. False is FYI"`
+	Asked    bool   `json:"asked,omitempty" jsonschema:"true for a result Kai requested (an answer to her question, a number she asked for), which pushes it. Set it when she asked for this ping and needs_you does not fit"`
 	// A string, since a seat writes the time out and the client parses it.
 	Deadline string `json:"deadline,omitempty" jsonschema:"RFC 3339 time the ask must be answered by, such as 2026-12-31T17:00:00Z. Only with needs_you"`
 	Link     string `json:"link,omitempty" jsonschema:"an https URL of the record the ping is about, which her Open link follows"`
-	Quiet    bool   `json:"quiet,omitempty" jsonschema:"true for an FYI that needs no push: kept on her Notifications page, with no phone or watch push. Not with needs_you"`
+	Quiet    bool   `json:"quiet,omitempty" jsonschema:"optional, since a ping with neither needs_you nor asked is already quiet. Not with needs_you or asked"`
 }
 
 type showMediaInput struct {
@@ -340,10 +341,10 @@ func newMCPServer(backend mcpBackend) *mcp.Server {
 			"when the app is closed. Only a coordinator seat may call it, and any other is refused. Use it " +
 			"for a real decision or a result that needs her, or the answer to a question of hers that fits a " +
 			"title and body (a URL, a path, a short fact), never for routine status, progress, or a step " +
-			"that finished. One per ten seconds per seat. Tapping it opens your seat, or the page `page` names, " +
-			"which is how another seat's page reaches the owner. Your own new page pings by itself. Set `needs_you` when it " +
-			"asks something of her, with a `deadline` if one exists, and `link` to the record it is about. Set `quiet` for an FYI " +
-			"that needs no push, which only lands on her Notifications page, and send an overview only when it names each item that needs her. Every ping is kept 7 days " +
+			"that finished. A ping pushes to her phone and watch only when you set `needs_you` (something only she can do) " +
+			"or `asked` (a result she requested), and every other ping is kept quietly on her Notifications page. One per ten seconds per seat. Tapping it opens your seat, or the page `page` names, " +
+			"which is how another seat's page reaches the owner. Set `needs_you` when it " +
+			"asks something of her, with a `deadline` if one exists, and `link` to the record it is about. Send an overview only when it names each item that needs her. Every ping is kept 7 days " +
 			"on her Notifications page. Give a `title` of at " +
 			"most 60 characters and a `body` of at most 140, both with content. Returns the notify id and three legs. " +
 			"`offered` is the attached clients that were sent it, and says nothing of display. `broker` is sent " +

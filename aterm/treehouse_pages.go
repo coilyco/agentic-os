@@ -397,7 +397,6 @@ func (d *daemon) pagePublish(cl *client, message frame) error {
 	// A new page only, so a seat that keeps replacing one never pings again. COI-4648
 	// It is kept for the Notifications page and pushes only when it needs Kai (COI-6371).
 	if message.PageID == "" && d.mayPing(s.role) {
-		ask.Quiet = !ask.Needs
 		d.pingPage(s, message.Title, item.Page, ask)
 	}
 	note := ""

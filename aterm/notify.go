@@ -24,13 +24,13 @@ const legUnknown = "unknown"
 // notifyArgs is what a seat says in a notify. Deadline is RFC 3339, with NeedsYou.
 type notifyArgs struct {
 	Title, Body, Page, Link, Deadline string
-	NeedsYou, Quiet                   bool
+	NeedsYou, Asked, Quiet            bool
 }
 
 // notifyKai is the one path the MCP tool uses. A refusal returns as an error, with the
 // daemon's reason in front, so the seat reads why it was refused.
 func notifyKai(args notifyArgs) (notifyResult, error) {
-	message := frame{Type: "notify", Title: args.Title, Body: args.Body, PageID: args.Page, Link: args.Link, NeedsYou: args.NeedsYou, Quiet: args.Quiet}
+	message := frame{Type: "notify", Title: args.Title, Body: args.Body, PageID: args.Page, Link: args.Link, NeedsYou: args.NeedsYou, Asked: args.Asked, Quiet: args.Quiet}
 	if args.Deadline != "" {
 		at, err := time.Parse(time.RFC3339, args.Deadline)
 		if err != nil {
