@@ -9,6 +9,8 @@
 
 #include <ctype.h>
 #include <errno.h>
+#include <pwd.h>
+#include <signal.h>
 #include <stdio.h>
 #include <string.h>
 #include <sys/stat.h>
@@ -24,6 +26,10 @@
 #endif
 #ifndef TREEHOUSE_AUDIT
 #define TREEHOUSE_AUDIT "/var/log/treehouse-sudo.log"
+#endif
+/* The helper answers by 60 seconds and cuts itself at 65, so 75 catches only a hang. */
+#ifndef TREEHOUSE_WAIT_MS
+#define TREEHOUSE_WAIT_MS 75000
 #endif
 #ifndef TREEHOUSE_OWNER
 #define TREEHOUSE_OWNER 0
@@ -43,16 +49,25 @@ static int name_is_plain(const char *name) {
 	return 1;
 }
 
-PAM_EXTERN int pam_sm_authenticate(pam_handle_t *pamh, int flags, int argc, const char **argv) {
+/* sudo may have raised its real uid by now, so the invoking user is named, not read. */
+static const char *invoking_name(pam_handle_t *pamh) {
+	const void *ruser = NULL;
 	const char *name = NULL;
+	if (pam_get_item(pamh, PAM_RUSER, &ruser) == PAM_SUCCESS && ruser != NULL && *(const char *)ruser != '\0')
+		return (const char *)ruser;
+	return pam_get_user(pamh, &name, NULL) == PAM_SUCCESS ? name : NULL;
+}
+
+PAM_EXTERN int pam_sm_authenticate(pam_handle_t *pamh, int flags, int argc, const char **argv) {
+	const char *name = invoking_name(pamh);
 	char uid[32];
 	(void)flags;
 	(void)argc;
 	(void)argv;
-	if (pam_get_user(pamh, &name, NULL) != PAM_SUCCESS || !name_is_plain(name)) return PAM_AUTHINFO_UNAVAIL;
-	if (!helper_is_trusted()) return PAM_AUTHINFO_UNAVAIL;
-	/* The invoking user's real uid picks whose daemon is asked, not a name lookup. */
-	snprintf(uid, sizeof uid, "%u", (unsigned)getuid());
+	if (!name_is_plain(name) || !helper_is_trusted()) return PAM_AUTHINFO_UNAVAIL;
+	struct passwd *account = getpwnam(name);
+	if (account == NULL || account->pw_uid == 0) return PAM_AUTHINFO_UNAVAIL;
+	snprintf(uid, sizeof uid, "%u", (unsigned)account->pw_uid);
 	pid_t child = fork();
 	if (child < 0) return PAM_AUTHINFO_UNAVAIL;
 	if (child == 0) {
@@ -63,8 +78,16 @@ PAM_EXTERN int pam_sm_authenticate(pam_handle_t *pamh, int flags, int argc, cons
 		_exit(127);
 	}
 	int status = 0;
-	while (waitpid(child, &status, 0) < 0)
-		if (errno != EINTR) return PAM_AUTHINFO_UNAVAIL;
+	for (int waited = 0;; waited += 50) {
+		pid_t done = waitpid(child, &status, WNOHANG);
+		if (done == child) break;
+		if ((done < 0 && errno != EINTR) || waited >= TREEHOUSE_WAIT_MS) {
+			kill(child, SIGKILL);
+			waitpid(child, &status, 0);
+			return PAM_AUTHINFO_UNAVAIL;
+		}
+		usleep(50 * 1000);
+	}
 	return WIFEXITED(status) && WEXITSTATUS(status) == 0 ? PAM_SUCCESS : PAM_AUTHINFO_UNAVAIL;
 }
 
