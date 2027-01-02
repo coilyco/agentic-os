@@ -5,8 +5,8 @@ import (
 	"sort"
 )
 
-// reconcileCanonicalPins keeps one live seat per configured role pinned (COI-6524).
-// Call it with no daemon lock held, and pass the seats that ended. See pins.md.
+// reconcileCanonicalPins pins one live seat per configured role while this host holds
+// the pin, else none (COI-6524, COI-6559). Call it with no lock held. See pins.md.
 func (d *daemon) reconcileCanonicalPins(ended ...*ptySession) {
 	if len(d.canonicalPinRoles) == 0 {
 		return
@@ -19,6 +19,7 @@ func (d *daemon) reconcileCanonicalPins(ended ...*ptySession) {
 		}
 	}
 	d.mu.Unlock()
+	held := d.pinsHeld()
 	change := func(set *pinSet) {
 		for _, gone := range ended {
 			if slices.Contains(d.canonicalPinRoles, gone.role) {
@@ -26,7 +27,10 @@ func (d *daemon) reconcileCanonicalPins(ended ...*ptySession) {
 			}
 		}
 		for _, live := range seats {
-			keep := canonicalSeat(set, live)
+			keep := ""
+			if held {
+				keep = canonicalSeat(set, live)
+			}
 			for _, s := range live {
 				*set = withCanonicalPin(*set, s.name, s.name == keep)
 			}

@@ -110,6 +110,8 @@ export interface SeatTimer {
 export interface Session {
   id: string;
   role: string;
+  /** Whether the seat's daemon holds it pinned, from a `list` reply (COI-6559). */
+  pinned?: boolean;
   seat: string;
   identity: string;
   /** The daemon's own name, set when `identity` carries an ordinal (COI-4736). */

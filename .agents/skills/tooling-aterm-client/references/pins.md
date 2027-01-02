@@ -29,6 +29,17 @@ Seat names change on every relaunch, so a pin by name goes stale. A host names t
 * **It runs** on each seat start and end, after the daemon adopts seats on a restart, and after every pin change. An ended seat's name is dropped from both lists.
 * **Unpinning the canonical seat does not stick** while it is the only live seat of its role, since one is always pinned. Pin another seat instead.
 
+## One pin budget across hosts (COI-6559)
+
+Each host's canonical seat is a pin Kai sees, so three hosts showed three. The budget is **one pinned seat while she types at the anchor host, else one per other host**. Config names the anchor, never code: `treectl daemon --pin-anchor` or `ATERM_DAEMON_PIN_ANCHOR=1` on the host she sits at. The anchor and every host that keeps a pin also name their roles with `--canonical-pin-roles`.
+
+* **Present** is a person's typing or focus at the anchor, from a client that is not over the tailnet and not a process inside a seat, within the last five minutes. One burst is judged once every two seconds, since the judgement walks the process table.
+* **The anchor holds** its canonical pin while she is present and none when she is away, so the unpinned canonical seat stays listed.
+* **Every other host holds** its canonical pin unless a linked anchor says she is present. The anchor sends `mesh_pin_presence` with a lease every 15 seconds while she is present and a lease-less one when she leaves, to each link that lists feature `pin-budget`. A lease lasts 45 seconds, so an anchor that sleeps or loses its link gives the pins back with no word.
+* **It switches on its own**, at once when she arrives or leaves and on each tick, with no seat acting. A host with no canonical roles, or a mesh with no anchor, behaves as before.
+
+**A `list` reply marks each seat `pinned`**, the pin this daemon holds (its set, else its role's default). A client attached to one machine lists the other machines' seats from `list`, and reads that mark, because only the attached daemon's own `pins` frame reaches it. An older daemon sends none, and the client falls back to the role's default.
+
 ## The client
 
 `togglePinned` shows the flip at once and sends `pin`, and the daemon's `pins` answer replaces it on every client. A refused write puts back the daemon's last set and says why. On a daemon's first `pins` the client sends its local set as `pins_merge`, once, and notes that daemon in `aterm.pins-merged.v1`. A host without the feature keeps `aterm.pins.v1`. Journey: `shared-pins`, two clients on one mock daemon.

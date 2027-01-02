@@ -51,8 +51,9 @@ export function brokeredToAsk(rows: readonly MachineRow[], attached: string | nu
   });
 }
 
-/** Another machine's seat is pinned by its role's default alone (its pins go unread). */
-export const rolePinned = (session: Pick<Session, "role">, roles: readonly Role[]): boolean => roles.find((role) => role.slug === session.role)?.pinnedByDefault === true;
+/** Another machine's seat is pinned as its daemon says, else by its role's default. */
+export const rolePinned = (session: Pick<Session, "role" | "pinned">, roles: readonly Role[]): boolean =>
+  session.pinned ?? roles.find((role) => role.slug === session.role)?.pinnedByDefault === true;
 
 /** A seat at a prompt wants a person, and says so before anything else. */
 export const atPrompt = (session: Session): boolean => session.screen === "prompt";

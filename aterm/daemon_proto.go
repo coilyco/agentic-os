@@ -561,6 +561,9 @@ type sessionView struct {
 	Reported *reportedView `json:"reported,omitempty"`
 	// Timers are the seat's pending daemon timers, soonest first (COI-4886).
 	Timers []timerView `json:"timers,omitempty"`
+	// Pinned is whether this daemon's pins show the seat pinned, set on a `list` reply
+	// alone so a client of another machine reads the pin this host holds (COI-6559).
+	Pinned *bool `json:"pinned,omitempty"`
 }
 
 // terminalView is one plain terminal as a client sees it. Cwd is where the shell

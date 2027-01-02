@@ -28,10 +28,12 @@ const (
 	daemonAllowTagsEnv   = "ATERM_DAEMON_ALLOW_TAGS"
 	// daemonCanonicalPinRolesEnv is a comma list of roles. See daemon_canonical_pins.go.
 	daemonCanonicalPinRolesEnv = "ATERM_DAEMON_CANONICAL_PIN_ROLES"
-	daemonAllowOwnersEnv       = "ATERM_DAEMON_ALLOW_OWNERS"
-	daemonAllowOrigins         = "ATERM_DAEMON_ALLOW_ORIGINS"
-	daemonPasskeyAppOrigins    = "ATERM_DAEMON_PASSKEY_APP_ORIGINS"
-	clientDirEnv               = "ATERM_CLIENT_DIR"
+	// daemonPinAnchorEnv marks the host a person sits at. See daemon_pin_budget.go.
+	daemonPinAnchorEnv      = "ATERM_DAEMON_PIN_ANCHOR"
+	daemonAllowOwnersEnv    = "ATERM_DAEMON_ALLOW_OWNERS"
+	daemonAllowOrigins      = "ATERM_DAEMON_ALLOW_ORIGINS"
+	daemonPasskeyAppOrigins = "ATERM_DAEMON_PASSKEY_APP_ORIGINS"
+	clientDirEnv            = "ATERM_CLIENT_DIR"
 	// A whois answer is reused this long, so a page load's requests make one call.
 	whoisTTL = time.Minute
 )

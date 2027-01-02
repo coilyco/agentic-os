@@ -161,6 +161,7 @@ interface SessionView {
   tui?: string;
   ref?: string;
   origin?: string;
+  pinned?: boolean;
   background?: number;
   /** The seat's own line about what it is doing, and when (RFC 3339). */
   activity?: string;
@@ -601,6 +602,7 @@ export function toSession(view: SessionView, busy = false, quiet?: number, recei
     ...(view.tui !== undefined && TUI_STATES.includes(view.tui) ? { tui: view.tui as TuiState } : {}),
     ...(typeof view.background === "number" ? { background: view.background } : {}),
     ...(view.ref ? { ref: view.ref } : {}),
+    ...(typeof view.pinned === "boolean" ? { pinned: view.pinned } : {}),
     ...(view.origin === "window" || view.origin === "headless" ? { origin: view.origin } : {}),
     ...(view.context ? { context: toContext(view.context) } : {}),
     ...(Array.isArray(view.notices) && view.notices.length ? { notices: toNotices(view.notices) } : {}),

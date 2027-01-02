@@ -627,6 +627,8 @@ func (d *daemon) meshRequest(link *meshLink, message frame) (frame, bool) {
 		return d.meshServeViews(link), true
 	case meshPageDirector:
 		return d.meshTakeDirector(link, message), true
+	case meshPinPresence:
+		return d.meshPinPresent(link, message), true
 	case meshClose, meshDrop, meshStash:
 		return d.meshEnd(link, message), true
 	case meshRedirect:

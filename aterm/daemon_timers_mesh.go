@@ -27,7 +27,7 @@ const (
 // to return, so a peer that took it over can say so first.
 var timerSettle = 45 * time.Second
 
-var meshFeatures = []string{meshTimersFeature, effortFeature}
+var meshFeatures = []string{meshTimersFeature, effortFeature, pinBudgetFeature}
 
 // timerMirror is one pending timer as peers hold it, and the host that owns it.
 type timerMirror struct {
