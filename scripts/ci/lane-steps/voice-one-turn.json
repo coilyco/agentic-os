@@ -54,7 +54,8 @@
     },
     {
       "op": "tap-text",
-      "text": "Voice mode"
+      "text": "Voice mode",
+      "within": ".voice button"
     },
     {
       "op": "sleep",
