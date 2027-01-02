@@ -114,14 +114,20 @@ class Journey:
         self.shot(name)
 
     def evidence(self) -> None:
-        (self.out / "window.txt").write_text(adb("shell", "dumpsys", "window", check=False))
-        (self.out / "logcat.txt").write_text(adb("logcat", "-d", "-t", "4000", check=False))
+        # Named by the shot count, so a later failed step keeps the first one's files.
+        tag = f"{self.shots:02d}-"
+        (self.out / f"{tag}window.txt").write_text(adb("shell", "dumpsys", "window", check=False))
+        (self.out / f"{tag}logcat.txt").write_text(adb("logcat", "-d", "-t", "4000", check=False))
+        # Play services fills the tail, so the app's own lines come from the whole buffer.
+        whole = adb("logcat", "-d", check=False).splitlines()
+        own = re.compile(r"treehouse|chromium|ActivityManager|ActivityTaskManager|AndroidRuntime|lmkd|libprocessgroup")
+        (self.out / f"{tag}logcat-app.txt").write_text("\n".join(line for line in whole if own.search(line)) + "\n")
         if self.page:
             try:
-                (self.out / "page.txt").write_text(self.page.text())
+                (self.out / f"{tag}page.txt").write_text(self.page.text())
             except (Fail, OSError):
                 pass
-        (self.out / "ui.xml").write_text(self.ui_xml())
+        (self.out / f"{tag}ui.xml").write_text(self.ui_xml())
 
     def ui_xml(self) -> str:
         adb("shell", "uiautomator", "dump", "/sdcard/ui.xml", check=False)
