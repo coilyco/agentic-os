@@ -7,7 +7,7 @@ import HostPanel from "../panels/HostPanel.svelte";
 import { app } from "../lib/app.svelte";
 import { TYPING_OPEN } from "../lib/typing";
 import { decodeWidgets } from "../lib/widgets";
-import { widgetFrames } from "../testing/widget-frames";
+import { usageFrame, widgetFrames } from "../testing/widget-frames";
 
 // Importing the app checks its hosts, which would dial a real daemon.
 vi.hoisted(() => {
@@ -107,4 +107,25 @@ it("offers the home screen only inside the Android app, and says how when Androi
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
   app.attachedHostId = null;
+});
+
+it("draws the plan usage as two bars above the tiles, and not as a tile too", () => {
+  show([usageFrame(Date.now()), ...widgetFrames(Date.now())]);
+  const usage = within(screen.getByRole("region", { name: "Claude plan usage" }));
+  expect(usage.getByRole("progressbar", { name: "Week usage" }).getAttribute("aria-valuetext")).toBe("86.8%");
+  expect(usage.getByRole("progressbar", { name: "5-hour usage" }).getAttribute("aria-valuetext")).toBe("31.2%");
+  expect(usage.getByText(/over 80%/)).toBeTruthy();
+  expect(screen.getByRole("heading", { level: 2, name: /^Widgets/ }).textContent).toBe("Widgets 4");
+  expect(screen.queryByRole("article", { name: "Claude plan usage" })).toBeNull();
+});
+
+it("says usage is unavailable when the daemon has sent no reading, and draws the rest", () => {
+  const frame = usageFrame(Date.now()) as Record<string, unknown>;
+  delete frame.data;
+  delete frame.data_at;
+  show([frame]);
+  const usage = within(screen.getByRole("region", { name: "Claude plan usage" }));
+  expect(usage.getByText("Usage unavailable")).toBeTruthy();
+  expect(usage.queryByRole("progressbar")).toBeNull();
+  expect(screen.queryByRole("heading", { name: /^Widgets/ })).toBeNull();
 });
