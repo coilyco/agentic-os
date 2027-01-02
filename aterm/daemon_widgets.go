@@ -45,6 +45,8 @@ type widgetRecord struct {
 	Started    time.Time       `json:"started"`
 	Role       string          `json:"role,omitempty"`
 	Harness    string          `json:"harness,omitempty"`
+	// Builtin marks a widget the daemon writes itself, which no seat may change.
+	Builtin bool `json:"builtin,omitempty"`
 
 	spec widgetSpec
 	// revision changes on each save, so a read begun before one is dropped.
@@ -64,6 +66,8 @@ type widgetView struct {
 	SeatEnded  bool            `json:"seat_ended"`
 	// Host names the peer whose widget this is, empty for this host's own.
 	Host string `json:"host,omitempty"`
+	// Builtin is a widget its host writes, so it has no seat to end.
+	Builtin bool `json:"builtin,omitempty"`
 }
 
 type widgetsRecordFile struct {
@@ -139,7 +143,7 @@ func (w *widgetStore) find(id string) int {
 func (w *widgetStore) scheduled() bool {
 	w.mu.Lock()
 	defer w.mu.Unlock()
-	return slices.ContainsFunc(w.list, func(each *widgetRecord) bool { return each.spec.Source.Kind != widgetSourcePush })
+	return slices.ContainsFunc(w.list, func(each *widgetRecord) bool { return each.Builtin || each.spec.Source.Kind != widgetSourcePush })
 }
 
 func (w *widgetStore) wake() {
@@ -175,7 +179,8 @@ func (d *daemon) ownWidgetViews(reads func(*widgetRecord) bool) []widgetView {
 	for _, each := range d.widgets.list {
 		view := widgetView{
 			ID: each.ID, Definition: each.Definition, Data: each.Data, DataAt: each.DataAt,
-			FailedAt: each.FailedAt, Error: each.Error, Session: each.Session, SeatEnded: !d.widgetOwnerLive(each),
+			FailedAt: each.FailedAt, Error: each.Error, Session: each.Session, SeatEnded: !each.Builtin && !d.widgetOwnerLive(each),
+			Builtin: each.Builtin,
 		}
 		if reads != nil && each.spec.Source.Kind == widgetSourceMCP && !reads(each) {
 			view.Data = nil
@@ -294,6 +299,9 @@ func (d *daemon) claim(id string, s *ptySession) (*widgetRecord, error) {
 		return nil, withReason(reasonUnknownWidget, fmt.Errorf("no widget %q", id))
 	}
 	record := d.widgets.list[at]
+	if record.Builtin {
+		return nil, withReason(reasonWidgetOwned, errors.New("the daemon keeps this widget"))
+	}
 	mine := record.Session == s.name && record.Started.Equal(s.started)
 	if !mine && d.widgetOwnerLive(record) {
 		return nil, withReason(reasonWidgetOwned, fmt.Errorf("%s owns this widget and is live", record.Session))
@@ -417,6 +425,8 @@ func (d *daemon) removeWidget(id string, s *ptySession) error {
 		return nil
 	case at < 0:
 		err = withReason(reasonUnknownWidget, fmt.Errorf("no widget %q", id))
+	case d.widgets.list[at].Builtin:
+		err = withReason(reasonWidgetOwned, errors.New("the daemon keeps this widget, and --claude-usage=false turns it off"))
 	case s != nil:
 		_, err = d.claim(id, s)
 	}

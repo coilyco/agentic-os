@@ -63,7 +63,7 @@ func (d *daemon) mirroredWidgets() []widgetView {
 			continue
 		}
 		view := mirror.View
-		view.Host, view.SeatEnded = mirror.Origin, true
+		view.Host, view.SeatEnded = mirror.Origin, !view.Builtin
 		views = append(views, view)
 	}
 	return views

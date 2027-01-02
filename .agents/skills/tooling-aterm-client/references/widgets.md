@@ -72,6 +72,18 @@ The daemon runs no seat-written command. It reads two sources itself:
 * A server whose headers hold a `${VAR}` fails: the daemon never expands its own environment into one.
 * The `list_widgets` filter is not a boundary. A seat runs as the daemon's user, so it can subscribe to the socket or read `widgets.json`. The scope that holds is what the daemon fetches.
 
+## Claude plan usage
+
+A host with a Claude login keeps a daemon-owned `Claude plan usage` tile (COI-6434). The week and the 5-hour window show as bars, with each reset, a pace line and whether extra usage is on. `--claude-usage=false` turns it off.
+
+* **One request, no model** - every 10 minutes the daemon does a single `GET https://api.anthropic.com/api/oauth/usage` with `anthropic-beta: oauth-2025-04-20` and a `claude-code` user agent. It starts no `claude` process and no model turn, so it costs no plan usage. `claude_usage_test.go` holds that proof: one request, and a `claude` stub on `PATH` that never runs.
+* **The token** - read from `.credentials.json` under `CLAUDE_CONFIG_DIR`, `~/.claude-seats` or `~/.claude`, whichever holds the unexpired one that lasts longest. It is sent in that one request and nowhere else: never refreshed (a refresh token is single use, so spending it would sign a running seat out), never logged, never in a frame. A lapsed token reads as unavailable until a seat on the host refreshes it. The macOS Keychain is not read.
+* **One host per account** - a host that reads the account claims it in the `claude-usage` [replica set](replica.md) under a digest of the account id, and a peer holding a fresh claim (25 minutes) from a name that sorts lower yields and removes its tile. The others read it as a peer's widget.
+* **Fails soft** - an undocumented endpoint, so a 401, 429, timeout or changed answer keeps the last reading and the tile says `Could not update // as of`. A host that never read it draws no tile.
+* **Data** - `week` and `five_hour` hold `percent`, `label`, `resets_at` (RFC 3339) and `resets` (UTC words), plus `extra_usage`, `pace`, `runs_out_at`, `warn` (week at 80 or more) and `read_at`. A tile cannot format for its device, so it words times in UTC, and a client that draws its own bars reads `resets_at` and `runs_out_at` for local time.
+* **Pace** - the week's rate over the last 24 hours of readings, kept in `claude-usage.json` beside `widgets.json` and started over when the week resets.
+* **Ownership** - the record is `builtin`. No seat writes, replaces or removes it, and a client's remove is refused. The daemon stays up while it keeps one.
+
 ## Peers' widgets
 
 Every linked daemon holds a read-only copy of this host's widgets, as the `widgets` [replica set](replica.md) (COI-5810), so a client attached to another host still draws them, last data included, with this host down. A peer's widget reaches a client in `widgets` and `/widgets` with `host` set to its owner and `seat_ended` true. Only the owner refreshes it. Removing one from a client removes it at its owner, once the link is up. `widget list` and `widget_listed` show a seat's own host only.
