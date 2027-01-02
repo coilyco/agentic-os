@@ -27,6 +27,7 @@
   import { groupOf, type StateKey } from "../lib/overview";
   import type { Session } from "../lib/protocol";
   import { tip } from "../lib/tip";
+  import { seatMenuOn } from "../lib/seat-menu.svelte";
   import { activityFlag } from "../lib/seat-activity";
   import { pushSections } from "../lib/pushlog-view.svelte";
   import { seatSummary, type Summary } from "../lib/seat-summary";
@@ -159,7 +160,7 @@
           {@const role = roleFor(session, app.roles)}
           {@const key = group.key === "pinned" ? groupOf(session, context) : group.key}
           <li class="row" data-group={key} data-seat={session.id} style:--accent={role.color}>
-            <button type="button" class="open" aria-label={name(session, key, group.title)} use:tip={about(session, key)} onclick={() => (key === "needs" ? openWaiting(session.id) : openByPerson(session.id))}>
+            <button type="button" class="open" aria-label={name(session, key, group.title)} use:tip={about(session, key)} use:seatMenuOn={{ session, open: () => (key === "needs" ? openWaiting(session.id) : openByPerson(session.id)) }} onclick={() => (key === "needs" ? openWaiting(session.id) : openByPerson(session.id))}>
               <SeatCard name={session.identity} machine={multi ? (machine?.label ?? host?.label ?? "") : ""} summary={summary(session, key)} waiting={key === "needs"}>
                 {#snippet creature()}<Creature role={role.slug} color={role.color} size={36} />{/snippet}
               </SeatCard>

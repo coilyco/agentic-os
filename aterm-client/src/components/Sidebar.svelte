@@ -15,6 +15,7 @@
   import FeedbackEntry from "./FeedbackEntry.svelte";
   import SidebarToggle from "./SidebarToggle.svelte";
   import SeatPreview from "./SeatPreview.svelte";
+  import { seatMenuOn } from "../lib/seat-menu.svelte";
   import Vine from "./Vine.svelte";
   import { spotSeed } from "../lib/vine";
   import { app, startRoles, askLineFor, asksOf, colorOf, glowSeats, layout, needsKaiIds, overviewShown, pinnedNow, showAllRoles, openByPerson, openSettings, reconnecting, openSeatOn, retryHost, selectHost, selectRole, sessionById, showHost, waitingSeats } from "../lib/app.svelte";
@@ -356,6 +357,7 @@
     aria-describedby={hover?.id === session.id && preview ? "seat-preview" : undefined}
     style:--accent={role.color}
     onclick={() => openSession(session.id)}
+    use:seatMenuOn={{ session, open: () => openSession(session.id) }}
     onpointerenter={(event) => showPreview(session.id, event.currentTarget)}
     onpointerleave={hidePreview}
     onfocus={(event) => showPreview(session.id, event.currentTarget)}
