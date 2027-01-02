@@ -94,6 +94,10 @@ type daemon struct {
 	replica *replicas
 	// widgetSet copies this host's widgets to its peers and theirs to it.
 	widgetSet replicaSet
+	// claudeUsage polls the plan's usage, and claudeSet shares which host reads which
+	// account (COI-6434).
+	claudeUsage claudeUsagePoller
+	claudeSet   replicaSet
 	// feedbackSet copies feedback reports to peers, so a seat there can file them.
 	feedbackSet replicaSet
 	// timerSet copies this host's pending timers to its peers, and claimSet says which
@@ -320,6 +324,8 @@ func newDaemon(logf func(string, ...any)) *daemon {
 	d.widgetSet.name, d.widgetSet.tombstones = "widgets", maxWidgetTombstones
 	d.widgetSet.remote = d.widgetsReplicated
 	d.registerReplica(&d.widgetSet)
+	d.claudeSet.name, d.claudeSet.tombstones = claudeUsageSetName, 16
+	d.registerReplica(&d.claudeSet)
 	d.feedbackSet.name = "feedback"
 	d.feedbackSet.remote = d.feedbackReplicated
 	d.registerReplica(&d.feedbackSet)
@@ -449,7 +455,9 @@ type daemonOptions struct {
 	// mcporter.json an mcp widget reads, empty for none. widgetNet is a test's network.
 	WidgetURLs      bool
 	WidgetInventory string
-	widgetNet       previewNet
+	// ClaudeUsage lets the daemon read this host's Claude plan usage.
+	ClaudeUsage bool
+	widgetNet   previewNet
 	// PasskeysFrom makes this daemon a replica that follows a published passkey file.
 	PasskeysFrom string
 	// Treehouse turns on the brokered path. See treehouse_broker.go.
@@ -623,6 +631,7 @@ func runDaemon(options daemonOptions, stderr io.Writer) error {
 			logf("widgets start empty: %v", err)
 		}
 		d.loadWidgetsReplica()
+		d.loadClaudeUsage()
 		if err := d.dismissals.load(filepath.Join(filepath.Dir(d.ledgerDir), pageDismissalsFile)); err != nil {
 			logf("no page starts dismissed: %v", err)
 		}
@@ -696,6 +705,12 @@ func runDaemon(options daemonOptions, stderr io.Writer) error {
 		d.widgets.web = newPreviewer(nil, options.widgetNet)
 	}
 	watchers.Go(func() { d.watchWidgets(contextDone, widgetTick) })
+	if options.ClaudeUsage {
+		d.claudeUsage.enable()
+		watchers.Go(func() { d.watchClaudeUsage(contextDone) })
+	} else {
+		d.dropUsageWidget("the poll is turned off")
+	}
 	d.placement = options.Placement
 	d.node, d.contained = nodeKey(options.Node), inContainer()
 	d.seatLimit, d.seatRoles = options.SeatLimit, options.SeatRoles

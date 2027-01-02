@@ -212,6 +212,12 @@ func newDaemonCommand() *cli.Command {
 				Usage:   "fetch url widgets from public https addresses. false fetches nothing",
 				Sources: cli.EnvVars(widgetURLsEnv),
 			},
+			&cli.BoolFlag{
+				Name:    "claude-usage",
+				Value:   true,
+				Usage:   "read this host's Claude plan usage every 10 minutes with one request to Anthropic, and keep it as a tile. false reads nothing",
+				Sources: cli.EnvVars(claudeUsageEnv),
+			},
 			&cli.StringFlag{
 				Name:    "widget-mcp-config",
 				Usage:   "mcporter.json that mcp widgets read, else ~/.mcporter/mcporter.json. off reads none",
@@ -411,6 +417,7 @@ func newDaemonCommand() *cli.Command {
 				LinkPreviews:       cmd.Bool("link-previews"),
 				LinkPreviewSkip:    cmd.StringSlice("link-preview-skip"),
 				WidgetURLs:         cmd.Bool("widget-urls"),
+				ClaudeUsage:        cmd.Bool("claude-usage"),
 				WidgetInventory:    widgetInventory(cmd.String("widget-mcp-config")),
 				PasskeysFrom:       cmd.String("passkeys-from"),
 				Idle:               cmd.Duration("idle"),

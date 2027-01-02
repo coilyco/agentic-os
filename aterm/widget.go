@@ -17,6 +17,7 @@ import (
 const (
 	widgetURLsEnv      = "ATERM_WIDGET_URLS"
 	widgetInventoryEnv = "ATERM_WIDGET_MCP_CONFIG"
+	claudeUsageEnv     = "ATERM_CLAUDE_USAGE"
 )
 
 // widgetInventory is the flag, else mcporter's file in the user's home. off gives none.

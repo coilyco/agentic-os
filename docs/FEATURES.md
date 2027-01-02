@@ -10,6 +10,7 @@ Major shipped capabilities, not files.
 - [Treehouse voice](../.agents/skills/tooling-aterm-client/references/android-speak.md) - speak and listen, on Android.
 - [Treehouse for the Mac](../.agents/skills/tooling-aterm-client/references/desktop.md) and [Windows](../.agents/skills/tooling-aterm-client/references/windows.md).
 - [A seat shares](../.agents/skills/tooling-aterm-client/references/media-daemon.md) - `treectl show` sends a file, `page` publishes one, [hosts answers](../.agents/skills/tooling-aterm-client/references/page-store.md), asks [questions](../.agents/skills/tooling-aterm-client/references/page-ask.md), [typed ones](../.agents/skills/tooling-aterm-client/references/page-typed.md), keeps a [widget](../.agents/skills/tooling-aterm-client/references/widgets.md), or [note](../.agents/skills/tooling-aterm-client/references/notes.md). Drafts [stash](../.agents/skills/tooling-aterm-client/references/draft-stash.md).
+- [Claude usage tile](../.agents/skills/tooling-aterm-client/references/widgets.md#claude-plan-usage) - no model turn.
 - [Cloud sign-in](../.agents/skills/tooling-aterm-client/references/operator-logins.md) - `treectl login` from a phone.
 - [screen feedback](../.agents/skills/tooling-aterm-client/references/feedback.md#the-daemon-half) - keeps a client's screenshot and note.
 - **Karabiner key bindings** - external keyboard and Remote Desktop mappings.
@@ -39,15 +40,15 @@ Major shipped capabilities, not files.
   Each refusal is a [Honeycomb span](../.agents/skills/tooling-aosguard/references/refusal-telemetry.md).
 - [Guarded helm and kubectl](../.agents/skills/tooling-aosguard/references/guardfile-headers.md) - cluster-pinned, no release destruction, per-context read kubeconfigs.
 - [Code review contract](../CODE-REVIEW.md) - review invariants.
-- [Homebrew updates](../.agents/skills/tooling-aosguard/references/guardfile-headers.md) - `aosguard update brew` upgrades this estate's formulae first, failing on anything left behind.
+- [Homebrew updates](../.agents/skills/tooling-aosguard/references/guardfile-headers.md) - `aosguard update brew` upgrades this estate's formulae, failing on any left behind.
 - [Ward record](ward-specs.md) - the archived Ward schema, and no role-derived authority.
 - [Cross-repo tooling and release](release.md) - aos-precommit and release operations.
 - [Web MCP](web-mcp.md) (search, fetch, browse) and [ComfyUI MCP](web-mcp.md#comfyui-mcp).
-- [dev-base image](dev-base-image.md) - parallel cached language payloads into one auto-released image.
-- [Pinned WASM toolchain](pinned-wasm-toolchain.md) - wasm-pack, wasm-opt and the wasm-bindgen CLI, baked into the image.
-- [CI, dev container and workflow porting](dev-container.md) - hosted CI via `actions/setup-ci` and agent containers via `devcontainer.json`.
+- [dev-base image](dev-base-image.md) - parallel cached language payloads, one auto-released image.
+- [Pinned WASM toolchain](pinned-wasm-toolchain.md) - wasm-pack, wasm-opt and the wasm-bindgen CLI, in the image.
+- [CI, dev container and workflow porting](dev-container.md) - hosted CI via `actions/setup-ci`, containers via `devcontainer.json`.
 - [AGENTS pointer](features-agents.md) - generated sibling-repo workspace pointer.
-- [AGENTS git-workflow block](build-file-headers.md) - generated per-lane standing authorization to commit, branch, push, and open a PR. One fleet lane, `pull-request-and-merge`.
+- [AGENTS git-workflow block](build-file-headers.md) - generated standing authorization to commit, branch, push and open a PR, on the one fleet lane.
 - **Brand case** - the brand name lowercase in prose, or all caps
   (`COILYCO`) as a title. Code, URLs and `allow` entries are exempt.
 - [Kit token drift](../agentic_os/pre_commit/check_kit_tokens.py).
