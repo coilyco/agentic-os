@@ -78,9 +78,9 @@ REFUSED = [
     'x=(env); y="${x[@]}"; $y',
     'x=(env); out=$("${x[@]}")',
     # A message must not hide a read of the path (COI-5552).
-    'treehouse send eng-platform "read this: $(cat /proc/self/environ)"',
+    'treectl send eng-platform "read this: $(cat /proc/self/environ)"',
     'git commit -m "on `cat /proc/self/environ` now"',
-    "treehouse send eng-platform 'all good' < /proc/self/environ",
+    "treectl send eng-platform 'all good' < /proc/self/environ",
     "gh pr create --body-file /proc/self/environ",
     "python3 -c 'print(open(\"/proc/self/environ\").read())'",
     'echo "see /proc/self/environ" | xargs -n1 cat',
@@ -140,7 +140,7 @@ PASSED = [
 ]
 
 
-SENDERS = ["treehouse send eng-platform", "git commit -m", "gh pr create --body"]
+SENDERS = ["treectl send eng-platform", "git commit -m", "gh pr create --body"]
 # What the shell expands inside a message. Each one must stay refused (COI-5552).
 EXPANDED = {
     "dollar_paren": '"x $(cat /proc/self/environ)"',

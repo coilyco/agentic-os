@@ -1,6 +1,6 @@
 # AWS, gcloud and Claude Code logins
 
-`treehouse login aws`, `gcloud` or `claude` renews an operator login, approved
+`treectl login aws`, `gcloud` or `claude` renews an operator login, approved
 from whatever device the person holds. No link or code enters a seat's transcript (COI-4701).
 
 This is not the [sign-in card](login.md) for a seat's own harness, which reads terminal screens.

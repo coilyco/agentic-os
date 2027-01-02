@@ -4,7 +4,7 @@ Two verbs that put something beside a running session and take it away again.
 The window is [the native agent terminal](aterm.md), and what moves out of the
 pane's way is [the role's creature](aterm-creature.md).
 
-**`treehouse pane on` splits, launches, and moves the creature, and `treehouse pane off` puts it all back.** Every caller before this hand-rolled the same four `kitty @` calls, and the recipe was prose in a skill rather than code with a test. `on` selects the `tall` layout, launches the command after `--` with `--dont-take-focus` so the keyboard stays in the session, tags the new pane with a kitty user variable, then recomposes the plate so the creature lands inside what the session kept. `off` restores the plate, closes the tagged pane, and returns to `fat`. Both take `--json` for a machine-readable result carrying the role, the tag, the measured share, and the plate path.
+**`treectl pane on` splits, launches, and moves the creature, and `treectl pane off` puts it all back.** Every caller before this hand-rolled the same four `kitty @` calls, and the recipe was prose in a skill rather than code with a test. `on` selects the `tall` layout, launches the command after `--` with `--dont-take-focus` so the keyboard stays in the session, tags the new pane with a kitty user variable, then recomposes the plate so the creature lands inside what the session kept. `off` restores the plate, closes the tagged pane, and returns to `fat`. Both take `--json` for a machine-readable result carrying the role, the tag, the measured share, and the plate path.
 
 **`off` needs nothing that `on` left behind, which is the whole reason it exists as a verb.** The failure that motivated this is a preview pane or an agent dying between the background change and the restore, leaving the creature replaced with no way back, because kitty's remote control has `set-background-image` and no matching getter. Recording the original path only moves the problem, since the record dies with whatever process held it. Instead the plate is re-derived: `creaturePlatePath` already names it by hashing the recipe, the geometry, and the art together, so the same role and the same share always name the same file and regenerating is free when it is already there. The role comes from the session card treehouse itself put in the window's argv, which `kitty @ ls` reports, so the answer survives for as long as the window does. A window opened by a treehouse older than this card field carries no role, and `--role <slug>` is the way through.
 
@@ -28,12 +28,12 @@ than an error. That belongs to whatever draws into the pane, and the recipe
 stays unwritten as code until a caller needs it.
 Tracked as agentic-os#1434, which carries the interface question that kept it out.
 
-## `treehouse stage`
+## `treectl stage`
 
-**A seat puts a command on the input line of the plain terminal beside it, and Kai presses Enter.** `treehouse stage --note "<one line>" -- <command>` or MCP `stage_command` sends a `stage` frame. The daemon finds the terminal whose `label` is the caller's session name from its token, opens one if none exists, and types the command with no Enter. The frame names no target, and one that does is refused.
+**A seat puts a command on the input line of the plain terminal beside it, and Kai presses Enter.** `treectl stage --note "<one line>" -- <command>` or MCP `stage_command` sends a `stage` frame. The daemon finds the terminal whose `label` is the caller's session name from its token, opens one if none exists, and types the command with no Enter. The frame names no target, and one that does is refused.
 
 **Control bytes are refused, because that shell is Kai's, outside the seat's sandbox.** A newline, carriage return, Ctrl-C, escape, tab, or a format or line-separator character is refused in the command or the note (`checkStagedText`).
 
 **The note is a `staged` frame to subscribers, never typed.** A terminal holding an unsent line refuses a second stage. The answers are `staged`, `refused` with the reason (exit 2), and `no_client` with nothing opened (exit 8).
 
-**A seat reads the terminal back with `treehouse status terminal`** (or the terminal's name), and no other seat's. The reply is the shell's last screen rows with token-shaped values redacted, and `Drafted` is true while a staged line waits for Enter (COI-4098).
+**A seat reads the terminal back with `treectl status terminal`** (or the terminal's name), and no other seat's. The reply is the shell's last screen rows with token-shaped values redacted, and `Drafted` is true while a staged line waits for Enter (COI-4098).

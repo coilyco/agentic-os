@@ -48,7 +48,7 @@ function alternatesOf(identity: Record<string, unknown>): { alternates?: string[
   return names.length ? { alternates: names } : {};
 }
 
-/** Decodes `aterm --list --json`, refusing any other contract instead of guessing. */
+/** Decodes `treectl --list --json`, refusing any other contract instead of guessing. */
 export function parseRoster(input: unknown): Role[] {
   const root = record(input, "roster");
   if (root.format !== FORMAT) {

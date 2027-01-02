@@ -87,8 +87,8 @@ func runHostKind(t *testing.T, args ...string) (string, error) {
 	return strings.TrimSpace(out.String()), err
 }
 
-// Acceptance (COI-3767): `aterm host kind durable` sets the kind, the welcome reports it,
-// and it survives a daemon restart.
+// Acceptance (COI-3767): `treectl host kind durable` sets the kind, the welcome reports
+// it, and it survives a daemon restart.
 func TestAtermHostKindSetsTheKindAndItSurvivesARestart(t *testing.T) {
 	t.Setenv(stateDirEnv, filepath.Join(t.TempDir(), "sessions"))
 	t.Run("set", func(t *testing.T) {

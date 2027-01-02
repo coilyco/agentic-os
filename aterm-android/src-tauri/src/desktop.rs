@@ -27,14 +27,14 @@ pub struct Seat {
   pub identity: String,
 }
 
-/// The first live seat of `role` in a `treehouse agents --json` answer.
+/// The first live seat of `role` in a `treectl agents --json` answer.
 pub fn seat_of_role(agents_json: &str, role: &str) -> Option<Seat> {
   let roster: Roster = serde_json::from_str(agents_json).ok()?;
   roster.sessions.into_iter().find(|seat| seat.role == role)
 }
 
 /// treehouse through a login shell, because a Login Item starts with a bare PATH and
-/// the launcher `treehouse bundles` writes resolves it the same way.
+/// the launcher `treectl bundles` writes resolves it the same way.
 fn treehouse(args: &str) -> Option<String> {
   let output = Command::new("/bin/zsh").args(["-lc", &format!("treehouse {args}")]).output().ok()?;
   output.status.success().then(|| String::from_utf8_lossy(&output.stdout).into_owned())

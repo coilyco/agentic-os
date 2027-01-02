@@ -8,7 +8,7 @@ import (
 	"time"
 )
 
-// Each box here is one claude 2.1.346 drew, or one a treehouse send reported on
+// Each box here is one claude 2.1.346 drew, or one a treectl send reported on
 // COI-4464 and COI-4597.
 
 // boxScreen is claude's box holding rows, with the cursor at a column of its first row.

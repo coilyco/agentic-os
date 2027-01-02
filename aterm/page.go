@@ -243,7 +243,7 @@ func newPageCommand() *cli.Command {
 	}
 }
 
-// pageKeepVerb is `treehouse page pin` or `unpin`, one request for one published page.
+// pageKeepVerb is `treectl page pin` or `unpin`, one request for one published page.
 func pageKeepVerb(name, usage, request string) *cli.Command {
 	return &cli.Command{
 		Name:      name,

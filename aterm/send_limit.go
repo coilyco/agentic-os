@@ -5,7 +5,7 @@ import (
 	"strings"
 )
 
-// maxSendBody is the longest message aterm send carries, in bytes. A longer one
+// maxSendBody is the longest message treectl send carries, in bytes. A longer one
 // would sever the target's holder link at about 3 MiB (COI-2619).
 const maxSendBody = 256 << 10
 

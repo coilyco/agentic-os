@@ -12,7 +12,7 @@ describe("a page a step showed", () => {
   });
 
   it("is found from the CLI, a cd in front or not", () => {
-    const shell = step("Bash", `published ${id}, 1 files, 40 bytes`, { class: "shell", summary: "treehouse page publish a.html", fullSummary: "cd /w && treehouse page publish a.html" });
+    const shell = step("Bash", `published ${id}, 1 files, 40 bytes`, { class: "shell", summary: "treectl page publish a.html", fullSummary: "cd /w && treectl page publish a.html" });
     expect(pageShown(shell)).toEqual({ kind: "published", id });
   });
 

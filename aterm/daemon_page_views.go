@@ -332,7 +332,7 @@ func (d *daemon) viewed(item pageItem) pageItem {
 	return item
 }
 
-// pageListLine is one page as list_pages and `treehouse page list` print it. Everything
+// pageListLine is one page as list_pages and `treectl page list` print it. Everything
 // after the title is optional, so a reader of the first three columns is unaffected.
 func pageListLine(p pageItem) string {
 	line := fmt.Sprintf("%s  %s  %s", p.Page, p.Updated, p.Title)

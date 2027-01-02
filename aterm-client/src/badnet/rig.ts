@@ -38,10 +38,10 @@ export class Rig {
     this.dir = fs.mkdtempSync(path.join("/tmp", "badnet-"));
     this.sock = path.join(this.dir, "d.sock");
     this.port = port;
-    // The Cards seat's `treehouse ask` needs `treehouse` on the seats' PATH.
+    // The Cards seat's `treectl ask` needs `treectl` on the seats' PATH.
     this.bin = path.join(this.dir, "bin");
     fs.mkdirSync(this.bin);
-    fs.symlinkSync(path.resolve(aterm), path.join(this.bin, "treehouse"));
+    fs.symlinkSync(path.resolve(aterm), path.join(this.bin, "treectl"));
     fs.mkdirSync(path.join(this.dir, "home"));
     const keep = ["PATH", "TERM", "LANG", "TMPDIR", "USER", "LOGNAME", "SHELL"];
     this.env = Object.fromEntries(Object.entries(process.env).filter(([key]) => keep.includes(key)));
@@ -122,7 +122,7 @@ export class Rig {
     for (const spec of SEATS) {
       let argv: string[];
       if (spec === cards) {
-        const loop = `printf 'Try "\\r\\n'; while :; do p=$(treehouse ask --header Badnet "Pick one" red green blue) && echo "$p" >> ${this.dir}/picks.log && echo "picked $p"; sleep 1; done`;
+        const loop = `printf 'Try "\\r\\n'; while :; do p=$(treectl ask --header Badnet "Pick one" red green blue) && echo "$p" >> ${this.dir}/picks.log && echo "picked $p"; sleep 1; done`;
         argv = ["/bin/sh", "-c", loop];
       } else {
         const transcript = path.join(this.dir, "claude", "projects", "badnet", `${spec.conversation}.jsonl`);

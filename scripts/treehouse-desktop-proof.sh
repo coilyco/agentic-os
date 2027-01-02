@@ -14,7 +14,7 @@ exe=$(perl -MCwd=realpath -e 'print realpath($ARGV[0])' "$link")
 bundle=${exe%/Contents/MacOS/*}
 [ "$bundle" != "$exe" ] || { echo "$exe is not inside an app bundle" >&2; exit 1; }
 
-echo "version $(treehouse --version 2>&1 | head -1)"
+echo "version $(treectl --version 2>&1 | head -1)"
 echo "bundle $bundle"
 # Signature=adhoc means a rebuild changes the identity and every grant resets. A
 # certificate signature shows Authority lines and no Signature=adhoc line.

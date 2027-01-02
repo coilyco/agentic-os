@@ -235,7 +235,7 @@ func completeThrough(t *testing.T, args ...string) (string, error) {
 }
 
 // Every command whose first argument is a live session offers the daemon's
-// list, the one `aterm agents` prints, with no new verb on the daemon.
+// list, the one `treectl agents` prints, with no new verb on the daemon.
 func TestEverySessionCommandCompletesTheLiveSessions(t *testing.T) {
 	testDaemon(t)
 	// The shell's 750ms budget is not under test here, and a loaded host misses it.

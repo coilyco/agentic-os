@@ -4,12 +4,12 @@
 
 ## The seat side
 
-* **`typed_page`** `{title, kind, spec, page?, standing?}`, or `treehouse page typed --title <name> --kind <k> --file <json|-> [--page] [--standing]`, the file being the spec. It answers at once with the page id and URL, never waits, and marks the page waiting, which pings the owner. Passing `page` replaces that page and deletes its answers.
+* **`typed_page`** `{title, kind, spec, page?, standing?}`, or `treectl page typed --title <name> --kind <k> --file <json|-> [--page] [--standing]`, the file being the spec. It answers at once with the page id and URL, never waits, and marks the page waiting, which pings the owner. Passing `page` replaces that page and deletes its answers.
 * **`kind: checklist`** takes `spec.groups`, each `{heading?, items}`, an item being `{id, text, inferred?}`. 120 items in all. `inferred` shows a badge. Every item has a note field.
 * **`kind: form`** takes `spec.fields`, up to 60 of `{id, label, type, hint?, required?, options?}`. `type` is `text`, `longtext`, `number`, `date`, `bool` or `choice`, and only `choice` takes `options`, 1 to 50.
 * **`kind: decisions`** takes `spec.items`, up to 100 of `{id, title, detail?, options?, recommended?, default?, allow_custom?}`. An option is `{id, label, description?}`, 1 to 8 of them, and omitted means `approve`, `reject` and `defer`. `spec.deadline` is an RFC3339 time in the future, and a `default` needs it.\n* **`spec.sections`** are markdown context as on a [question page](page-ask.md): `{heading?, markdown, before?}`, `before` being the group, item or field number it sits above.
 * **An id** matches `^[A-Za-z0-9_-]{1,40}$` and is unique on the page. Answers are keyed by it.
-* **`read_typed_page`** `{page}`, or `treehouse page answers <page>`, returns `{page, kind, state, answers, rev, receipt}`. Who may read it, linked hosts included, is as for [`read_page_store`](page-store.md#who-reads-the-answers).
+* **`read_typed_page`** `{page}`, or `treectl page answers <page>`, returns `{page, kind, state, answers, rev, receipt}`. Who may read it, linked hosts included, is as for [`read_page_store`](page-store.md#who-reads-the-answers).
   * `state` is `open` until a submit, then `submitted`. `answers` are there either way.
   * `answers` is keyed by id. A checklist item is `{checked, note}`, a decision `{option or custom, note, by}` where `by` is `person` or `default`, and a field its value alone.
   * `receipt` is `{at, delivered, to}` for the last submit.

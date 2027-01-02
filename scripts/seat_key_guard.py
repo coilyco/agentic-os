@@ -159,7 +159,7 @@ def _identity_operands(arguments: list[str]) -> set[int]:
 
 def _prose_operands(name: str, arguments: list[str]) -> set[int]:
     """Positions of arguments that are message text, which no command opens as a path."""
-    if name == "treehouse" and arguments[:1] == ["send"]:
+    if name in ("treectl", "treehouse", "aterm") and arguments[:1] == ["send"]:
         positions = set(range(1, len(arguments)))
     elif name in MESSAGE_FLAGS:
         positions = {i + 1 for i, word in enumerate(arguments[:-1]) if MESSAGE_FLAGS[name].fullmatch(word)}

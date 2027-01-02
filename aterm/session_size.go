@@ -46,7 +46,7 @@ func newSessionSizeCommand() *cli.Command {
 func reportSessionSize(report frame) (bool, error) {
 	report.Token = strings.TrimSpace(os.Getenv(sessionTokenEnv))
 	if report.Token == "" {
-		return false, withExit(exitUsage, fmt.Errorf("treehouse session-size runs inside a seat, and %s is not set here", sessionTokenEnv))
+		return false, withExit(exitUsage, fmt.Errorf("treectl session-size runs inside a seat, and %s is not set here", sessionTokenEnv))
 	}
 	c, err := dialDaemon(false)
 	if err != nil {

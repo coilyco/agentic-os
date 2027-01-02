@@ -147,7 +147,7 @@ func listRoster(document rosterDocument) listedRoster {
 }
 
 // loadRoster is the live role list, so a retired role is in no surface: the picker,
-// completion, a named launch and `treehouse bundles` all read it. It runs no process.
+// completion, a named launch and `treectl bundles` all read it. It runs no process.
 func loadRoster(deps commandDeps) (rosterDocument, error) {
 	table, err := deps.roleTable()
 	if err != nil {

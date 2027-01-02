@@ -62,7 +62,7 @@ The Forgejo-era PATs were never copied to GitHub. A secret with no GitHub source
 
 ## Local validation
 
-`just aos-release-build` creates the binaries and `SHA256SUMS`. With `AOS_RELEASE_VERSION` set, `aos-release-package` renders local metadata and `aos-release-check` verifies checksums, versions, `--help`, an `treehouse --dry-run` against roster and overlay fixtures, and that `treehouse` refuses an off-roster role. The ordinary Go tests and pre-commit verbs remain the release gate.
+`just aos-release-build` creates the binaries and `SHA256SUMS`. With `AOS_RELEASE_VERSION` set, `aos-release-package` renders local metadata and `aos-release-check` verifies checksums, versions, `--help`, an `treectl --dry-run` against roster and overlay fixtures, and that `treehouse` refuses an off-roster role. The ordinary Go tests and pre-commit verbs remain the release gate.
 
 ## Signed macOS treehouse
 

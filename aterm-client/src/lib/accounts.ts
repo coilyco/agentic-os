@@ -367,7 +367,7 @@ export class AccountsClient {
     return this.#grant(await this.#authed<{ token: string; expires_in: number }>("POST", "/v1/unlock/finish", { daemon_id: daemonId, nonce, method: "passkey", credential }));
   }
 
-  /** An enrollment code to type into `aterm` on the box. */
+  /** An enrollment code to type into `treectl` on the box. */
   async mintEnrollmentCode(): Promise<{ code: string; expiresIn: number }> {
     const reply = await this.#authed<{ code: string; expires_in: number }>("POST", "/v1/daemons/codes");
     return { code: reply.code, expiresIn: reply.expires_in };

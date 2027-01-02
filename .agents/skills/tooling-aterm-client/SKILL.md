@@ -46,7 +46,7 @@ never hand Kai a click to test. Teach that host the screen a bug needs (`src/lib
 ## Contracts
 
 The roster fixture in `src/lib/fixtures/roster.json` is a snapshot of
-`treehouse --list --json` (`aterm.roster.v1`). Refresh it from the live command rather
+`treectl --list --json` (`aterm.roster.v1`). Refresh it from the live command rather
 than editing it by hand.
 
 ## References
@@ -101,17 +101,17 @@ than editing it by hand.
 * [browser.md](references/browser.md) - the daemon's streamed Chromium and its `browser_*` frames.
 * [web-push.md](references/web-push.md) - the daemon's Web Push to a closed browser, its frames, and the service worker.
 * [image-upload.md](references/image-upload.md) - `image_upload` and [`file_upload`](references/file-upload.md): files, caps, guards.
-* [media-daemon.md](references/media-daemon.md) - `treehouse show`, the `media` channel and `media_read`: the daemon half, and its guards.
+* [media-daemon.md](references/media-daemon.md) - `treectl show`, the `media` channel and `media_read`: the daemon half, and its guards.
 * [page-ask.md](references/page-ask.md) - `ask_page`, a daemon-rendered question page.
 * [Typed pages](references/page-typed.md)
 * [page-open.md](references/page-open.md) - open, share or cite a page by URL.
-* [open-url.md](references/open-url.md) - `treehouse open`, the `open_url` frame, the shims every seat launches with, and the native fallback.
-* [artifacts.md](references/artifacts.md) - `treehouse artifact`, the `artifact` frames on the views channel, the path and size limits.
+* [open-url.md](references/open-url.md) - `treectl open`, the `open_url` frame, the shims every seat launches with, and the native fallback.
+* [artifacts.md](references/artifacts.md) - `treectl artifact`, the `artifact` frames on the views channel, the path and size limits.
 * [terminal-split.md](references/terminal-split.md) - the Terminal tab, the split, and the side panel's default tab by role.
 * [screen-model.md](references/screen-model.md) - the daemon's own copy of a seat's screen, what it got wrong about the input box, and what a sender is told.
 * [compose.md](references/compose.md) - the `compose` frame: one composer send with a receipt, typed by the daemon, never twice.
 * [mcp-apps-gateway.md](references/mcp-apps-gateway.md) - the daemon gateway and the `views` frames a client receives.
-* [github-token.md](references/github-token.md) - `treehouse github-token` and `treehouse git-credential`: a seat pushes as the coilyco-ops App, granted wide and minted narrow.
+* [github-token.md](references/github-token.md) - `treectl github-token` and `treectl git-credential`: a seat pushes as the coilyco-ops App, granted wide and minted narrow.
 * [deploy.md](references/deploy.md) - served by a daemon, or hosted.
 * [widgets.md](references/widgets.md) - a seat's widget format and tile words.
 * [slack-adapter.md](references/slack-adapter.md) - the Slack client design, frozen 2026-10-02.

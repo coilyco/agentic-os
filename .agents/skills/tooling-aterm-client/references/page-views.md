@@ -17,7 +17,7 @@ A daemon counts how many times a person opened each page it hosts or published (
 
 ## What a seat reads
 
-`list_pages` and `treehouse page list` add `views` and `last_viewed` to a page the daemon tracks, after the title: `<id>  <updated>  <title>  views=<n> last_viewed=<time|never>`. The list now also carries the pages this host hosts, marked `hosted`, so a durable host with no pages host still lists them. A page the pages host knows a publisher for lists `seat=<name>  daemon=<id>` before the counts (COI-6390). A page the daemon does not track shows no count rather than a false 0.
+`list_pages` and `treectl page list` add `views` and `last_viewed` to a page the daemon tracks, after the title: `<id>  <updated>  <title>  views=<n> last_viewed=<time|never>`. The list now also carries the pages this host hosts, marked `hosted`, so a durable host with no pages host still lists them. A page the pages host knows a publisher for lists `seat=<name>  daemon=<id>` before the counts (COI-6390). A page the daemon does not track shows no count rather than a false 0.
 
 ## The client
 

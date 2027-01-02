@@ -16,7 +16,7 @@ hook on `Bash`, `Read` and `Grep` that names the read before it runs.
   other command, so `python3 -c "open('.../.ssh/id')"` is refused too.
 * **Passes** - `ls`, `stat`, `test`, `[`, `readlink`, `realpath`, `dirname` and `basename`
   (names and metadata), `ssh`, `scp` and `sftp` when the key is the value of `-i` or
-  `IdentityFile`, and message text of `git -m`, `gh --body` and `treehouse send`.
+  `IdentityFile`, and message text of `git -m`, `gh --body` and `treectl send`.
 * **Never named** - `aosguard`, the converger and `git push` name no key path, so they run.
 
 Refusal is exit 2 with the path class named. A broken guard passes the call.

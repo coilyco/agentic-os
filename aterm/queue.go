@@ -48,7 +48,7 @@ func newQueueCommand() *cli.Command {
 		Flags: []cli.Flag{&cli.BoolFlag{Name: "json", Usage: "print the messages as JSON"}},
 		Action: func(_ context.Context, cmd *cli.Command) error {
 			if cmd.Args().Len() != 1 {
-				return withExit(exitUsage, errors.New("treehouse queue needs one target. `treectl agents` lists them"))
+				return withExit(exitUsage, errors.New("treectl queue needs one target. `treectl agents` lists them"))
 			}
 			name, queued, err := queueTarget(cmd.Args().First())
 			if err != nil {
@@ -84,7 +84,7 @@ func newRedirectCommand() *cli.Command {
 			"sender's receipts come back over the mesh. <from> stays a seat on this host.",
 		Action: func(_ context.Context, cmd *cli.Command) error {
 			if cmd.Args().Len() != 2 {
-				return withExit(exitUsage, errors.New("treehouse redirect needs the seat to empty and the seat to move its messages to"))
+				return withExit(exitUsage, errors.New("treectl redirect needs the seat to empty and the seat to move its messages to"))
 			}
 			from, text, err := redirectTarget(cmd.Args().Get(0), cmd.Args().Get(1))
 			if err != nil {
@@ -96,7 +96,7 @@ func newRedirectCommand() *cli.Command {
 	}
 }
 
-// queueText is what `treehouse queue` prints: a line per message, then its body.
+// queueText is what `treectl queue` prints: a line per message, then its body.
 func queueText(name string, queued []heldMessage, now time.Time) string {
 	if len(queued) == 0 {
 		return name + ": no undelivered messages\n"

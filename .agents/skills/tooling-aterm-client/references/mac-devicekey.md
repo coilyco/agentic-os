@@ -8,7 +8,7 @@ Treehouse for the Mac types into a remote host's seats with a P-256 key the plug
 
 With [the Mac switch](kept-session.md#the-mac-switch-coi-5009) on, the key is made in the chip through CryptoKit (`swift/enclave.swift`), which needs no entitlement. What rests in `enclave-keys/` is a blob only this Mac's chip can open, so there is no keychain item and no password prompt. The chip asks Touch ID or the login password at every signature, so a process that copies the blob can only put that prompt on screen.
 
-* **Enroll once per host** - a new key means a new code from `treehouse passkey enroll`, and proving possession takes one prompt.
+* **Enroll once per host** - a new key means a new code from `treectl passkey enroll`, and proving possession takes one prompt.
 * **The software key stays** in the keychain and enrolled, so switching off needs no setup. `forget` drops both.
 * **The daemon still admits it as `macos-software`**, since nothing attests the chip to it.
 * **Not checked** - a signature with Touch ID on the built app. Its Rust logic runs on Linux CI against a stand-in chip.

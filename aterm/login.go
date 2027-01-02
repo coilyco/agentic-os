@@ -13,7 +13,7 @@ import (
 	"github.com/urfave/cli/v3"
 )
 
-// loginPoll is how often a waiting `treehouse login` asks how the sign-in stands.
+// loginPoll is how often a waiting `treectl login` asks how the sign-in stands.
 const loginPoll = 2 * time.Second
 
 func newLoginCommand() *cli.Command {

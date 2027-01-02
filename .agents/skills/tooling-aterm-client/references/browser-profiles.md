@@ -35,5 +35,5 @@ logged out. macOS and every other path are used as written.
 
 A server pointed at a browser over CDP, an isolated config, and Windows run the
 server command unwrapped. The treehouse streamed browser still takes the role's
-own profile. `treehouse browser holders` lists a held slot as `<role>-slotN`, and
+own profile. `treectl browser holders` lists a held slot as `<role>-slotN`, and
 [lockouts are counted](browser-lockouts.md) as before.

@@ -142,7 +142,7 @@ export interface Mock {
   agentActs(session: string, page: { url: string; title?: string }): boolean;
   /** A seat's page stops answering the daemon's probe, or answers again (COI-3825). */
   setStalled(session: string, stalled: boolean): void;
-  /** A seat's page, as `aterm artifact add` registers it, replayed on subscribe. */
+  /** A seat's page, as `treectl artifact add` registers it, replayed on subscribe. */
   addArtifact(session: string, artifact: Record<string, unknown>): void;
   /** The daemon closes a page, as a seat's remove or its end does. */
   closeArtifact(session: string, id: string): void;

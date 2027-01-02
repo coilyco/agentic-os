@@ -115,7 +115,7 @@ func nativeSizeLine(top *nativeSizeDir) string {
 	return strings.Join(named, ", ")
 }
 
-// runNativeSizeReport runs `treehouse session-size`, the one beside this binary first.
+// runNativeSizeReport runs `treectl session-size`, the one beside this binary first.
 var runNativeSizeReport = func(args []string) ([]byte, error) {
 	treehouse := "treehouse"
 	if self, err := os.Executable(); err == nil {

@@ -4,10 +4,10 @@ The [treehouse host daemon](../../../../docs/aterm-daemon.md) keeps the computer
 
 ## What it does
 
-* **When.** One OS lock is held while at least one seat is live and the host kind is `personal`. A host with no `host.json` reads as personal. `durable` and `ephemeral` hosts take none (COI-3767, `treehouse host kind <k>`). Terminals are not seats and do not count.
+* **When.** One OS lock is held while at least one seat is live and the host kind is `personal`. A host with no `host.json` reads as personal. `durable` and `ephemeral` hosts take none (COI-3767, `treectl host kind <k>`). Terminals are not seats and do not count.
 * **Released** when the last seat ends, when the host kind leaves `personal`, when the daemon stops, and on a daemon crash, because each lock is tied to the daemon's process and not to a release call.
 * **System, not display.** It holds off idle system sleep only. The screen still dims and locks on its own timer. Closing a laptop lid, pressing the power button, or choosing Sleep still sleeps the machine.
-* **Visible.** `treehouse status <seat>` prints `host awake: held, <what holds it>`, or `not held` with the reason, and `--json` carries it as `host_awake`. The daemon log records each take and release.
+* **Visible.** `treectl status <seat>` prints `host awake: held, <what holds it>`, or `not held` with the reason, and `--json` carries it as `host_awake`. The daemon log records each take and release.
 * **Off switch.** `ATERM_KEEP_AWAKE=off` in the daemon's environment takes no lock at all. The test suite sets it.
 
 ## Per platform
@@ -19,5 +19,5 @@ The [treehouse host daemon](../../../../docs/aterm-daemon.md) keeps the computer
 ## Checked
 
 * `go test -run 'KeepAwake|Caffeinate|Inhibit'` covers one lock shared by many seats, release at the last seat, no lock off a personal host and release on turning durable, a dead lock taken again, a failure reported in status, and release at daemon stop.
-* On macOS, `TestCaffeinateLockShowsInPmsetAndReleases` takes the real lock and reads it from `pmset -g assertions` and then gone. `TestDaemonKeepsAPersonalMacAwakeOnlyWhileASeatRuns` runs a daemon with one seat and sees the assertion and `treehouse status` report it, then sees both clear when the seat ends. `TestDaemonTakesNoAssertionOnADurableMac` sees nothing held with a durable `host.json`. A SIGKILL of the daemon while holding left no assertion and no caffeinate within 0.5s (2026-11-26).
+* On macOS, `TestCaffeinateLockShowsInPmsetAndReleases` takes the real lock and reads it from `pmset -g assertions` and then gone. `TestDaemonKeepsAPersonalMacAwakeOnlyWhileASeatRuns` runs a daemon with one seat and sees the assertion and `treectl status` report it, then sees both clear when the seat ends. `TestDaemonTakesNoAssertionOnADurableMac` sees nothing held with a durable `host.json`. A SIGKILL of the daemon while holding left no assertion and no caffeinate within 0.5s (2026-11-26).
 * `TestInhibitLockShowsInLogindAndReleases` reads the Linux lock from `systemd-inhibit --list` where logind runs, and skips elsewhere.

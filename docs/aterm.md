@@ -8,20 +8,20 @@
 
 ```text
 treehouse                              # pick a role, then a seat
-treehouse eng-platform                     # the role's default seat
-treehouse eng-platform codex -- --resume   # arguments for the harness
-treehouse card                         # this session's card, again
-treehouse --list                       # the live roster, no window
-treehouse --list --json                # the same roster, for a script
+treectl eng-platform                     # the role's default seat
+treectl eng-platform codex -- --resume   # arguments for the harness
+treectl card                         # this session's card, again
+treectl --list                       # the live roster, no window
+treectl --list --json                # the same roster, for a script
 ```
 
 The window opens fullscreen at font size 14.5, which `--start-as` and `--font-size` override. `--headless` opens none, and `ATERM_HEADLESS=1`, in the environment or `daemon.env`, makes that every launch's default, bundles and resumes included, while `--headless=false` still opens one (COI-3901). It needs `agent-compose` and kitty on `PATH` and bundles neither. Without `aos` it still launches, unleased and unconverged. `--list --json` prints the launchable projection, every live role carrying only the seats `agent-compose launch` can start, under contract `aterm.roster.v1`. Each seat's `model` and `effort` are the [launch profile](native-harness-config.md)'s, read through `aos`: `""` is the harness default, and both keys are left out if `aos` cannot answer. A typed flag, an exported override, or an unlisted model can still change what a seat runs.
 
 **It refuses a stale role before it opens anything.** Role slugs turn over, so `treehouse` reads the embedded role list (`aos-cli/roles/roles.json`: slug, display name, color, purpose, identity, seats) on every run and names the live roster in the refusal. It runs no `agent-compose` process to do so ([role list](aterm-roles.md)). A transposed slug comes back as `is not a live role. Did you mean platform?` plus every live slug. A seat is checked twice: it must belong to the role and be a harness `agent-compose launch` can start. `penpot` is real but not launchable, and the refusal says which check it failed.
 
-**A role outside `roles.json` is not a live one.** A role retires by leaving that file, which takes it out of the picker, completion, a named launch, and `treehouse bundles` together because they all read the one loader.
+**A role outside `roles.json` is not a live one.** A role retires by leaving that file, which takes it out of the picker, completion, a named launch, and `treectl bundles` together because they all read the one loader.
 
-**Tab completes from live state.** `treehouse <TAB>` offers live slugs, `treehouse sysadmin-senior <TAB>` only that role's launchable seats, so a turned-over slug stops completing. `treehouse attach|send|status|close|clear <TAB>` offers the live sessions `treehouse agents` lists. `shell/common.sh` registers bash and zsh through `treehouse completion <shell>`, after `compinit` in zsh. A missing `agent-compose` or daemon yields silence, never a diagnostic mid-keystroke.
+**Tab completes from live state.** `treectl <TAB>` offers live slugs, `treectl sysadmin-senior <TAB>` only that role's launchable seats, so a turned-over slug stops completing. `treectl attach|send|status|close|clear <TAB>` offers the live sessions `treectl agents` lists. `shell/common.sh` registers bash and zsh through `treehouse completion <shell>`, after `compinit` in zsh. A missing `agent-compose` or daemon yields silence, never a diagnostic mid-keystroke.
 
 **A failing launch stays on screen.** `treehouse` runs the child through its own `_session` stage rather than handing the harness to kitty. That stage passes the exit code through and holds the window on any non-zero exit, and `--hold` holds after a clean one too. The launcher watches for a startup failure, so "no window appeared" names its cause. A claude seat runs `claude update` under the card animation, silent unless it fails.
 
@@ -29,11 +29,11 @@ The window opens fullscreen at font size 14.5, which `--start-as` and `--font-si
 
 **`--dry-run` reads for a person, and failures split by code.** It renders the identity, workspace, brand swatches, each personality in its color, and the child argv. `--dry-run --json` keeps the machine plan `scripts/check-aos-release.sh` asserts against. Exit codes: 2 usage, 3 off-roster role or seat, 4 a missing dependency, 5 the window failed to open, 9 seat limit, 10 an unattended seat asking for another role, unless a director or Kai steered the turn ([gate](../.agents/skills/tooling-aterm-client/references/cross-role-launch.md), COI-1123, COI-6487), 1 anything else, and a child's own code passes through.
 
-**`treehouse doctor` preflights the whole chain**, exits 1 on a broken link, and names the unleased-shadow case a launch makes silently. `--json` is `aterm.doctor.v1`.
+**`treectl doctor` preflights the whole chain**, exits 1 on a broken link, and names the unleased-shadow case a launch makes silently. `--json` is `aterm.doctor.v1`.
 
-**The identity card is the seat name, its colour, and the creature, and nothing else.** The card the launch draws and the card `treehouse card` re-renders are one renderer, so the two cannot drift.
+**The identity card is the seat name, its colour, and the creature, and nothing else.** The card the launch draws and the card `treectl card` re-renders are one renderer, so the two cannot drift.
 
-**`treehouse card` re-renders the card for the session you are already inside.** The verb reads `ATERM_CARD`, which `_session` sets on the harness it starts, so it re-renders the payload the launch already resolved rather than asking `agent-compose` again. That is what keeps it working from inside a session shadow, where re-resolving cannot (agentic-os#1460). Outside a session treehouse opened, `ATERM_CARD` is unset and the verb exits 4.
+**`treectl card` re-renders the card for the session you are already inside.** The verb reads `ATERM_CARD`, which `_session` sets on the harness it starts, so it re-renders the payload the launch already resolved rather than asking `agent-compose` again. That is what keeps it working from inside a session shadow, where re-resolving cannot (agentic-os#1460). Outside a session treehouse opened, `ATERM_CARD` is unset and the verb exits 4.
 
 **A launch from inside a native session shadow opens on the canonical environment, not on this session's.** It drops every path under the shadow, so a test-daemon override there refuses the launch (exit 6). See [nested launches](aterm-nested-launch.md).
 
@@ -49,9 +49,9 @@ See [the treehouse creature background](aterm-creature.md).
 
 It routes every session. See [the treehouse host daemon](aterm-daemon.md). It [keeps a personal host awake](../.agents/skills/tooling-aterm-client/references/keep-awake.md).
 
-**`treehouse resume` reopens the conversation of a session that is no longer live.** The daemon records each session's launch, never its environment, under `~/.local/state/aterm/sessions` (`ATERM_STATE_DIR` overrides) and keeps an ended one 30 days. `treehouse resume <session or role>` runs the harness's resume: claude `--resume`, codex `resume`, opencode `--session`, goose `session --resume`. Only claude gets `--permission-mode bypassPermissions` (COI-2739). Args after `--` reach the harness, `--permission-mode keep` leaves the stored mode, and `--list` lists them. A new seat skips names resumable records hold until all are, and no record overwrites another's (COI-4105). **`treehouse bypass`** reopens each idle live claude seat in bypass, keeping its conversation. It skips the caller, drafts and busy seats (`--busy` includes them).
+**`treectl resume` reopens the conversation of a session that is no longer live.** The daemon records each session's launch, never its environment, under `~/.local/state/aterm/sessions` (`ATERM_STATE_DIR` overrides) and keeps an ended one 30 days. `treectl resume <session or role>` runs the harness's resume: claude `--resume`, codex `resume`, opencode `--session`, goose `session --resume`. Only claude gets `--permission-mode bypassPermissions` (COI-2739). Args after `--` reach the harness, `--permission-mode keep` leaves the stored mode, and `--list` lists them. A new seat skips names resumable records hold until all are, and no record overwrites another's (COI-4105). **`treectl bypass`** reopens each idle live claude seat in bypass, keeping its conversation. It skips the caller, drafts and busy seats (`--busy` includes them).
 
 ## macOS app bundles
 
-`treehouse bundles` writes one `.app` per live role into `~/Desktop`. See
+`treectl bundles` writes one `.app` per live role into `~/Desktop`. See
 [treehouse macOS app bundles](aterm-bundles.md).

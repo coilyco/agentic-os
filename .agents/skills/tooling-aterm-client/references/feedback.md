@@ -46,7 +46,7 @@ A host's disk holds the files, so no bucket or credential reaches a phone. A sea
 
 **A frontend-eng seat is handed it through the `send` queue**, stamped `[from treehouse feedback]`, so `queued` and `held` apply. The body holds the note between markers, the screen line, each screenshot's absolute path, and the path of `report.json`, and asks the seat to file a COI record (label `agentic-os`) with the screenshots attached. The daemon files nothing.
 
-* **No seat live:** the daemon asks for one with `launch`, the same as `treehouse send --launch`. If none opens within three minutes the hand-off fails and `report.json` still has no `handed` stamp.
+* **No seat live:** the daemon asks for one with `launch`, the same as `treectl send --launch`. If none opens within three minutes the hand-off fails and `report.json` still has no `handed` stamp.
 * **A later seat gets it:** each `frontend-eng` spawn, and each daemon start for a live one, hands over every report with no `handed` stamp. A start never launches a seat for old reports.
 * **Delivered** puts `handed` and `seat` into `report.json`. Delivered means typed into the seat's input, which is not the same as filed.
 

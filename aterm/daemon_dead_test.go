@@ -36,7 +36,7 @@ func TestDeadSeatsKeepOnlyLostSeatsWithAConversationNobodyResumed(t *testing.T) 
 		deadEntry("live-again", "c-live", now.Add(-2*time.Hour)),
 		deadEntry("dead-older", "c-a", now.Add(-2*time.Hour)),
 		deadEntry("dead-newer", "c-b", now.Add(-time.Hour)),
-		// a later launch of c-resumed is `aterm resume` having brought it back
+		// a later launch of c-resumed is `treectl resume` having brought it back
 		{Name: "resumed-by-hand-2", Role: "eng-platform", Seat: "claude", Conversation: "c-resumed", Started: now.Add(-4 * time.Hour), Ended: &ended},
 	}
 	live := map[string]string{"live-again": sessionRef("live-again", now.Add(-2*time.Hour))}
@@ -175,11 +175,11 @@ func TestDismissingADeadSeatTakesItOffTheListForGoodAndKeepsItResumable(t *testi
 		t.Fatalf("dead after a restart = %v, want the dismissal kept", names)
 	}
 	if found, ok := reopenable(held, entry.Name, ""); !ok || found.Conversation != "c-dismiss" {
-		t.Fatalf("aterm resume should still find the conversation: %+v, %v", found, ok)
+		t.Fatalf("treectl resume should still find the conversation: %+v, %v", found, ok)
 	}
 	var out strings.Builder
 	if err := listResumable(&out, held, map[string]bool{}); err != nil || !strings.Contains(out.String(), entry.Name) {
-		t.Fatalf("aterm resume --list = %q, %v, want the dismissed seat shown", out.String(), err)
+		t.Fatalf("treectl resume --list = %q, %v, want the dismissed seat shown", out.String(), err)
 	}
 }
 

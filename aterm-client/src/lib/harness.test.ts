@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { harnessBox, harnessInputRows } from "./harness";
 
-/** A screen read off a live seat with aterm status, trailing blanks trimmed. */
+/** A screen read off a live seat with treectl status, trailing blanks trimmed. */
 const captured = (name: string): string[] => readFileSync(new URL(`./fixtures/${name}.txt`, import.meta.url), "utf8").split("\n");
 
 const rule = "─".repeat(40);

@@ -141,7 +141,7 @@ def _prose(words: list[str]) -> list[str]:
     if index >= len(words):
         return []
     name, arguments = PurePosixPath(words[index]).name, words[index + 1:]
-    if name == "treehouse" and arguments[:1] == ["send"]:
+    if name in ("treectl", "treehouse", "aterm") and arguments[:1] == ["send"]:
         texts = arguments[1:]
     else:
         flags = MESSAGE_FLAGS.get(name)

@@ -1,10 +1,10 @@
 # Dead seats, Reopen, and the window a close ends
 
-A seat ended by `treehouse close` left its kitty window open, and a seat whose holder died stayed "running when last seen" in `treehouse resume --list` with no way back from Treehouse (COI-3799).
+A seat ended by `treectl close` left its kitty window open, and a seat whose holder died stayed "running when last seen" in `treectl resume --list` with no way back from Treehouse (COI-3799).
 
 ## The window closes on a close
 
-* **`exit` and `exited` carry `ended_by`.** `close` for `treehouse close`, `close self` and a terminal's close, `reload` for a reload, `lost` for a holder that went without an exit frame. Absent means the harness exited on its own.
+* **`exit` and `exited` carry `ended_by`.** `close` for `treectl close`, `close self` and a terminal's close, `reload` for a reload, `lost` for a holder that went without an exit frame. Absent means the harness exited on its own.
 * **A window holds only a failure.** The `_session` stage in the kitty window used to hold any non-zero exit on "Press Enter to close". A forced close ends a harness at SIGTERM's 143, or 1 when it traps TERM, as often as at 0, so whether the window went away depended on the exit code. Now `close` and `reload` end the stage whatever the code, and kitty's window goes with it. A crash or a lost holder still holds, so its last screen is readable.
 * **Not retroactive.** A window opened by an older `treehouse` runs that binary until it ends, so it still holds. Windows opened after the upgrade close.
 
@@ -12,14 +12,14 @@ A seat ended by `treehouse close` left its kitty window open, and a seat whose h
 
 * **While the daemon watches.** A holder connection that drops with no exit frame, or a child gone for a second with none, ends the session as `lost`. Its ledger record gets `ended` and `lost: true`.
 * **After it was not watching.** On start, after adopting every holder that answers, and every 30 seconds after, the daemon marks dead each record with no `ended` whose name and start time it does not hold. That is a reboot, a holder killed while no daemon ran, or the old "running when last seen" records. A holder that answered but failed adoption stops the sweep, since its seat may still run.
-* **`treehouse resume --list`** shows such a record as `dead, holder gone, found <time>`.
+* **`treectl resume --list`** shows such a record as `dead, holder gone, found <time>`.
 
 ## The daemon still lists them
 
 * **The `dead` list.** `list`, `subscribe` to `sessions`, and every roster push carry `dead` beside `sessions`: `name`, `ref`, `role`, `identity`, `seat`, `started`, `ended`. Newest first, at most 12, started in the last 7 days, and only seats whose conversation the harness can resume. Absent means none.
-* **Leaving the list.** A reopen through the daemon stamps the record `reopened` and keeps it beside the new one. A later launch of the same conversation, such as `treehouse resume`, counts as reopened too. A live seat with the same `name@ref` is never listed.
-* **Dismissing.** `dismiss` with `target` as `name` or `name@ref` stamps the record `dismissed` and answers `dismissed {session}`, behind the `dismiss` feature and a typing connection like `reopen` (COI-4018). The seat stays off the list across a daemon restart. Its record stays, so `treehouse resume` still resumes it and `--list` still shows it. A seat not on the list is an error.
-* **The client shows no list** (COI-4473): Kai never used it. The client still parses `dead`, and Reopen stays on the note after a close. `treehouse resume` brings a dead seat back.
+* **Leaving the list.** A reopen through the daemon stamps the record `reopened` and keeps it beside the new one. A later launch of the same conversation, such as `treectl resume`, counts as reopened too. A live seat with the same `name@ref` is never listed.
+* **Dismissing.** `dismiss` with `target` as `name` or `name@ref` stamps the record `dismissed` and answers `dismissed {session}`, behind the `dismiss` feature and a typing connection like `reopen` (COI-4018). The seat stays off the list across a daemon restart. Its record stays, so `treectl resume` still resumes it and `--list` still shows it. A seat not on the list is an error.
+* **The client shows no list** (COI-4473): Kai never used it. The client still parses `dead`, and Reopen stays on the note after a close. `treectl resume` brings a dead seat back.
 
 ## Auto-reopen
 
@@ -53,4 +53,4 @@ Seats outlive a daemon restart in their holders, and their queues and inboxes di
 * **Restore.** After adoption each seat gets its inbox and queue back, and each restored message owes its sender a receipt, since the sender's connection died with the old daemon. A parked message is watched again.
 * **Cut mid-typing.** A message the daemon was writing as it stopped is never typed again. Its sender's receipt says `failed` and to read the seat's screen before resending.
 * **Not kept.** A host restart ends the holders, so their mail is dropped and the daemon log counts what was undelivered. A pending question ends with its seat, and a daemon restart keeps it ([choices.md](choices.md)).
-* **The guard.** `just aterm-restart-guard` holds on a Kai draft, and on a daemon without the `durable-mail` feature on any seat with queued messages. A seat at a prompt prints with its age and does not hold, since the restart keeps its question (COI-3615). `aterm agents` and the guard name who sent what is queued (`pending_from`), so whoever must resend can be told. It cannot see a seat mid-merge. The first restart onto a build with this feature is still the old daemon's, so what its memory holds is still lost there.
+* **The guard.** `just aterm-restart-guard` holds on a Kai draft, and on a daemon without the `durable-mail` feature on any seat with queued messages. A seat at a prompt prints with its age and does not hold, since the restart keeps its question (COI-3615). `treectl agents` and the guard name who sent what is queued (`pending_from`), so whoever must resend can be told. It cannot see a seat mid-merge. The first restart onto a build with this feature is still the old daemon's, so what its memory holds is still lost there.

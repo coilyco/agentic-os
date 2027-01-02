@@ -4,20 +4,20 @@ Each host runs its own treehouse daemon, and the daemons link to each other (COI
 
 ## Sending
 
-* `treehouse send name@host`, or `send_message` with the same `to`. `host` is the peer's short or full tailnet name. `name` resolves on that host by the [usual tiers](../../../../docs/aterm-daemon.md).
+* `treectl send name@host`, or `send_message` with the same `to`. `host` is the peer's short or full tailnet name. `name` resolves on that host by the [usual tiers](../../../../docs/aterm-daemon.md).
 * A name with no `@host` that no local session answers to is looked for on every linked host, unless `--launch` or `--new` is given, which mean this host. One match sends. Several refuse and list each `name@host`. A seat name or identity that a local seat and a linked host's seat both answer to refuses the same way, since the local seat would otherwise win unseen (COI-5443). `status`, `close`, `drop`, `clear` and `redirect` refuse it too (COI-5521), unless the target carries a host or a ref. A role or harness stays local-first. The check asks each linked host, so a link that does not answer adds up to 3 seconds.
-* `host` may be an alias from the operator's own map (COI-6009). `ATERM_HOST_ALIASES`, or `treehouse daemon --host-aliases`, reads comma-separated `alias=host` pairs, such as `lab=rack-1`, so `seat@lab` reaches the daemon `rack-1`, or stays local when `rack-1` is this host. A real host name outranks an alias of the same name, an alias for an unlinked host is refused naming that host, and a malformed pair stops the daemon at start. `treehouse send --dry-run name@host` prints the resolved host and sends nothing.
+* `host` may be an alias from the operator's own map (COI-6009). `ATERM_HOST_ALIASES`, or `treectl daemon --host-aliases`, reads comma-separated `alias=host` pairs, such as `lab=rack-1`, so `seat@lab` reaches the daemon `rack-1`, or stays local when `rack-1` is this host. A real host name outranks an alias of the same name, an alias for an unlinked host is refused naming that host, and a malformed pair stops the daemon at start. `treectl send --dry-run name@host` prints the resolved host and sends nothing.
 * `--launch` or `--new` with `name@host` opens the seat on that host. `--seat` (MCP `seat`) picks the harness, for a host that lacks the role's own. A remote launch answers `launching` at once, `--wait` included, and the receipt says where it landed.
-* `treehouse agents` and `list_agents` show linked sessions apart, under `remote`, so nothing counts them as this host's.
+* `treectl agents` and `list_agents` show linked sessions apart, under `remote`, so nothing counts them as this host's.
 * Receipts and `notify_idle` notices come back over the link, worded by the sender's own daemon. Those still owed are lost if that daemon restarts, or if no link is up when one is due.
 
 ## Reading a screen
 
-`treehouse status name@host`, or `session_status` with the same `to`, reads a linked seat as a local one. **The seat's own daemon redacts token shapes** (Linear keys, Bearer values, JWTs, common vendor keys, named `token=` or `password=` values) to `<REDACTED>` before the screen leaves it. A local status is not redacted. An older daemon on either end has no `mesh-status` and says so.
+`treectl status name@host`, or `session_status` with the same `to`, reads a linked seat as a local one. **The seat's own daemon redacts token shapes** (Linear keys, Bearer values, JWTs, common vendor keys, named `token=` or `password=` values) to `<REDACTED>` before the screen leaves it. A local status is not redacted. An older daemon on either end has no `mesh-status` and says so.
 
 ## Closing and dropping (COI-4917)
 
-`treehouse close name@host`, `treehouse drop name@host`, and `close_session` with the same `to`, reach a linked seat. **Only the operator and the `prod-director` role may**, unlike a local close. The caller's daemon says which asked, and the seat's daemon checks the role again.
+`treectl close name@host`, `treectl drop name@host`, and `close_session` with the same `to`, reach a linked seat. **Only the operator and the `prod-director` role may**, unlike a local close. The caller's daemon says which asked, and the seat's daemon checks the role again.
 
 * A seat names one it has listed, or gives `name@ref@host`, since names are reused.
 * The seat's own daemon applies every close hold: the operator's draft and typing, undelivered messages, and unpushed work unless `--force`. So a stuck seat is `drop`, then `close`.
@@ -35,7 +35,7 @@ Two daemons on one machine show as one host holding both their seats (COI-5053).
 
 Each daemon publishes a **node key**: a hash of the kernel's boot id (`/proc/sys/kernel/random/boot_id` on Linux, `kern.bootsessionuuid` on a Mac). A container reads its host's boot id, so a pod and its host match with nothing configured. `/etc/machine-id` was rejected: a plain container often has none, and an image can bake one in, which would join unrelated pods.
 
-**Override it** with `treehouse daemon --node VALUE`, or `ATERM_NODE`. Daemons given the same value group, and a value of its own keeps a daemon apart. Set it on every daemon of the group, since one given a value no longer matches one reading the boot id. It is the way to group what the boot id cannot, such as a container inside a virtual machine and the machine around the VM.
+**Override it** with `treectl daemon --node VALUE`, or `ATERM_NODE`. Daemons given the same value group, and a value of its own keeps a daemon apart. Set it on every daemon of the group, since one given a value no longer matches one reading the boot id. It is the way to group what the boot id cannot, such as a container inside a virtual machine and the machine around the VM.
 
 The key is new after a reboot. A daemon that has not answered since shows apart until it does.
 
@@ -46,7 +46,7 @@ The `welcome` carries `node`, and `contained` for a daemon in a container. The m
 * **One Hosts row**, named for the daemon outside a container, then this device's own, then the shortest name. It counts both daemons' seats and names no seat limit, since a limit is one daemon's.
 * **One seat heading** over each daemon's seats. The attached daemon's list comes first, then its neighbor's.
 * **Opening** the row opens the attached or picked daemon. The host page opens the other.
-* **`list_agents`** and `treehouse agents` mark a linked seat on this machine `same_node`.
+* **`list_agents`** and `treectl agents` mark a linked seat on this machine `same_node`.
 
 ### What does not change
 

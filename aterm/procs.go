@@ -116,7 +116,7 @@ func seatProcs(table map[int]procEntry, self int, shadow string) ([]procEntry, e
 func readProcTable(root string) (map[int]procEntry, error) {
 	entries, err := os.ReadDir(root)
 	if err != nil {
-		return nil, fmt.Errorf("treehouse procs needs %s, which is Linux only: %w", root, err)
+		return nil, fmt.Errorf("treectl procs needs %s, which is Linux only: %w", root, err)
 	}
 	table := map[int]procEntry{}
 	for _, entry := range entries {

@@ -710,7 +710,7 @@ export interface HostConnection {
   readonly canDismiss?: boolean;
   /** The link is open and may type. Unset on a host with no link to lose. */
   readonly canType?: boolean;
-  /** Takes a dead seat off the Dead list. `aterm resume` can still resume it. */
+  /** Takes a dead seat off the Dead list. `treectl resume` can still resume it. */
   dismissSeat?(session: string, ref: string): void;
   /** The daemon answers `dismiss_notice`, COI-4107. */
   readonly canDismissNotice?: boolean;

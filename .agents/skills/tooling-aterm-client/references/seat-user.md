@@ -4,7 +4,7 @@ A daemon can run every seat as another uid, so a seat cannot read the daemon's o
 
 ## Turning it on
 
-* `treehouse daemon --seat-user UID:GID`, or `ATERM_SEAT_USER=UID:GID` in the daemon's environment. The daemon must run as root, to start a process as another uid, and refuses to start otherwise.
+* `treectl daemon --seat-user UID:GID`, or `ATERM_SEAT_USER=UID:GID` in the daemon's environment. The daemon must run as root, to start a process as another uid, and refuses to start otherwise.
 * Root is refused: uid 0 and gid 0 are errors, since a root seat reads everything the split hides.
 * On macOS and Windows the flag is an error. Seats there run as the user, per COI-3013.
 

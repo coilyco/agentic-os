@@ -8,7 +8,7 @@ takes it.
 
 ## What the seat sees
 
-Who holds the profile, under the error. `treehouse browser holders` says since when
+Who holds the profile, under the error. `treectl browser holders` says since when
 and whether that seat is idle. Ask the holder to run `browser_close`, and do not
 retry before then.
 

@@ -59,7 +59,7 @@ func TestCreatureArtTakesTheLargestEntry(t *testing.T) {
 }
 
 // A role with no committed art keeps a flat background rather than a broken
-// reference, the same property `aterm bundles` holds for the system icon.
+// reference, the same property `treectl bundles` holds for the system icon.
 func TestCreatureArtRefusesWhatItCannotRead(t *testing.T) {
 	container := icnsWith(t, map[string]int{"ic14": 64})
 	for name, raw := range map[string][]byte{

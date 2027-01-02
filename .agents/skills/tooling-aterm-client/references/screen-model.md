@@ -14,7 +14,7 @@ No keypress was needed to clear the name, since it was never in the seat. A daem
 
 ## What a sender is told
 
-`delivered` can carry a reason, shown by `treehouse send`, `send_message`, and the receipt in the sender's inbox.
+`delivered` can carry a reason, shown by `treectl send`, `send_message`, and the receipt in the sender's inbox.
 
 * **Stray text.** The box already held unsent words, which went in with the message. The reason quotes them. Faint text is claude's placeholder or suggestion and does not count, and neither does `Press up to edit queued messages`.
 * **Unconfirmed.** The box could not be read for 20 seconds, so nothing shows the message was submitted.

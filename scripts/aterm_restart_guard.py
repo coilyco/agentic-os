@@ -66,7 +66,7 @@ def carried(roster: dict[str, Any]) -> list[str]:
 # A seat's PATH can leave out where a package manager put the binary, so the lookup tries
 # these after PATH and, failing, names every place it looked (COI-3929).
 FALLBACK_DIRS = ("/opt/homebrew/bin", "/usr/local/bin", "~/.local/bin", "/home/linuxbrew/.linuxbrew/bin")
-BINARY_NAMES = ("treehouse", "aterm")
+BINARY_NAMES = ("treectl", "treehouse", "aterm")
 
 
 def resolve_binary(named: str | None = None) -> str:

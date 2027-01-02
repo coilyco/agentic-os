@@ -7,7 +7,7 @@ A draft holds every queued message and blocks the daemon's update ([kai-draft.md
 ## Who may stash
 
 * **The daemon**, a draft untouched for `--draft-stash-after` (`ATERM_DRAFT_STASH_AFTER`), 24h unless set, `0` for never.
-* **Any seat**, a draft at least that old (24h when the setting is `0`). `treehouse draft stash <target>`, or the MCP tool `stash_draft {to}`.
+* **Any seat**, a draft at least that old (24h when the setting is `0`). `treectl draft stash <target>`, or the MCP tool `stash_draft {to}`.
 * **A coordinator or director seat**, and **the operator**, at any age.
 * **Across hosts**, `name@host` for the director and the operator, checked again by the far daemon (`mesh_stash`). The text stays on the seat's host.
 

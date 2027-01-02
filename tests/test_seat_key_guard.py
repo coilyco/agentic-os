@@ -73,7 +73,7 @@ ALLOWED = [
     "aosguard ops aws ssm get-parameter --name /coilysiren/x",
     "systemctl --user start linux-converge-apply.service",
     "linux-converge aos-native",
-    "treehouse send ops 'check ~/.ssh later for a stale key'",
+    "treectl send ops 'check ~/.ssh later for a stale key'",
     "git push origin task-branch",
     "git commit -m 'document ~/.ssh handling'",
     "cat ~/.config/treehouse/checkout-key.pub",
